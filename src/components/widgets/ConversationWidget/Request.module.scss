@@ -362,7 +362,10 @@
 
 .composerFocused {
   border-color: $color-primary;
-  box-shadow: 0 0 0 3px $color-primary-subtle;
+  // A translucent tint of the primary colour, so the ring reads on the page
+  // in both themes (about 1.6:1 against --color-background). The opaque
+  // $color-primary-subtle is within 1.03:1 of the light page and vanishes.
+  box-shadow: 0 0 0 3px color-mix(in srgb, $color-primary 35%, transparent);
 }
 
 .composerText {
