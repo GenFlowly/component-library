@@ -9,10 +9,14 @@
 // opaque colour, for anything that must hide the card's content scrolling
 // beneath it. The material token's colour composited over the background at
 // the material's alpha (0.78 light, 0.72 dark).
+//
+// The token is translucent, so its alpha must be dropped before the mix:
+// relative colour syntax keeps the source alpha unless `/ 1` is written out,
+// and color-mix then weights that alpha into the result (UA-43).
 @mixin sidebar-card-props {
   --sidebar-surface: color-mix(
     in srgb,
-    rgb(from var(--color-surface-translucent) r g b) 78%,
+    rgb(from var(--color-surface-translucent) r g b / 1) 78%,
     var(--color-background)
   );
 }
@@ -20,7 +24,7 @@
 @mixin sidebar-card-props-dark {
   --sidebar-surface: color-mix(
     in srgb,
-    rgb(from var(--color-surface-translucent) r g b) 72%,
+    rgb(from var(--color-surface-translucent) r g b / 1) 72%,
     var(--color-background)
   );
 }
