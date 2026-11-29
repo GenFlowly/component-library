@@ -8,7 +8,7 @@ $sidebar-rows: (
   history: (
     radius: $radius-sm,
     color: $color-text-primary,
-    hover-bg: var(--color-overlay-hover, #{$color-overlay-hover}),
+    hover-bg: $color-overlay-hover,
     active-bg: $color-primary-subtle,
     active-color: $color-primary,
     touch: (
@@ -35,7 +35,7 @@ $sidebar-rows: (
     radius: $radius-md,
     font-size: 0.8125rem,
     color: $color-text-primary,
-    hover-bg: var(--color-overlay-hover, #{$color-overlay-hover}),
+    hover-bg: $color-overlay-hover,
     hover-color: $color-text-primary,
     active-bg: $color-primary-subtle,
     active-color: $color-text-primary,

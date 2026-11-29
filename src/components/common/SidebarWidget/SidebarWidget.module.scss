@@ -161,7 +161,7 @@
   height: 34px;
   margin: 0;
   padding: 0 12px;
-  border-bottom: 1px solid var(--color-border-subtle, $color-border);
+  border-bottom: 1px solid $color-border-subtle;
   color: $color-text-muted;
   font-size: 0.6875rem;
   font-weight: 700;
@@ -183,7 +183,7 @@
 .menuFooter {
   flex-shrink: 0;
   padding: 8px;
-  border-top: 1px solid var(--color-border-subtle, $color-border);
+  border-top: 1px solid $color-border-subtle;
 }
 
 // 📱 In the phone menu the card paints the sidebar background, and its

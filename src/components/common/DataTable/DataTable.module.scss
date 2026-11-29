@@ -29,11 +29,11 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--color-text-muted);
-    border-bottom: 1px solid var(--color-border-subtle, var(--color-border));
+    border-bottom: 1px solid var(--color-border-subtle);
   }
 
   tbody tr + tr td {
-    border-top: 1px solid var(--color-border-subtle, var(--color-border));
+    border-top: 1px solid var(--color-border-subtle);
   }
 
   tfoot td {
