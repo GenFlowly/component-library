@@ -97,8 +97,14 @@
   background: var(--color-background) !important;
   box-shadow: none !important;
 
+  // The hover overlay is translucent, so it is layered over the opaque fill
+  // rather than replacing it: on its own it would let the slate band show
+  // through and drop the label to about 2.5:1
   &:hover {
-    background-color: var(--color-overlay-hover) !important;
+    background-image: linear-gradient(
+      var(--color-overlay-hover),
+      var(--color-overlay-hover)
+    ) !important;
     color: var(--color-text-primary) !important;
     border-color: var(--color-primary) !important;
   }
