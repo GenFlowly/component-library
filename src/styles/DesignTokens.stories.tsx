@@ -11,8 +11,7 @@ import type { Meta, StoryObj } from '@storybook/react';
  * light and their dark value. The Collisions panel checks that rule. Within
  * one theme two tokens may match (white label text and the white card in
  * light) as long as the other theme separates them; each column lists those
- * as shared values. Deprecated aliases are declared in a separate block and
- * are not listed.
+ * as shared values.
  */
 
 type TokenMap = Record<string, string>;

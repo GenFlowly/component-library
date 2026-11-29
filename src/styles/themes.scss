@@ -164,44 +164,6 @@
   --shadow-focus: 0 0 6px rgba(10, 132, 255, 0.6);
 }
 
-// DEPRECATED aliases: the pre-palette token names, kept for one release so
-// the web app and admin panel keep working until they move to the names
-// above. Library components must not use them. Declared under both selectors
-// so an element with its own data-theme resolves them against its own theme.
-:root,
-[data-theme='dark'] {
-  --color-button-primary: var(--color-primary); // deprecated
-  --color-primary-hover-alt: var(--color-primary-hover); // deprecated
-  --color-primary-light: var(--color-primary-subtle); // deprecated
-  --color-background-selected: var(--color-primary-subtle); // deprecated
-  --color-border-focus: var(--color-primary); // deprecated
-  --color-sidebar-button: var(--color-primary); // deprecated
-  --color-sidebar-button-hover: var(--color-primary-hover); // deprecated
-  --color-success-hover: var(--color-success); // deprecated
-  --color-error: var(--color-danger); // deprecated
-  --color-button-danger: var(--color-danger); // deprecated
-  --color-background-secondary: var(--color-surface); // deprecated
-  --color-background-tertiary: var(--color-surface-inset); // deprecated
-  --color-background-hover: var(--color-overlay-hover); // deprecated
-  --color-response-container-background: var(--color-surface); // deprecated
-  --color-page-background: var(--color-canvas); // deprecated
-  --color-sidebar-background: var(--color-background); // deprecated
-  --color-text-secondary: var(--color-text-primary); // deprecated
-  --color-text-light: var(--color-text-muted); // deprecated
-  --color-border-light: var(--color-border); // deprecated
-  --color-navbar-background: var(--color-surface-inverse); // deprecated
-  --color-navbar-text: var(--color-text-inverse); // deprecated
-  --color-conversation-header-bg: var(--color-canvas); // deprecated
-  --color-conversation-header-text: var(--color-text-on-primary); // deprecated
-  --color-disabled: var(--color-surface-inset); // deprecated
-  --color-disabled-text: var(--color-text-disabled); // deprecated
-  --color-activity-memory: var(--color-primary); // deprecated
-  --color-activity-plan: var(--color-accent-amber); // deprecated
-  --color-activity-search: var(--color-accent-violet); // deprecated
-  --color-activity-reason: var(--color-accent-green); // deprecated
-  --color-activity-answer: var(--color-accent-teal); // deprecated
-}
-
 // SCSS aliases of the colour tokens
 $color-primary: var(--color-primary);
 $color-primary-hover: var(--color-primary-hover);
