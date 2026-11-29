@@ -422,9 +422,9 @@ export const FullyLoadedMobileDark: Story = {
       description: {
         story:
           'The historical trouble spot: dark theme on a phone-sized viewport, where the response ' +
-          'card background is stripped and content sits directly on the response container surface ' +
-          '(#3a3a3c in dark — the same value as border-light and background-tertiary). Tables ' +
-          'stack into row cards; table borders and code-block boundaries must stay visible here.',
+          'card background is stripped and content sits directly on the page (--color-background, ' +
+          '#1c1c1e in dark). Tables stack into row cards; table borders, inline-code chips and ' +
+          'code-block fills (--color-surface-inset, #3a3a3c) must stay visible here.',
       },
     },
   },
