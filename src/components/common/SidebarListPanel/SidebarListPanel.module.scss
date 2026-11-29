@@ -515,7 +515,7 @@
 // The More actions button looks pressed, and its row hovered, while its menu
 // is open (the menu is portaled, so the pointer has left the row)
 .moreBtn[aria-expanded='true'] {
-  background-color: $color-overlay-hover;
+  background-color: $color-overlay-pressed;
   color: $color-text-primary;
 }
 

@@ -36,16 +36,16 @@
   justify-content: center;
   border: none;
   border-radius: 50%;
-  background-color: $color-overlay-hover;
+  // A filled circle at rest, so the pressed overlay; hover and press step up
+  // to the strong overlay (the palette has no fourth step, and on the phones
+  // this menu is for there is no hover, only the press)
+  background-color: $color-overlay-pressed;
   color: $color-text-primary;
   cursor: pointer;
 
-  &:hover {
-    background-color: $color-overlay-hover;
-  }
-
+  &:hover,
   &:active {
-    background-color: $color-overlay-pressed;
+    background-color: $color-overlay-strong;
   }
 
   &:focus-visible {

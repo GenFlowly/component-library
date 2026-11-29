@@ -148,6 +148,39 @@ export const WithHoverRevealAction: Story = {
   ),
 };
 
+// Rows whose actions sit behind the More actions (kebab) button. Hover a row
+// to reveal the button, open it, and move the pointer off: the open button
+// should read as pressed, a step past a hovered one.
+export const WithMenuActions: Story = {
+  args: {
+    ...Default.args,
+  },
+  render: args => (
+    <SidebarListPanel
+      {...args}
+      groups={groups.map(group => ({
+        ...group,
+        items: group.items.map(item => ({
+          ...item,
+          action: undefined,
+          menuActions: [
+            {
+              icon: pinIcon,
+              label: 'Pin conversation',
+              onClick: () => console.log(`pin ${item.id}`),
+            },
+            {
+              icon: deleteIcon,
+              label: 'Delete conversation',
+              onClick: () => console.log(`delete ${item.id}`),
+            },
+          ],
+        })),
+      }))}
+    />
+  ),
+};
+
 export const WithLoadMore: Story = {
   args: {
     ...Default.args,

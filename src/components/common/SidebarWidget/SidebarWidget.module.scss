@@ -105,9 +105,12 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 
-  &:hover .title {
-    color: $color-text-primary;
+  // The title is already the primary text colour, so the hover shows as a
+  // fill across the toggle, like a hovered sidebar row
+  &:hover {
+    background-color: $color-overlay-hover;
   }
 
   &:focus-visible {
