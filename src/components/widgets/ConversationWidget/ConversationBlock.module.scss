@@ -41,7 +41,7 @@
 }
 
 .followUpButton {
-  background-color: $color-primary-light;
+  background-color: $color-primary-subtle;
   color: $color-primary;
   padding: 0.6rem 1.2rem;
   border: 1px solid $color-border;
@@ -51,11 +51,11 @@
   transition: all 0.2s;
 
   &:hover {
-    background-color: $color-background-hover;
+    background-color: $color-overlay-hover;
   }
 
   &:active {
-    background-color: $color-background-selected;
+    background-color: $color-primary-subtle;
   }
 }
 

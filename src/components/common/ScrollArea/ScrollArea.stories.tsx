@@ -13,7 +13,13 @@ type Story = StoryObj<typeof ScrollArea>;
 
 export const Default: Story = {
   render: () => (
-    <ScrollArea style={{ height: 240, width: 280, border: '1px solid #ddd' }}>
+    <ScrollArea
+      style={{
+        height: 240,
+        width: 280,
+        border: '1px solid var(--color-border)',
+      }}
+    >
       {Array.from({ length: 40 }).map((_, i) => (
         <div key={i} style={{ padding: '0.4rem 0.75rem' }}>
           Row {i + 1} — scroll me: the scrollbar only shows while scrolling

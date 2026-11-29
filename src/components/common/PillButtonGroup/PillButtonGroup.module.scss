@@ -147,11 +147,11 @@
     // The mixin `interactive-primary-states` applies hover effects to it.
     // So:
     background-color: $color-primary;
-    color: #ffffff;
+    color: $color-text-on-primary;
     border-color: $color-primary;
 
     &:hover {
-      background-color: $color-primary-hover-alt; // From mixin if I could reuse
+      background-color: $color-primary-hover; // From mixin if I could reuse
     }
   }
 

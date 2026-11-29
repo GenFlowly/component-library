@@ -62,7 +62,7 @@ export default function TextContainer({
     >
       <div
         style={{
-          color: 'var(--color-text-tertiary)',
+          color: 'var(--color-text-muted)',
           padding: '1rem',
           display: 'flex',
           alignItems: 'center',

@@ -12,14 +12,14 @@
   font-family: inherit;
 
   &:focus-visible {
-    outline: 2px solid var(--color-border-focus);
+    outline: 2px solid var(--color-primary);
     outline-offset: 2px;
     border-radius: 4px;
   }
 }
 
 .grid {
-  stroke: var(--sidebar-hairline, var(--color-border-light));
+  stroke: var(--color-border-subtle, var(--color-border));
   stroke-width: 1;
 }
 
@@ -45,20 +45,30 @@
 
 .bar {
   fill: var(--color-primary);
-  transition: fill $transition-fast;
+  transition:
+    fill $transition-fast,
+    opacity $transition-fast;
 }
 
 .barActive {
   fill: var(--color-primary-pressed);
 }
 
-:global([data-theme='dark']) .barActive {
-  fill: #5ab0ff;
+:global([data-theme='dark']) {
+  // Dark mode has no lighter blue to step to: the hovered bar keeps the full
+  // primary and the rest dim behind it
+  .svg:has(.barActive) .bar:not(.barActive) {
+    opacity: 0.55;
+  }
+
+  .barActive {
+    fill: var(--color-primary);
+  }
 }
 
 .tooltip {
   rect {
-    fill: var(--color-background-secondary);
+    fill: var(--color-surface);
     stroke: var(--color-border);
   }
 }

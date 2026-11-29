@@ -4,20 +4,13 @@
 // horizontal scroll at phone width, long queries and titles break.
 
 .panel {
-  // A recessed surface for nested boxes that reads on both card colours.
-  --activity-well: #{$color-background};
-  --activity-rail: #{$color-border};
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-  color: $color-text-secondary;
+  color: $color-text-primary;
   font-size: 0.875rem;
   line-height: 1.45;
-}
-
-:global([data-theme='dark']) .panel {
-  --activity-well: #{$color-background-secondary};
 }
 
 // The panel renders inside the response's markdown article, whose turn
@@ -74,10 +67,10 @@
   gap: 8px;
   min-width: 0;
   cursor: pointer;
-  color: $color-text-secondary;
+  color: $color-text-primary;
 
   &:focus-visible {
-    outline: 2px solid $color-border-focus;
+    outline: 2px solid $color-primary;
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -160,7 +153,7 @@
 }
 
 .statusFailed {
-  color: $color-error;
+  color: $color-danger;
 }
 
 // ----- receipt ----------------------------------------------------------------
@@ -173,7 +166,7 @@
 
 .tile {
   padding: 8px 10px;
-  background: var(--activity-well);
+  background: var(--color-surface-inset);
 }
 
 .phaseBar {
@@ -235,19 +228,19 @@
   background: $color-border;
 }
 .phase-memory {
-  background: var(--color-activity-memory);
+  background: var(--color-primary);
 }
 .phase-plan {
-  background: var(--color-activity-plan);
+  background: var(--color-accent-amber);
 }
 .phase-search {
-  background: var(--color-activity-search);
+  background: var(--color-accent-violet);
 }
 .phase-reason {
-  background: var(--color-activity-reason);
+  background: var(--color-accent-green);
 }
 .phase-answer {
-  background: var(--color-activity-answer);
+  background: var(--color-accent-teal);
 }
 
 // ----- view switch ------------------------------------------------------------
@@ -257,7 +250,7 @@
   gap: 3px;
   padding: 3px;
   border-radius: 10px;
-  background: var(--activity-well);
+  background: var(--color-surface-inset);
 }
 
 .switchTab {
@@ -274,16 +267,16 @@
   border-radius: 8px;
   cursor: pointer;
   font-size: 0.8125rem;
-  color: $color-text-secondary;
+  color: $color-text-primary;
 
   &:focus-visible {
-    outline: 2px solid $color-border-focus;
+    outline: 2px solid $color-primary;
     outline-offset: 1px;
   }
 }
 
 .switchTabOn {
-  background: $color-background-selected;
+  background: $color-primary-subtle;
   border-color: $color-primary;
   color: $color-text-primary;
 }
@@ -292,7 +285,7 @@
   font-size: 0.6875rem;
   padding: 0 6px;
   border-radius: 8px;
-  background: $color-background-tertiary;
+  background: $color-surface-inset;
   color: $color-text-muted;
   font-variant-numeric: tabular-nums;
 }
@@ -316,7 +309,7 @@
 }
 
 .beatFocused {
-  background: $color-background-selected;
+  background: $color-primary-subtle;
 }
 
 .rail {
@@ -335,20 +328,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: $color-background-selected;
+  background: $color-primary-subtle;
 }
 
 .railDotPending {
   box-sizing: border-box;
   background: transparent;
-  border: 2px solid var(--activity-rail);
+  border: 2px solid $color-border;
 }
 
 .railLine {
   width: 2px;
   flex-grow: 1;
   margin: 3px 0;
-  background: var(--activity-rail);
+  background: $color-border;
 }
 
 .beatBody {
@@ -375,7 +368,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $color-border-focus;
+    outline: 2px solid $color-primary;
     outline-offset: 2px;
     border-radius: 4px;
   }
@@ -440,7 +433,7 @@
   margin: 0;
   font-size: 0.8125rem;
   font-style: italic;
-  color: $color-text-secondary;
+  color: $color-text-primary;
   overflow-wrap: anywhere;
 }
 
@@ -451,7 +444,7 @@
   min-width: 0;
   padding: 10px 12px;
   border-radius: 8px;
-  background: var(--activity-well);
+  background: var(--color-surface-inset);
 }
 
 .callRow {
@@ -462,7 +455,7 @@
 
   & + & {
     padding-top: 8px;
-    border-top: 1px solid $color-border-light;
+    border-top: 1px solid $color-border;
   }
 }
 
@@ -515,7 +508,7 @@
 
 .callError {
   font-size: 0.75rem;
-  color: $color-error;
+  color: $color-danger;
   overflow-wrap: anywhere;
 }
 
@@ -556,7 +549,7 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $color-border-focus;
+    outline: 2px solid $color-primary;
     border-radius: 2px;
   }
 }
@@ -589,8 +582,8 @@
   max-width: 100%;
   padding: 2px 8px 2px 4px;
   border-radius: 10px;
-  background: var(--activity-well);
-  color: $color-text-secondary;
+  background: var(--color-surface-inset);
+  color: $color-text-primary;
   font-size: 0.6875rem;
   text-decoration: none;
 
@@ -665,7 +658,7 @@
 .sourceLarge {
   gap: 10px;
   padding: 8px 0;
-  border-top: 1px solid $color-border-light;
+  border-top: 1px solid $color-border;
 }
 
 .siteIcon {
@@ -686,7 +679,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: $color-background-hover;
+  background: $color-overlay-hover;
   color: $color-text-primary;
   font-size: 0.625rem;
   font-weight: 700;
@@ -706,7 +699,7 @@
   flex-grow: 1;
   min-width: 0;
   font-size: 0.8125rem;
-  color: $color-text-secondary;
+  color: $color-text-primary;
   text-decoration: none;
   white-space: nowrap;
   overflow: hidden;
@@ -738,7 +731,7 @@
   padding: 1px 7px;
   border: 1px solid $color-primary;
   border-radius: 10px;
-  background: $color-background-selected;
+  background: $color-primary-subtle;
   color: $color-text-primary;
   font-size: 0.6875rem;
   white-space: nowrap;
@@ -750,7 +743,7 @@
   padding: 1px 6px;
   border: 1px solid $color-primary;
   border-radius: 10px;
-  background: $color-background-selected;
+  background: $color-primary-subtle;
   color: $color-text-primary;
   font-size: 0.6875rem;
   text-decoration: none;
@@ -782,21 +775,21 @@
   padding: 3px 10px;
   border: 1px solid transparent;
   border-radius: 12px;
-  background: var(--activity-well);
-  color: $color-text-secondary;
+  background: var(--color-surface-inset);
+  color: $color-text-primary;
   font-size: 0.75rem;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
 
   &:focus-visible {
-    outline: 2px solid $color-border-focus;
+    outline: 2px solid $color-primary;
     outline-offset: 1px;
   }
 }
 
 .filterChipOn {
   border-color: $color-primary;
-  background: $color-background-selected;
+  background: $color-primary-subtle;
   color: $color-text-primary;
 }
 
@@ -819,7 +812,7 @@
   cursor: pointer;
 
   &:focus-visible {
-    outline: 2px solid $color-border-focus;
+    outline: 2px solid $color-primary;
     border-radius: 4px;
   }
 }
@@ -859,7 +852,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 8px 0;
-  border-top: 1px solid $color-border-light;
+  border-top: 1px solid $color-border;
   font-size: 0.8125rem;
 }
 
@@ -874,7 +867,7 @@
   flex-direction: column;
   gap: 8px;
   padding-top: 10px;
-  border-top: 1px solid $color-border-light;
+  border-top: 1px solid $color-border;
 }
 
 .section {
@@ -892,10 +885,10 @@
   gap: 4px 8px;
   cursor: pointer;
   font-size: 0.8125rem;
-  color: $color-text-secondary;
+  color: $color-text-primary;
 
   &:focus-visible {
-    outline: 2px solid $color-border-focus;
+    outline: 2px solid $color-primary;
     border-radius: 4px;
   }
 }
@@ -916,9 +909,9 @@
   padding: 8px 10px;
   max-height: 16rem;
   overflow-y: auto;
-  border: 1px solid $color-border-light;
+  border: 1px solid $color-border;
   border-radius: 6px;
-  background: var(--activity-well);
+  background: var(--color-surface-inset);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.75rem;
   line-height: 1.45;

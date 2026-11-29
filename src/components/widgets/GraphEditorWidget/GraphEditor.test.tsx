@@ -597,18 +597,18 @@ describe('GraphEditor palette node types', () => {
       screen
         .getByTestId('graph-editor-node-n-analyzer')
         .style.getPropertyValue(TYPE_COLOR_CSS_VAR)
-    ).toBe('hsl(271 50% 52%)');
+    ).toBe('var(--color-accent-violet)');
     expect(
       screen
         .getByTestId('graph-editor-palette-type-RETRIEVAL')
         .style.getPropertyValue(TYPE_COLOR_CSS_VAR)
-    ).toBe('hsl(174 60% 35%)');
+    ).toBe('var(--color-accent-teal)');
     // Pre-made preset items carry the same accent for their nodeType.
     expect(
       screen
         .getByTestId('graph-editor-palette-item-RETRIEVAL')
         .style.getPropertyValue(TYPE_COLOR_CSS_VAR)
-    ).toBe('hsl(174 60% 35%)');
+    ).toBe('var(--color-accent-teal)');
   });
 
   test('nodeTypes entries merge field-by-field over the defaults', () => {
@@ -753,7 +753,7 @@ describe('nodeTypeInfo helpers', () => {
     ]);
     const retrieval = merged.find(i => i.nodeType === 'RETRIEVAL');
     expect(retrieval?.label).toBe('Override');
-    expect(retrieval?.color).toBe('hsl(174 60% 35%)');
+    expect(retrieval?.color).toBe('var(--color-accent-teal)');
     expect(merged).toHaveLength(DEFAULT_NODE_TYPE_INFOS.length);
   });
 

@@ -77,7 +77,7 @@ const TextEditor = React.forwardRef<
                   }
             }
           >
-            <div style={{ color: 'var(--color-text-tertiary)' }}>
+            <div style={{ color: 'var(--color-text-muted)' }}>
               {t('editor.textEditor.loadingEditor')}
             </div>
           </div>

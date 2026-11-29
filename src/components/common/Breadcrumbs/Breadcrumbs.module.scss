@@ -48,22 +48,22 @@
 // the body text tokens, which fail contrast on the band in both themes
 .onHeader {
   .crumb {
-    color: var(--color-conversation-header-text);
+    color: var(--color-text-on-primary);
     opacity: 0.85;
 
     &:is(button):hover {
-      color: var(--color-conversation-header-text);
+      color: var(--color-text-on-primary);
       opacity: 1;
     }
   }
 
   .current {
-    color: var(--color-conversation-header-text);
+    color: var(--color-text-on-primary);
     opacity: 1;
   }
 
   .separator {
-    color: var(--color-conversation-header-text);
+    color: var(--color-text-on-primary);
     opacity: 0.7;
   }
 }

@@ -54,12 +54,12 @@
   border-radius: 50%;
   cursor: pointer;
   color: $color-text-primary;
-  background-color: rgba(127, 127, 127, 0.18);
+  background-color: $color-overlay-hover;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 
   &:active {
-    background-color: rgba(127, 127, 127, 0.32);
+    background-color: $color-overlay-pressed;
   }
 }
 
@@ -92,7 +92,7 @@
   padding: 0.25rem 0.9rem;
   border-radius: 20px;
   text-align: center;
-  background-color: rgba(127, 127, 127, 0.18);
+  background-color: $color-overlay-hover;
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -105,7 +105,7 @@
   cursor: pointer;
 
   &:active {
-    background-color: rgba(127, 127, 127, 0.32);
+    background-color: $color-overlay-pressed;
   }
 }
 
@@ -144,7 +144,7 @@
   max-width: 100%;
   min-width: 0;
   font-size: 0.75rem;
-  color: $color-text-secondary;
+  color: $color-text-primary;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -162,7 +162,7 @@
   right: 0;
   min-width: 10rem;
   padding: 0.25rem 0;
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   border: 1px solid $color-border;
   border-radius: $radius-md;
   box-shadow: $shadow-lg;
@@ -183,7 +183,7 @@
 
   &:hover,
   &:active {
-    background-color: $color-background-hover;
+    background-color: $color-overlay-hover;
   }
 
   &:disabled {

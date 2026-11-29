@@ -70,10 +70,10 @@ export const BelowNavbar: Story = {
             display: 'flex',
             alignItems: 'center',
             padding: '0 1rem',
-            borderBottom: '1px solid var(--color-border, #ccc)',
+            borderBottom: '1px solid var(--color-border)',
             position: 'relative',
             zIndex: 1001,
-            background: 'var(--color-bg-primary, #fff)',
+            background: 'var(--color-surface)',
           }}
         >
           <strong>App Navbar</strong>

@@ -8,7 +8,7 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: $color-sidebar-background;
+  background-color: $color-background;
 }
 
 .header {
@@ -21,7 +21,7 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  border-bottom: 1px solid $color-border-light;
+  border-bottom: 1px solid $color-border;
   flex-shrink: 0;
 }
 
@@ -48,7 +48,7 @@
   padding: 0.25rem 0 0;
   // Hairline between the fixed block and the scrolling list below it; the
   // block's trailing group margin provides the spacing above the line
-  border-bottom: 1px solid $color-border-light;
+  border-bottom: 1px solid $color-border;
 }
 
 // Breathing room under the divider, mirroring the group margin above it
@@ -107,11 +107,11 @@
   position: sticky;
   top: 0;
   z-index: 2; // Above the item rows' absolutely-positioned action overlays
-  background-color: $color-sidebar-background;
+  background-color: $color-background;
   // The scroller's top padding and the heading's own top margin sit above
   // the stuck heading, so rows peeked through that strip; a zero-blur shadow
   // in the surface color paints it over without affecting layout
-  box-shadow: 0 -0.75rem 0 $color-sidebar-background;
+  box-shadow: 0 -0.75rem 0 $color-background;
 }
 
 .groupHeaderLabel {
@@ -147,7 +147,7 @@
     background 0.15s ease;
 
   &:hover {
-    background-color: $color-background-hover;
+    background-color: $color-overlay-hover;
     color: var(--color-text-primary);
   }
 
@@ -250,8 +250,8 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background-color: $color-sidebar-background;
-  box-shadow: 0 -0.75rem 0 $color-sidebar-background;
+  background-color: $color-background;
+  box-shadow: 0 -0.75rem 0 $color-background;
 }
 
 // On a touch row the swipe moves the header and its inline buttons together
@@ -276,7 +276,7 @@
   transition: background-color $transition-fast;
 
   &:hover {
-    background-color: $color-background-hover;
+    background-color: $color-overlay-hover;
   }
 }
 
@@ -284,7 +284,7 @@
 .groupChildren {
   margin-left: 0.55rem;
   padding-left: 0.35rem;
-  border-left: 1px solid $color-border-light;
+  border-left: 1px solid $color-border;
 }
 
 // Groups nested inside a section sit as tight as item rows; subsections
@@ -380,7 +380,7 @@
   &:hover {
     border-color: $color-primary;
     color: $color-primary;
-    background: $color-primary-light;
+    background: $color-primary-subtle;
   }
 
   &:disabled {
@@ -409,9 +409,9 @@
   border-radius: $radius-sm;
   background: linear-gradient(
     90deg,
-    $color-border-light 25%,
-    $color-background-hover 50%,
-    $color-border-light 75%
+    $color-border 25%,
+    $color-overlay-hover 50%,
+    $color-border 75%
   );
   background-size: 200% 100%;
   animation: shimmer 1.4s infinite;
@@ -443,7 +443,7 @@
   list-style: none;
   margin: 1px 0 0 0.55rem;
   padding: 0 0 0 0.35rem;
-  border-left: 1px solid $color-border-light;
+  border-left: 1px solid $color-border;
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -488,7 +488,7 @@
     opacity 0.15s ease;
 
   &:hover {
-    background-color: $color-background-hover;
+    background-color: $color-overlay-hover;
     color: var(--color-text-primary);
   }
 
@@ -515,13 +515,13 @@
 // The More actions button looks pressed, and its row hovered, while its menu
 // is open (the menu is portaled, so the pointer has left the row)
 .moreBtn[aria-expanded='true'] {
-  background-color: rgba(127, 127, 127, 0.16);
+  background-color: $color-overlay-hover;
   color: $color-text-primary;
 }
 
 .itemRow:has(.moreBtn[aria-expanded='true']) .item,
 .collapsibleHeaderRow:has(.moreBtn[aria-expanded='true']) .collapsibleHeader {
-  background-color: $color-background-hover;
+  background-color: $color-overlay-hover;
 }
 
 @media (hover: none) {
@@ -784,18 +784,18 @@
 }
 
 .swipeAction-neutral {
-  background-color: $color-background-tertiary;
+  background-color: $color-surface-inset;
   color: $color-text-primary;
 }
 
 .swipeAction-primary {
-  background-color: $color-button-primary;
-  color: #ffffff;
+  background-color: $color-primary;
+  color: $color-text-on-primary;
 }
 
 .swipeAction-muted {
-  background-color: $color-conversation-header-bg;
-  color: $color-conversation-header-text;
+  background-color: $color-canvas;
+  color: $color-text-on-primary;
 }
 
 // ── The history variant ─────────────────────────────────────────────────────
@@ -818,9 +818,9 @@
 
   .stickyHeader,
   .collapsibleHeaderRow.stickyHeader {
-    background-color: var(--sidebar-surface, #{$color-sidebar-background});
+    background-color: var(--sidebar-surface, #{$color-background});
     box-shadow: 0 -0.75rem 0
-      var(--sidebar-surface, #{$color-sidebar-background});
+      var(--sidebar-surface, #{$color-background});
   }
 
   .groupHeader {
@@ -927,7 +927,7 @@
     bottom: 0;
     left: 0;
     height: 1px;
-    background-color: var(--sidebar-hairline, #{$color-border-light});
+    background-color: var(--color-border-subtle, #{$color-border});
     pointer-events: none;
   }
 
@@ -1007,7 +1007,7 @@
     border-radius: 8px;
 
     &:active {
-      background-color: $color-background-selected;
+      background-color: $color-primary-subtle;
       color: $color-primary;
     }
   }

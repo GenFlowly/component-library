@@ -14,8 +14,8 @@
   line-height: 1;
   letter-spacing: 0.02em;
   color: $color-text-muted;
-  background-color: $color-background-tertiary;
-  border: 1px solid $color-border-light;
+  background-color: $color-surface-inset;
+  border: 1px solid $color-border;
   border-radius: 999px;
   padding: 0.25rem 0.6rem;
 }
@@ -41,7 +41,7 @@
 
 .selected {
   color: $color-primary;
-  background-color: $color-primary-light;
+  background-color: $color-primary-subtle;
   border-color: $color-primary;
   font-weight: 600;
 

@@ -17,8 +17,8 @@
 
 .tooltip {
   position: fixed;
-  background: $color-navbar-background;
-  color: $color-navbar-text;
+  background: $color-surface-inverse;
+  color: $color-text-inverse;
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
   font-size: 0.85rem;
@@ -52,7 +52,7 @@
       right: 100%;
       top: 50%;
       transform: translateY(-50%);
-      border-right-color: $color-navbar-background;
+      border-right-color: $color-surface-inverse;
     }
   }
 
@@ -63,7 +63,7 @@
       left: 100%;
       top: 50%;
       transform: translateY(-50%);
-      border-left-color: $color-navbar-background;
+      border-left-color: $color-surface-inverse;
     }
   }
 
@@ -74,7 +74,7 @@
       top: 100%;
       left: var(--tooltip-arrow-left, 50%);
       transform: translateX(-50%);
-      border-top-color: $color-navbar-background;
+      border-top-color: $color-surface-inverse;
     }
   }
 
@@ -85,7 +85,7 @@
       bottom: 100%;
       left: var(--tooltip-arrow-left, 50%);
       transform: translateX(-50%);
-      border-bottom-color: $color-navbar-background;
+      border-bottom-color: $color-surface-inverse;
     }
   }
 }
@@ -94,7 +94,7 @@
 // arrow is outlined like the box: ::before draws the border's triangle and
 // ::after the surface's, one pixel smaller, on top of it.
 .tooltip.card {
-  background: $color-background-secondary;
+  background: $color-surface;
   color: $color-text-primary;
   border: 1px solid $color-border;
   border-radius: 8px;
@@ -125,7 +125,7 @@
       top: 100%;
       left: var(--tooltip-arrow-left, 50%);
       transform: translateX(-50%);
-      border-top-color: $color-background-secondary;
+      border-top-color: $color-surface;
     }
   }
 
@@ -138,7 +138,7 @@
       bottom: 100%;
       left: var(--tooltip-arrow-left, 50%);
       transform: translateX(-50%);
-      border-bottom-color: $color-background-secondary;
+      border-bottom-color: $color-surface;
     }
   }
 
@@ -151,7 +151,7 @@
       right: 100%;
       top: 50%;
       transform: translateY(-50%);
-      border-right-color: $color-background-secondary;
+      border-right-color: $color-surface;
     }
   }
 
@@ -164,7 +164,7 @@
       left: 100%;
       top: 50%;
       transform: translateY(-50%);
-      border-left-color: $color-background-secondary;
+      border-left-color: $color-surface;
     }
   }
 }

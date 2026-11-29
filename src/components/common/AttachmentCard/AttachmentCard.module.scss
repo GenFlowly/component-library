@@ -8,7 +8,7 @@
   padding: 0.6rem 0.85rem;
   border: 1px solid $color-border;
   border-radius: $radius-md;
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   color: $color-text-primary;
   cursor: pointer;
   text-align: left;
@@ -18,8 +18,8 @@
     transform $transition-normal;
 
   &:hover:not(:disabled) {
-    background-color: $color-background-hover;
-    border-color: $color-border-focus;
+    background-color: $color-overlay-hover;
+    border-color: $color-primary;
     transform: translateY(-1px);
   }
 
@@ -54,15 +54,15 @@
 
 .meta {
   font-size: 0.72rem;
-  color: $color-text-secondary;
+  color: $color-text-primary;
 
   &.error {
-    color: $color-error;
+    color: $color-danger;
   }
 }
 
 .downloadIcon {
-  color: $color-text-secondary;
+  color: $color-text-primary;
   margin-left: 0.25rem;
 
   .attachmentCard:hover:not(:disabled) & {

@@ -23,7 +23,13 @@ export default meta;
 type Story = StoryObj<typeof DesktopOptimalReadingWidthContainer>;
 
 const Paragraphs = () => (
-  <div style={{ background: '#f9fafb', padding: '1rem', lineHeight: 1.55 }}>
+  <div
+    style={{
+      background: 'var(--color-surface)',
+      padding: '1rem',
+      lineHeight: 1.55,
+    }}
+  >
     {Array.from({ length: 3 }, (_, i) => (
       <p key={i}>
         Lines of 45 to 75 characters are the easiest to read: the eye finds the

@@ -1,42 +1,35 @@
 @import './variables.scss';
 
 // macOS-style floating sidebar card: translucent, blurred, hairline-edged.
-// Component-local custom props so dark mode only swaps the values. Shared by
-// ResizableSidebar and SidebarWidget so stacked cards match the single-card
-// sidebars exactly.
+// Shared by ResizableSidebar and SidebarWidget so stacked cards match the
+// single-card sidebars exactly. The material, hairline, hover and scrollbar
+// colours are the theme tokens; only the opaque surface is computed here.
+//
+// --sidebar-surface: what the card looks like over the page background, as one
+// opaque colour, for anything that must hide the card's content scrolling
+// beneath it. The material token's colour composited over the background at
+// the material's alpha (0.78 light, 0.72 dark).
 @mixin sidebar-card-props {
-  --sidebar-material: rgba(243, 243, 246, 0.78);
-  --sidebar-hairline: rgba(0, 0, 0, 0.08);
-  --sidebar-hover-fill: rgba(0, 0, 0, 0.05);
-  --sidebar-row-hover: rgba(0, 0, 0, 0.05);
-  --sidebar-scrollbar-thumb: rgba(0, 0, 0, 0.22);
-  // What the card looks like over the page background, as one opaque colour,
-  // for anything that must hide the card's content scrolling beneath it
   --sidebar-surface: color-mix(
     in srgb,
-    rgb(243 243 246) 78%,
+    rgb(from var(--color-surface-translucent) r g b) 78%,
     var(--color-background)
   );
 }
 
 @mixin sidebar-card-props-dark {
-  --sidebar-material: rgba(38, 38, 42, 0.72);
-  --sidebar-hairline: rgba(255, 255, 255, 0.09);
-  --sidebar-hover-fill: rgba(255, 255, 255, 0.07);
-  --sidebar-row-hover: var(--color-background-hover);
-  --sidebar-scrollbar-thumb: rgba(255, 255, 255, 0.25);
   --sidebar-surface: color-mix(
     in srgb,
-    rgb(38 38 42) 72%,
+    rgb(from var(--color-surface-translucent) r g b) 72%,
     var(--color-background)
   );
 }
 
 @mixin sidebar-card-chrome {
-  background-color: var(--sidebar-material);
+  background-color: var(--color-surface-translucent);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid var(--sidebar-hairline);
+  border: 1px solid var(--color-border-subtle);
   border-radius: $widget-radius;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
   overflow: hidden; // Clip inner content to the rounded corners
@@ -53,7 +46,7 @@
 @mixin sidebar-card-scrollbars($card) {
   :where(#{$card}) :where(*) {
     scrollbar-width: thin;
-    scrollbar-color: var(--sidebar-scrollbar-thumb) transparent;
+    scrollbar-color: var(--color-overlay-strong) transparent;
   }
 
   :where(#{$card} *)::-webkit-scrollbar {
@@ -65,7 +58,7 @@
   }
 
   :where(#{$card} *)::-webkit-scrollbar-thumb {
-    background-color: var(--sidebar-scrollbar-thumb);
+    background-color: var(--color-overlay-strong);
     border-radius: 4px;
     border: 2px solid transparent;
     background-clip: padding-box;

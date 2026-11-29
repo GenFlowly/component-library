@@ -546,7 +546,7 @@ function Response({
           style={{
             textAlign: 'left',
             padding: '1rem',
-            color: 'var(--text-secondary)',
+            color: 'var(--color-text-muted)',
             fontStyle: 'italic',
           }}
         >

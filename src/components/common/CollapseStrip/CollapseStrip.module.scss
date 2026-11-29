@@ -15,7 +15,7 @@
   cursor: pointer;
 
   &:hover {
-    background-color: var(--sidebar-hover-fill);
+    background-color: var(--color-overlay-hover);
     color: $color-text-primary;
   }
 

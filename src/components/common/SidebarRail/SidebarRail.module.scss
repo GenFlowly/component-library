@@ -44,7 +44,7 @@
   cursor: pointer;
 
   &:hover {
-    background-color: var(--sidebar-hover-fill);
+    background-color: var(--color-overlay-hover);
     color: $color-text-primary;
   }
 
@@ -55,7 +55,7 @@
 }
 
 .activeTab {
-  color: $color-text-secondary;
+  color: $color-text-primary;
 }
 
 .spacer {

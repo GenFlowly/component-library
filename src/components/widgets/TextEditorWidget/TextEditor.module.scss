@@ -70,9 +70,9 @@ $editor-width: 75rem;
 .mdxEditorRoot {
   width: 100%;
   max-width: $editor-width;
-  border: 2px solid $border-color;
+  border: 2px solid $color-border;
   border-radius: $radius-md;
-  background-color: $white;
+  background-color: $color-surface;
   transition: border-color $transition-normal;
   overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -83,13 +83,13 @@ $editor-width: 75rem;
   }
 
   &:focus-within {
-    border-color: $primary-color;
+    border-color: $color-primary;
   }
 
   :global(.md-editor) {
     border: none !important;
     border-radius: 0;
-    background-color: $white;
+    background-color: $color-surface;
     height: 100% !important;
   }
 
@@ -102,7 +102,7 @@ $editor-width: 75rem;
     padding: $spacing-xl $spacing-2xl !important;
     font-size: 1rem !important;
     line-height: 1.6 !important;
-    color: $text-primary !important;
+    color: $color-text-primary !important;
     min-height: 16rem !important;
 
     &:focus {
@@ -114,12 +114,12 @@ $editor-width: 75rem;
     padding: $spacing-xl $spacing-2xl !important;
     font-size: 1rem !important;
     line-height: 1.6 !important;
-    color: $text-primary !important;
+    color: $color-text-primary !important;
   }
 
   :global(.md-editor-toolbar) {
-    background-color: $white !important;
-    //border-bottom: 1px solid $border-color !important;
+    background-color: $color-surface !important;
+    //border-bottom: 1px solid $color-border !important;
     border-radius: 0;
     min-height: 2rem;
     /* Increase overall height per user request */
@@ -167,7 +167,7 @@ $editor-width: 75rem;
     justify-content: center;
 
     &:hover {
-      background-color: $background-gray !important;
+      background-color: $color-overlay-hover !important;
       border-radius: $radius-sm;
     }
 
@@ -189,7 +189,7 @@ $editor-width: 75rem;
 
   :global(.w-md-editor-preview) {
     padding: $spacing-xl $spacing-2xl !important;
-    background-color: $white !important;
+    background-color: $color-surface !important;
 
     p,
     ul,
@@ -205,28 +205,28 @@ $editor-width: 75rem;
     }
 
     code {
-      background-color: $background-gray;
-      color: $text-primary;
+      background-color: $color-surface-inset;
+      color: $color-text-primary;
       padding: 0.2rem 0.4rem;
       border-radius: $radius-sm;
       font-family: monospace;
     }
 
     pre {
-      background-color: $background-gray;
-      color: $text-primary;
+      background-color: $color-surface-inset;
+      color: $color-text-primary;
       padding: $spacing-lg $spacing-xl;
       border-radius: $radius-md;
       overflow-x: auto;
       font-size: 0.9rem;
       font-family: monospace;
-      border: 1px solid $border-light;
+      border: 1px solid $color-border;
     }
 
     blockquote {
-      border-left: 4px solid $border-color;
+      border-left: 4px solid $color-border;
       padding-left: $spacing-md;
-      color: $text-secondary;
+      color: $color-text-muted;
       font-style: italic;
     }
   }

@@ -24,7 +24,7 @@
   gap: 0.75rem;
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid $color-border;
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   flex-wrap: wrap;
 }
 
@@ -52,12 +52,12 @@
   padding: 0.3rem 0.5rem;
   font-size: 0.875rem;
   color: $color-text-primary;
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   min-width: 12rem;
 
   &:focus {
     outline: none;
-    border-color: $color-border-focus;
+    border-color: $color-primary;
   }
 }
 
@@ -77,12 +77,12 @@
 
 .statusValid {
   color: $color-success;
-  background-color: rgba(60, 114, 103, 0.12);
+  background-color: $color-success-subtle;
 }
 
 .statusInvalid {
-  color: $color-error;
-  background-color: rgba(198, 40, 40, 0.1);
+  color: $color-danger;
+  background-color: $color-danger-subtle;
 }
 
 .saveButton {
@@ -92,8 +92,8 @@
   margin-left: auto;
   border: none;
   border-radius: var(--radius-sm);
-  background-color: $color-button-primary;
-  color: #ffffff;
+  background-color: $color-primary;
+  color: $color-text-on-primary;
   font-size: 0.875rem;
   font-weight: 600;
   padding: 0.45rem 1.1rem;
@@ -101,12 +101,12 @@
   transition: background-color $transition-fast;
 
   &:hover:not(:disabled) {
-    background-color: $color-primary-hover-alt;
+    background-color: $color-primary-hover;
   }
 
   &:disabled {
-    background-color: $color-disabled;
-    color: $color-disabled-text;
+    background-color: $color-surface-inset;
+    color: $color-text-disabled;
     cursor: not-allowed;
   }
 }
@@ -114,8 +114,8 @@
 .spinner {
   width: 0.85rem;
   height: 0.85rem;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: #ffffff;
+  border: 2px solid color-mix(in srgb, $color-text-on-primary 40%, transparent);
+  border-top-color: $color-text-on-primary;
   border-radius: 50%;
   animation: graph-editor-spin 0.7s linear infinite;
 }
@@ -129,7 +129,7 @@
 .secondaryButton {
   border: 1px solid $color-border;
   border-radius: var(--radius-sm);
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   color: $color-text-primary;
   font-size: 0.8125rem;
   padding: 0.35rem 0.75rem;
@@ -137,27 +137,27 @@
   transition: background-color $transition-fast;
 
   &:hover:not(:disabled) {
-    background-color: $color-background-hover;
+    background-color: $color-overlay-hover;
   }
 
   &:disabled {
-    color: $color-disabled-text;
+    color: $color-text-disabled;
     cursor: not-allowed;
   }
 }
 
 .dangerButton {
-  border: 1px solid $color-error;
+  border: 1px solid $color-danger;
   border-radius: var(--radius-sm);
   background-color: transparent;
-  color: $color-error;
+  color: $color-danger;
   font-size: 0.8125rem;
   padding: 0.35rem 0.75rem;
   cursor: pointer;
   margin-top: auto;
 
   &:hover {
-    background-color: rgba(198, 40, 40, 0.08);
+    background-color: $color-danger-subtle;
   }
 }
 
@@ -234,7 +234,7 @@
 
 .paletteFooter {
   flex-shrink: 0;
-  border-top: 1px solid $color-border-light;
+  border-top: 1px solid $color-border;
   padding: 0.5rem 0.6rem 0.6rem;
   font-size: 0.6875rem;
   line-height: 1.4;
@@ -247,12 +247,12 @@
   border-radius: var(--radius-sm);
   padding: 0.35rem 0.5rem;
   font-size: 0.8125rem;
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   color: $color-text-primary;
 
   &:focus {
     outline: none;
-    border-color: $color-border-focus;
+    border-color: $color-primary;
   }
 }
 
@@ -276,7 +276,7 @@
   // Type accent: the item's inline style sets --graph-editor-type-color.
   border-left: 3px solid var(--graph-editor-type-color, $color-border);
   border-radius: var(--radius-md);
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   padding: 0.5rem 0.6rem;
   cursor: grab;
   transition: box-shadow $transition-fast;
@@ -322,7 +322,7 @@
 
   summary {
     cursor: pointer;
-    color: $color-text-secondary;
+    color: $color-text-primary;
     font-weight: 500;
   }
 }
@@ -341,7 +341,7 @@
   // Type accent: the node's inline style sets --graph-editor-type-color.
   border-left: 4px solid var(--graph-editor-type-color, $color-border);
   border-radius: var(--radius-md);
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   padding: 0.6rem 0.75rem;
   box-shadow: $shadow-sm;
   font-size: 0.875rem;
@@ -364,7 +364,7 @@
   top: -0.65rem;
   left: 0.5rem;
   background-color: $color-success;
-  color: #ffffff;
+  color: $color-text-inverse;
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -385,7 +385,7 @@
 
 .agentNodeNameInput {
   width: 100%;
-  border: 1px solid $color-border-focus;
+  border: 1px solid $color-primary;
   border-radius: var(--radius-sm);
   font-size: 0.875rem;
   font-weight: 600;
@@ -423,7 +423,7 @@
   height: 4rem;
   border-radius: 50%;
   border: 2px solid $color-text-primary;
-  background-color: $color-background-tertiary;
+  background-color: $color-surface-inset;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.08em;
@@ -437,7 +437,7 @@
   // so React Flow anchors edges to the border's outer edge — leaving a visible
   // gap between the colored dot and the edge line. box-shadow paints the same
   // ring outside the box without growing it, so edges meet the dot flush.
-  box-shadow: 0 0 0 2px $color-background-secondary;
+  box-shadow: 0 0 0 2px $color-surface;
 }
 
 .handleTrue {
@@ -445,7 +445,7 @@
 }
 
 .handleFalse {
-  background-color: $color-error;
+  background-color: $color-danger;
 }
 
 // Route labels sit INSIDE the node, to the left of their handle — never on
@@ -483,9 +483,9 @@
   right: 0.75rem;
   bottom: 0.75rem;
   z-index: 6;
-  border: 1px solid $color-error;
+  border: 1px solid $color-danger;
   border-radius: var(--radius-md);
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   box-shadow: $shadow-md;
   padding: 0.5rem 0.75rem;
   max-height: 30%;
@@ -498,7 +498,7 @@
   justify-content: space-between;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: $color-error;
+  color: $color-danger;
   margin-bottom: 0.25rem;
 }
 
@@ -514,7 +514,7 @@
 }
 
 .issueServer {
-  color: $color-error;
+  color: $color-danger;
   font-weight: 500;
 }
 
@@ -543,7 +543,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
-  border-top: 1px solid $color-border-light;
+  border-top: 1px solid $color-border;
   padding-top: 0.6rem;
 }
 
@@ -553,7 +553,7 @@
   gap: 0.25rem;
   font-size: 0.8125rem;
   font-weight: 500;
-  color: $color-text-secondary;
+  color: $color-text-primary;
 }
 
 .fieldInput,
@@ -564,12 +564,12 @@
   font-size: 0.8125rem;
   font-weight: 400;
   color: $color-text-primary;
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   width: 100%;
 
   &:focus {
     outline: none;
-    border-color: $color-border-focus;
+    border-color: $color-primary;
   }
 }
 
@@ -586,7 +586,7 @@
 .instructionSelected {
   border: 1px solid $color-border;
   border-radius: var(--radius-sm);
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
   color: $color-text-primary;
   font-size: 0.8125rem;
   padding: 0.4rem 0.5rem;
@@ -636,7 +636,7 @@
   cursor: pointer;
 
   &:hover {
-    background-color: $color-background-hover;
+    background-color: $color-overlay-hover;
   }
 }
 
@@ -685,7 +685,7 @@
   summary {
     cursor: pointer;
     font-weight: 500;
-    color: $color-text-secondary;
+    color: $color-text-primary;
   }
 }
 
@@ -693,7 +693,7 @@
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 0.75rem;
-  background-color: $color-background-tertiary;
+  background-color: $color-surface-inset;
   border-radius: var(--radius-sm);
   padding: 0.5rem;
   max-height: 12rem;
@@ -709,5 +709,5 @@
 .errorText {
   margin: 0.3rem 0 0;
   font-size: 0.75rem;
-  color: $color-error;
+  color: $color-danger;
 }

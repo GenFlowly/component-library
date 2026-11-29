@@ -56,7 +56,8 @@ describe('ResizableSidebar', () => {
         <span>Versions</span>
       </ResizableSidebar>
     );
-    expect(screen.getByText('Versions').closest('.scrollArea')).toBeNull();
+    const label = screen.getByText('Versions');
+    expect(label.closest('.scrollArea')).toBeNull();
     expect(screen.getByTestId('toggle')).toBeInTheDocument();
   });
 });

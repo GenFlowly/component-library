@@ -42,8 +42,8 @@
   gap: 8px;
   height: 34px;
   padding: 0 6px 0 10px;
-  border-bottom: 1px solid var(--sidebar-hairline);
-  color: $color-text-secondary;
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: $color-text-primary;
 }
 
 // A collapsed card is its header; a hairline there would double the border
@@ -58,7 +58,7 @@
 }
 
 .headerIcon {
-  color: $color-text-secondary;
+  color: $color-text-primary;
 }
 
 .title {
@@ -158,7 +158,7 @@
   height: 34px;
   margin: 0;
   padding: 0 12px;
-  border-bottom: 1px solid var(--sidebar-hairline, $color-border-light);
+  border-bottom: 1px solid var(--color-border-subtle, $color-border);
   color: $color-text-muted;
   font-size: 0.6875rem;
   font-weight: 700;
@@ -180,13 +180,13 @@
 .menuFooter {
   flex-shrink: 0;
   padding: 8px;
-  border-top: 1px solid var(--sidebar-hairline, $color-border-light);
+  border-top: 1px solid var(--color-border-subtle, $color-border);
 }
 
 // 📱 In the phone menu the card paints the sidebar background, and its
 // heading is taller with no hairline under it
 .menu.touch {
-  background-color: $color-sidebar-background;
+  background-color: $color-background;
 
   .menuHeader {
     height: auto;

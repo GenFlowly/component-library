@@ -45,7 +45,7 @@
   &:hover,
   [data-open='true'] > & {
     border-color: $color-primary;
-    background: $color-primary-light;
+    background: $color-primary-subtle;
     color: $color-primary-pressed;
     opacity: 1;
   }

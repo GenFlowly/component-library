@@ -8,7 +8,7 @@
   height: 44px;
   padding: 0 0 0 0.875rem;
   border-radius: 22px;
-  background-color: rgba(127, 127, 127, 0.18);
+  background-color: $color-overlay-hover;
   color: $color-text-muted;
 
   &:focus-within {
@@ -73,7 +73,7 @@
   padding-left: 0.75rem;
   border: 1px solid $color-border;
   border-radius: 17px;
-  background-color: $color-background-secondary;
+  background-color: $color-surface;
 
   .input {
     padding-right: 0.75rem;

@@ -42,21 +42,21 @@
 
   // Color variants
   &.primary {
-    color: $white;
-    background-color: $primary-color;
+    color: $color-text-on-primary;
+    background-color: $color-primary;
 
     &:hover:not(:disabled) {
-      background-color: darken($primary-color, 10%);
+      background-color: $color-primary-hover;
     }
   }
 
   &.secondary {
-    color: $text-primary;
-    background-color: $background-gray;
-    border: 1px solid $border-color;
+    color: $color-text-primary;
+    background-color: $color-background;
+    border: 1px solid $color-border;
 
     &:hover:not(:disabled) {
-      background-color: darken($background-gray, 5%);
+      background-color: $color-surface-inset;
     }
   }
 }

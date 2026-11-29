@@ -12,7 +12,7 @@ const meta: Meta<typeof ResizableSidebar> = {
         style={{
           display: 'flex',
           height: 420,
-          border: '1px solid var(--color-border, #ccc)',
+          border: '1px solid var(--color-border)',
         }}
       >
         <Story />

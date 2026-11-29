@@ -37,7 +37,7 @@ function Card({
         padding: 16,
         borderRadius: 12,
         border: '1px solid var(--color-border)',
-        background: 'var(--color-response-container-background)',
+        background: 'var(--color-surface)',
         containerType: 'inline-size',
       }}
     >

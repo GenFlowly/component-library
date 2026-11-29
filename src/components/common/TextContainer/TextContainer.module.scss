@@ -5,7 +5,7 @@
   @include message-card-base;
   background: $color-background;
   color: $color-text-primary;
-  border: 1px solid $color-border-light;
+  border: 1px solid $color-border;
   line-height: 1.7;
   transition: all 0.25s ease-in-out;
 
@@ -44,7 +44,7 @@
   }
 
   code {
-    background: $color-background-tertiary;
+    background: $color-surface-inset;
     padding: 0.2rem 0.4rem;
     border-radius: $radius-sm;
     font-family: monospace;
@@ -52,7 +52,7 @@
   }
 
   pre {
-    background: $color-background-tertiary;
+    background: $color-surface-inset;
     padding: $spacing-lg $spacing-xl;
     border-radius: $radius-md;
     overflow-x: auto;
@@ -67,7 +67,7 @@
   blockquote {
     border-left: 4px solid $color-border;
     padding-left: $spacing-md;
-    color: $color-text-secondary;
+    color: $color-text-primary;
     font-style: italic;
     margin: 1.2rem 0;
   }
@@ -81,7 +81,7 @@
     font-size: 0.95rem;
     // The markdown doesn't always sit on the card's $color-background: the
     // mobile layout strips the card background and shows the response
-    // container's surface, which in dark mode equals $color-border-light —
+    // container's surface, which in dark mode equals $color-border —
     // borders painted that color vanish into it. Carrying the surface with
     // the table keeps the borders on a background they contrast with.
     background-color: $color-background;
@@ -89,7 +89,7 @@
     th,
     td {
       padding: 0.55rem 0.8rem;
-      border: 1px solid $color-border-light;
+      border: 1px solid $color-border;
       text-align: left;
       vertical-align: top;
       // The floor below counts the padding, whatever the consumer's default
@@ -135,7 +135,7 @@
     }
 
     th {
-      background: $color-background-tertiary;
+      background: $color-surface-inset;
       font-weight: 600;
     }
 
@@ -207,7 +207,7 @@
 
   tr {
     display: block;
-    border: 1px solid $color-border-light;
+    border: 1px solid $color-border;
     border-radius: $radius-md;
     margin-bottom: 0.75rem;
     // Same surface-carrying rule as the base table — see the table rule in
@@ -228,7 +228,7 @@
     width: 100%;
     text-align: left;
     border: none;
-    border-bottom: 1px solid $color-border-light;
+    border-bottom: 1px solid $color-border;
     // A card is as wide as the container, so a long token in a value must
     // wrap anywhere to fit it; the grid-only floor doesn't apply
     overflow-wrap: anywhere;
@@ -245,7 +245,7 @@
     width: 38%;
     padding-right: 0.8rem;
     font-weight: 600;
-    color: $color-text-secondary;
+    color: $color-text-primary;
   }
 }
 
@@ -277,11 +277,11 @@
 // secondary in dark instead — it reads against both the card and that surface.
 :global([data-theme='dark']) .article {
   code {
-    background: $color-background-secondary;
+    background: $color-surface;
   }
 
   pre {
-    background: $color-background-secondary;
+    background: $color-surface;
   }
 
   // github.css (imported in TextContainerCore) only ships light token colors,
@@ -385,7 +385,7 @@
 }
 
 .header {
-  //border-bottom: 1px solid $color-border-light;
+  //border-bottom: 1px solid $color-border;
   margin-bottom: 1.25rem;
 
   h2 {
@@ -456,8 +456,8 @@
   // Matches PillButton's primary treatment: on dark, $color-background sits
   // almost on top of the card's own background, so the pill needs a branded
   // fill (not the card surface) to read as a button rather than a smudge.
-  background: $color-button-primary;
-  color: #ffffff;
+  background: $color-primary;
+  color: $color-text-on-primary;
   border: none;
   border-radius: 999px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
@@ -557,7 +557,7 @@
     font-size: 0.8333rem;
 
     &:hover:not(:disabled) {
-      background-color: $color-background-hover;
+      background-color: $color-overlay-hover;
       color: $color-text-primary;
       transform: none;
     }
@@ -739,7 +739,7 @@
     margin: 8px 0 var(--reader-gap);
     padding: 18px 16px;
     border-radius: 8px;
-    background: $color-background-hover;
+    background: $color-overlay-hover;
 
     > :global(.katex) {
       font-size: 1.15em;

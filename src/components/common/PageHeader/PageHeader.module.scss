@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem 1rem;
-  background-color: var(--color-conversation-header-bg);
+  background-color: var(--color-canvas);
   gap: 1rem;
   min-height: 3rem;
   flex: 0 0 auto;
@@ -43,7 +43,7 @@
   font-size: 0.95rem;
   font-weight: 500;
   margin: 0;
-  color: var(--color-conversation-header-text);
+  color: var(--color-text-on-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -52,7 +52,7 @@
 
 .subtitle {
   font-size: 0.75rem;
-  color: var(--color-conversation-header-text);
+  color: var(--color-text-on-primary);
   opacity: 0.75;
   white-space: nowrap;
   overflow: hidden;
@@ -74,26 +74,31 @@
 
 .saveStatus {
   font-size: 0.8rem;
-  // On the header band; --color-text-secondary fails contrast here in both themes.
-  color: var(--color-conversation-header-text);
+  // On the header band; --color-text-primary fails contrast here in both themes.
+  color: var(--color-text-on-primary);
   white-space: nowrap;
 }
 
 .saveStatusError {
-  // Palest red that still reaches 4.5:1 on the #687077 header band —
-  // saturated reds (--color-error) max out near 1-2:1 there.
-  color: #fff0ee;
+  // The light header band (#687077) is too dark for the saturated red (near
+  // 1.5:1), so light mode takes the pale tint (4.9:1); the dark band
+  // (#121214) carries the dark red as is.
+  color: var(--color-danger-subtle);
   font-weight: 600;
 }
 
+:global([data-theme='dark']) .saveStatusError {
+  color: var(--color-danger);
+}
+
 .actionButton {
-  color: var(--color-text-secondary) !important;
+  color: var(--color-text-primary) !important;
   border: 1px solid var(--color-border) !important;
   background: var(--color-background) !important;
   box-shadow: none !important;
 
   &:hover {
-    background-color: var(--color-background-hover) !important;
+    background-color: var(--color-overlay-hover) !important;
     color: var(--color-text-primary) !important;
     border-color: var(--color-primary) !important;
   }

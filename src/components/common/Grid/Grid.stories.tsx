@@ -23,10 +23,10 @@ type Story = StoryObj<typeof Grid>;
 const DemoCard = ({ label }: { label: string }) => (
   <div
     style={{
-      border: '1px solid #d1d5db',
+      border: '1px solid var(--color-border)',
       borderRadius: 12,
       padding: '1.25rem',
-      background: '#f9fafb',
+      background: 'var(--color-surface)',
     }}
   >
     {label}

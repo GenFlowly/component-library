@@ -115,7 +115,7 @@ const InTextBlockDemo = () => (
       position: 'relative',
       maxWidth: 480,
       padding: '1rem 3rem 1rem 1rem',
-      border: '1px solid var(--color-border, #ccc)',
+      border: '1px solid var(--color-border)',
       borderRadius: 8,
     }}
   >

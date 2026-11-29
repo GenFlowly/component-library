@@ -38,7 +38,7 @@ export const completionPopupExtensions = [
   }),
   EditorView.theme({
     '.cm-tooltip': {
-      backgroundColor: 'var(--color-background-secondary)',
+      backgroundColor: 'var(--color-surface)',
       color: 'var(--color-text-primary)',
       borderColor: 'var(--color-border)',
     },

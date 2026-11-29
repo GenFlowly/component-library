@@ -7,8 +7,8 @@ import type { NodeTypeInfo } from './types';
  */
 export const TYPE_COLOR_CSS_VAR = '--graph-editor-type-color';
 
-/** Accent hue of the LLM primitive — shared by every LLM-backed type alias. */
-const LLM_COLOR = 'hsl(271 50% 52%)';
+/** Accent colour of the LLM primitive — shared by every LLM-backed type alias. */
+const LLM_COLOR = 'var(--color-accent-violet)';
 
 /** RESPONSE_GENERATOR and its reflection variant share a default config. */
 const RESPONSE_GENERATOR_DEFAULT_CONFIG = JSON.stringify({
@@ -69,7 +69,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'MEMORY',
     label: 'Memory',
-    color: 'hsl(35 85% 45%)',
+    color: 'var(--color-accent-amber)',
     hasPrompt: false,
     description:
       'Injects what the system has learned about this user: core memories on every turn, plus episodic memories semantically recalled for the current message.',
@@ -114,7 +114,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'RETRIEVAL',
     label: 'Retrieval',
-    color: 'hsl(174 60% 35%)',
+    color: 'var(--color-accent-teal)',
     hasPrompt: false,
     description: "Vector search over the customer's collections.",
     requiredAttributes: [
@@ -144,7 +144,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'WEB_SEARCH',
     label: 'Web Search',
-    color: 'hsl(207 70% 45%)',
+    color: 'var(--color-primary)',
     hasPrompt: false,
     description: 'Searches the web for extra context.',
     requiredAttributes: [
@@ -158,7 +158,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'TOOL_EXECUTOR',
     label: 'Tools',
-    color: 'hsl(0 55% 48%)',
+    color: 'var(--color-danger)',
     hasPrompt: false,
     description:
       'Executes built-in tools (e.g. generate_pdf) the response generator calls, then loops back for the final answer.',
@@ -173,7 +173,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'RESPONSE_GENERATOR_WITH_REFLECTION',
     label: 'Reflection',
-    color: 'hsl(160 50% 30%)',
+    color: 'var(--color-accent-green)',
     hasPrompt: false,
     description:
       'Generates the answer and signals whether the graph should loop.',

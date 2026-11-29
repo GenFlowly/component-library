@@ -20,8 +20,8 @@
   flex-direction: column;
   gap: 1rem;
   padding: 1.5rem 1.75rem;
-  background: $color-background-secondary;
-  border: 1px solid $color-border-light;
+  background: $color-surface;
+  border: 1px solid $color-border;
   border-radius: 18px;
 
   @include respond-to-tablet {
@@ -39,15 +39,15 @@
 .tag {
   padding: 5px 10px;
   border-radius: 999px;
-  background: $color-background-tertiary;
-  color: $color-text-secondary;
+  background: $color-surface-inset;
+  color: $color-text-primary;
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
 }
 
 .tagKind {
-  background: $color-background-selected;
+  background: $color-primary-subtle;
   color: $color-primary;
   font-weight: 600;
 }
@@ -72,7 +72,7 @@
 
 .memoryVersion {
   font-weight: 600;
-  color: $color-text-secondary;
+  color: $color-text-primary;
 }
 
 .sectionTitle {
@@ -113,7 +113,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: $color-background-selected;
+  background: $color-primary-subtle;
 
   i {
     width: 8px;
@@ -123,16 +123,16 @@
 }
 
 .dot-trigger {
-  background: var(--color-activity-plan);
+  background: var(--color-accent-amber);
 }
 .dot-read {
-  background: var(--color-activity-search);
+  background: var(--color-accent-violet);
 }
 .dot-decide {
-  background: var(--color-activity-reason);
+  background: var(--color-accent-green);
 }
 .dot-save {
-  background: var(--color-activity-memory);
+  background: var(--color-primary);
 }
 
 .railLine {
@@ -173,7 +173,7 @@
   margin: 0;
   font-size: 13px;
   line-height: 1.5;
-  color: $color-text-secondary;
+  color: $color-text-primary;
 }
 
 .beatNote {
@@ -187,7 +187,7 @@
   padding: 6px 10px;
   border-left: 3px solid $color-border;
   border-radius: 0 6px 6px 0;
-  background: $color-background-secondary;
+  background: $color-surface;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -195,13 +195,13 @@
 
 .quoteTaken {
   border-left-color: $color-primary;
-  background: $color-background-selected;
+  background: $color-primary-subtle;
 }
 
 .quoteText {
   font-size: 13px;
   line-height: 1.5;
-  color: $color-text-secondary;
+  color: $color-text-primary;
   overflow-wrap: anywhere;
 }
 
@@ -226,14 +226,14 @@
   padding: 8px 10px;
   border: 1px solid $color-border;
   border-radius: 8px;
-  background: $color-background-secondary;
+  background: $color-surface;
   font-size: 13px;
   line-height: 1.45;
 }
 
 .opThis {
   border-color: $color-primary;
-  background: $color-background-selected;
+  background: $color-primary-subtle;
 }
 
 .opTag {
@@ -249,18 +249,18 @@
 }
 
 .opTag-add {
-  border-color: var(--color-activity-reason);
-  color: var(--color-activity-reason);
+  border-color: var(--color-accent-green);
+  color: var(--color-accent-green);
 }
 
 .opTag-update {
-  border-color: var(--color-activity-plan);
-  color: var(--color-activity-plan);
+  border-color: var(--color-accent-amber);
+  color: var(--color-accent-amber);
 }
 
 .opTag-delete {
-  border-color: $color-error;
-  color: $color-error;
+  border-color: $color-danger;
+  color: $color-danger;
 }
 
 .opBody {
@@ -298,7 +298,7 @@
 }
 
 .opError {
-  color: $color-error;
+  color: $color-danger;
 }
 
 // ── Side cards ─────────────────────────────────────────────────────────────
@@ -315,8 +315,8 @@
   flex-direction: column;
   gap: 14px;
   padding: 18px;
-  background: $color-background-secondary;
-  border: 1px solid $color-border-light;
+  background: $color-surface;
+  border: 1px solid $color-border;
   border-radius: 16px;
 }
 
@@ -334,7 +334,7 @@
   margin: 0;
   font-size: 12.5px;
   line-height: 1.5;
-  color: $color-text-secondary;
+  color: $color-text-primary;
 }
 
 .facts {
@@ -351,7 +351,7 @@
   dd {
     margin: 0;
     min-width: 0;
-    color: $color-text-secondary;
+    color: $color-text-primary;
     overflow-wrap: anywhere;
   }
 }
@@ -377,5 +377,5 @@
 
 .deleteButton {
   align-self: flex-start;
-  color: $color-error;
+  color: $color-danger;
 }

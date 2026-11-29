@@ -7,12 +7,12 @@ import type { Meta, StoryObj } from '@storybook/react';
  * render time (the `:root` block and the `[data-theme='dark']` block in
  * themes.scss), so new tokens appear here automatically.
  *
- * Why it exists: several dark-theme tokens resolve to the same color —
- * border-light, background-tertiary and the response container surface were
- * all #3a3a3c, which made table borders and code blocks vanish on the mobile
- * response surface. The "Duplicate values" panel makes that class of
- * collision visible at a glance; "Inherits light value" lists tokens the dark
- * theme never overrides.
+ * The palette rule: one name per colour, and no two tokens share both their
+ * light and their dark value. The Collisions panel checks that rule. Within
+ * one theme two tokens may match (white label text and the white card in
+ * light) as long as the other theme separates them; each column lists those
+ * as shared values. Deprecated aliases are declared in a separate block and
+ * are not listed.
  */
 
 type TokenMap = Record<string, string>;
@@ -86,38 +86,34 @@ function resolveValue(
 
 function categoryOf(name: string): string {
   const rest = name.slice(COLOR_PREFIX.length);
-  if (rest.startsWith('background') || rest.startsWith('page-background'))
-    return 'Backgrounds';
-  if (rest.includes('container-background')) return 'Surfaces';
-  if (rest.startsWith('border')) return 'Borders';
-  if (rest.startsWith('text')) return 'Text';
-  if (rest.startsWith('primary') || rest.startsWith('button-primary'))
-    return 'Primary';
-  if (
-    rest.startsWith('error') ||
-    rest.startsWith('danger') ||
-    rest.startsWith('button-danger')
-  )
-    return 'Error / Danger';
+  if (rest.startsWith('primary')) return 'Primary';
+  if (rest.startsWith('danger')) return 'Danger';
   if (rest.startsWith('success')) return 'Success';
-  if (rest.startsWith('sidebar') || rest.startsWith('navbar'))
-    return 'Chrome (sidebar / navbar)';
-  if (rest.startsWith('disabled')) return 'Disabled';
+  if (
+    rest.startsWith('canvas') ||
+    rest.startsWith('background') ||
+    rest.startsWith('surface')
+  )
+    return 'Surfaces';
+  if (rest.startsWith('text')) return 'Text';
+  if (rest.startsWith('border') || rest.startsWith('overlay'))
+    return 'Borders and overlays';
+  if (rest.startsWith('accent')) return 'Categorical accents';
   return 'Other colors';
 }
 
 const CATEGORY_ORDER = [
-  'Backgrounds',
-  'Surfaces',
-  'Borders',
-  'Text',
   'Primary',
+  'Danger',
   'Success',
-  'Error / Danger',
-  'Chrome (sidebar / navbar)',
-  'Disabled',
+  'Surfaces',
+  'Text',
+  'Borders and overlays',
+  'Categorical accents',
   'Other colors',
 ];
+
+const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, ' ');
 
 const mono: React.CSSProperties = {
   fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
@@ -160,17 +156,17 @@ function ThemeColumn({
 }: ThemeColumnProps) {
   const names = Object.keys(resolved).sort();
 
-  // value -> tokens sharing it (the collision detector)
+  // value -> tokens sharing it in this theme
   const byValue = new Map<string, string[]>();
   for (const name of names) {
-    const key = resolved[name].toLowerCase().replace(/\s+/g, ' ');
+    const key = normalize(resolved[name]);
     byValue.set(key, [...(byValue.get(key) ?? []), name]);
   }
   const duplicates = Array.from(byValue.entries())
     .filter(([, tokens]) => tokens.length > 1)
     .sort((a, b) => b[1].length - a[1].length);
   const dupCountFor = (name: string) =>
-    byValue.get(resolved[name].toLowerCase().replace(/\s+/g, ' '))?.length ?? 1;
+    byValue.get(normalize(resolved[name]))?.length ?? 1;
 
   const byCategory = new Map<string, string[]>();
   for (const name of names) {
@@ -199,12 +195,12 @@ function ThemeColumn({
         }}
       >
         <h3 style={{ margin: '0 0 0.5rem', fontSize: 14 }}>
-          Duplicate values ({duplicates.length} groups)
+          Shared in this theme ({duplicates.length} groups)
         </h3>
         <p style={{ margin: '0 0 0.6rem', fontSize: 12, color: mutedText }}>
-          Tokens resolving to the same color. Aliases can be intentional, but a
-          border sharing its value with a surface makes that border invisible on
-          that surface.
+          Tokens with the same value in this theme only; the other theme tells
+          them apart. Check that they never sit on each other (a label on a
+          surface of its own colour).
         </p>
         {duplicates.map(([value, tokens]) => (
           <div
@@ -262,7 +258,7 @@ function ThemeColumn({
               </span>
               {dupCountFor(name) > 1 && (
                 <span
-                  title="shares its value with other tokens — see Duplicate values"
+                  title="shares its value in this theme — see Shared in this theme"
                   style={{
                     ...mono,
                     fontWeight: 700,
@@ -295,6 +291,16 @@ function TokenGallery() {
 
   const notOverriddenInDark = colorNames.filter(n => !(n in dark)).sort();
 
+  // The palette rule: no two tokens share both their light and dark value
+  const byPair = new Map<string, string[]>();
+  for (const name of colorNames) {
+    const key = `${normalize(resolvedLight[name])} | ${normalize(resolvedDark[name])}`;
+    byPair.set(key, [...(byPair.get(key) ?? []), name]);
+  }
+  const collisions = Array.from(byPair.entries()).filter(
+    ([, tokens]) => tokens.length > 1
+  );
+
   const shadowNames = Object.keys(light)
     .filter(n => n.startsWith(SHADOW_PREFIX))
     .sort();
@@ -315,6 +321,17 @@ function TokenGallery() {
 
   return (
     <div style={{ padding: '1rem', maxWidth: 1400 }}>
+      <section data-testid="token-collisions" style={{ marginBottom: '1rem' }}>
+        <h3 style={{ fontSize: 14, margin: '0 0 0.4rem' }}>
+          {colorNames.length} colour tokens · Collisions (same light and dark
+          value): {collisions.length === 0 ? 'none' : collisions.length}
+        </h3>
+        {collisions.map(([pair, tokens]) => (
+          <div key={pair} style={mono}>
+            {pair}: {tokens.map(t => t.replace(COLOR_PREFIX, '')).join(' · ')}
+          </div>
+        ))}
+      </section>
       <div
         style={{
           display: 'grid',
@@ -416,9 +433,9 @@ const meta: Meta<typeof TokenGallery> = {
       description: {
         component:
           'Every theme CSS custom property, light and dark side by side, enumerated live from ' +
-          'themes.scss. The Duplicate values panel surfaces tokens that resolve to the same color ' +
-          '(the root cause of borders disappearing on same-colored surfaces), and the no-dark-override ' +
-          'list shows tokens the dark theme inherits unchanged from light.',
+          'themes.scss. Collisions lists tokens that share both their light and dark value (the ' +
+          'palette allows none); each column lists values shared within that theme only, and the ' +
+          'no-dark-override list shows tokens the dark theme inherits unchanged from light.',
       },
     },
   },
