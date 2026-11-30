@@ -610,11 +610,7 @@
     width: calc(100% + 2 * var(--turn-card-padding-x));
     padding: 18px 0 24px;
     // The card's own color: the bar only shows over text scrolled beneath it
-    background-color: color-mix(
-      in srgb,
-      $color-surface 85%,
-      transparent
-    );
+    background-color: color-mix(in srgb, $color-surface 85%, transparent);
   }
 }
 

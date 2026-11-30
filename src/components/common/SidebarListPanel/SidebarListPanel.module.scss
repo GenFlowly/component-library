@@ -819,8 +819,7 @@
   .stickyHeader,
   .collapsibleHeaderRow.stickyHeader {
     background-color: var(--sidebar-surface, #{$color-background});
-    box-shadow: 0 -0.75rem 0
-      var(--sidebar-surface, #{$color-background});
+    box-shadow: 0 -0.75rem 0 var(--sidebar-surface, #{$color-background});
   }
 
   .groupHeader {
