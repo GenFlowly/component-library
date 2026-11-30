@@ -165,7 +165,6 @@ export type {
 export { default as GraphEditor } from './components/widgets/GraphEditorWidget/GraphEditor';
 export {
   END_NODE_ID,
-  REFLECTION_NODE_TYPE,
   DEFAULT_ROUTE_LABEL,
 } from './components/widgets/GraphEditorWidget/types';
 export {

@@ -4,7 +4,7 @@ import {
   ConditionalEdgeSpec,
   END_NODE_ID,
   PlainEdgeSpec,
-  REFLECTION_NODE_TYPE,
+  TOOL_EXECUTOR_NODE_TYPE,
 } from './types';
 
 interface BuildOptions {
@@ -131,7 +131,7 @@ describe('validateAgentGraph', () => {
     expect(
       codes(
         buildGraph({
-          nodeTypes: { b: REFLECTION_NODE_TYPE },
+          nodeTypes: { b: TOOL_EXECUTOR_NODE_TYPE },
           edges: [
             { from: 'a', to: 'b' },
             { from: 'b', to: END_NODE_ID },
@@ -160,10 +160,10 @@ describe('validateAgentGraph', () => {
         },
       ],
     });
-    expect(codes(graph)).not.toContain('reflection-node-required');
+    expect(codes(graph)).not.toContain('cycle-needs-tools-step');
   });
 
-  test('a directed cycle without a reflection node is rejected', () => {
+  test('a directed cycle without a Tools step is rejected', () => {
     // a → b, b conditionally back to a: a directed cycle.
     const graph = buildGraph({
       edges: [{ from: 'a', to: 'b' }],
@@ -175,12 +175,12 @@ describe('validateAgentGraph', () => {
         },
       ],
     });
-    expect(codes(graph)).toContain('reflection-node-required');
+    expect(codes(graph)).toContain('cycle-needs-tools-step');
   });
 
-  test('a directed cycle WITH a reflection node is accepted', () => {
+  test('a directed cycle through a Tools step is accepted', () => {
     const graph = buildGraph({
-      nodeTypes: { b: REFLECTION_NODE_TYPE },
+      nodeTypes: { b: TOOL_EXECUTOR_NODE_TYPE },
       edges: [{ from: 'a', to: 'b' }],
       conditionalEdges: [
         {
@@ -190,10 +190,10 @@ describe('validateAgentGraph', () => {
         },
       ],
     });
-    expect(codes(graph)).not.toContain('reflection-node-required');
+    expect(codes(graph)).not.toContain('cycle-needs-tools-step');
   });
 
-  test('cycles over plain edges alone also require a reflection node', () => {
+  test('cycles over plain edges alone also need a Tools step', () => {
     const graph = buildGraph({
       nodeIds: ['a', 'b', 'c'],
       edges: [
@@ -202,7 +202,7 @@ describe('validateAgentGraph', () => {
         { from: 'c', to: 'a' },
       ],
     });
-    expect(codes(graph)).toContain('reflection-node-required');
+    expect(codes(graph)).toContain('cycle-needs-tools-step');
   });
 
   test('any non-blank condition key is accepted (no whitelist)', () => {
@@ -334,12 +334,12 @@ describe('validateAgentGraph', () => {
         },
       ],
     });
-    expect(codes(graph)).toContain('reflection-node-required');
+    expect(codes(graph)).toContain('cycle-needs-tools-step');
   });
 
   test('both conditional routes must be connected', () => {
     const graph = buildGraph({
-      nodeTypes: { b: REFLECTION_NODE_TYPE },
+      nodeTypes: { b: TOOL_EXECUTOR_NODE_TYPE },
       edges: [{ from: 'b', to: END_NODE_ID }],
       conditionalEdges: [
         {
@@ -354,7 +354,7 @@ describe('validateAgentGraph', () => {
 
   test('conditional route targets must exist', () => {
     const graph = buildGraph({
-      nodeTypes: { b: REFLECTION_NODE_TYPE },
+      nodeTypes: { b: TOOL_EXECUTOR_NODE_TYPE },
       edges: [{ from: 'b', to: END_NODE_ID }],
       conditionalEdges: [
         {
@@ -384,7 +384,7 @@ describe('validateAgentGraph', () => {
   test('reachability follows conditional routes', () => {
     const graph = buildGraph({
       nodeIds: ['a', 'b', 'c'],
-      nodeTypes: { c: REFLECTION_NODE_TYPE },
+      nodeTypes: { c: TOOL_EXECUTOR_NODE_TYPE },
       edges: [
         { from: 'b', to: END_NODE_ID },
         { from: 'c', to: END_NODE_ID },
@@ -398,5 +398,49 @@ describe('validateAgentGraph', () => {
       ],
     });
     expect(codes(graph)).not.toContain('unreachable-nodes');
+  });
+
+  test('steps inside a flow step are reached through it, not by edges of their own', () => {
+    const graph = {
+      graphId: 'g',
+      name: 'Flow',
+      entryPoint: 'p',
+      maxIterations: 5,
+      edges: JSON.stringify({
+        edges: [
+          { from: 'p', to: 'w' },
+          { from: 'w', to: END_NODE_ID },
+        ],
+      }),
+      nodes: [
+        {
+          nodeId: 'p',
+          nodeType: 'PARALLEL',
+          name: 'Both',
+          config: JSON.stringify({ branches: [['f'], ['t']], join: ['facts'] }),
+        },
+        { nodeId: 'f', nodeType: 'GENERATION', name: 'Facts', config: '{}' },
+        { nodeId: 't', nodeType: 'GENERATION', name: 'Tips', config: '{}' },
+        {
+          nodeId: 'w',
+          nodeType: 'RESPONSE_GENERATOR',
+          name: 'Writer',
+          config: '{}',
+        },
+      ],
+    };
+    expect(codes(graph as any)).not.toContain('unreachable-nodes');
+    const orphan = {
+      ...graph,
+      nodes: [
+        ...graph.nodes,
+        { nodeId: 'x', nodeType: 'GENERATION', name: 'Loose', config: '{}' },
+      ],
+    };
+    expect(
+      validateAgentGraph(orphan as any).find(
+        i => i.code === 'unreachable-nodes'
+      )?.message
+    ).toContain('Loose');
   });
 });

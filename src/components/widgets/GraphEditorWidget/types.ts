@@ -10,7 +10,6 @@ export const TEMP_NODE_ID_PREFIX = 'new-';
  * Node type that must be present in a graph whenever the graph contains a
  * directed cycle (server-side rule mirrored by the client validation).
  */
-export const REFLECTION_NODE_TYPE = 'RESPONSE_GENERATOR_WITH_REFLECTION';
 export const TOOL_EXECUTOR_NODE_TYPE = 'TOOL_EXECUTOR';
 
 /**
@@ -107,6 +106,8 @@ export interface NodeConfigField {
 export interface NodeCatalogEntry {
   nodeType: string;
   label: string;
+  /** What the step runs as; absent → `llm`. Gates the LLM fields in the config panel. */
+  kind?: NodeKind;
   description?: string;
   /** JSON string used as the config of newly dropped nodes. */
   defaultConfig: string;
@@ -131,9 +132,17 @@ export interface NodeCatalogEntry {
  * ({@link DEFAULT_NODE_TYPE_INFOS} in `nodeTypeInfo.ts`); entries passed via
  * {@link GraphEditorProps.nodeTypes} merge over those defaults by `nodeType`.
  */
+/**
+ * What a node type runs as. The settings panel shows the LLM fields (input
+ * template, model, reasoning, output key) only for `llm`; `flow` steps
+ * (Parallel, For each, Loop) hold other steps.
+ */
+export type NodeKind = 'llm' | 'memory' | 'tools' | 'human_input' | 'flow';
+
 export interface NodeTypeInfo {
   nodeType: string;
   label: string;
+  kind?: NodeKind;
   /** Accent color (any CSS color) used to identify this type on the canvas and palette. */
   color?: string;
   description?: string;
@@ -187,6 +196,8 @@ export interface GraphEditorLabels {
   paletteContractToggle: string;
   /** Always-visible note at the bottom of the palette. */
   paletteFooterNote: string;
+  /** Badge of a node whose type the editor doesn't know; `{type}` is replaced. */
+  unknownNodeType: string;
   collapsePalette: string;
   expandPalette: string;
   configTitle: string;
@@ -362,7 +373,7 @@ export interface ValidationIssue {
     | 'condition-routes-invalid'
     | 'multiple-outgoing'
     | 'self-loop'
-    | 'reflection-node-required'
+    | 'cycle-needs-tools-step'
     | 'unreachable-nodes';
   message: string;
 }

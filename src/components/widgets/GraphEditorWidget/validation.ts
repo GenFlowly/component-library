@@ -3,7 +3,6 @@ import {
   AgentGraph,
   BOOL_ROUTE_LABELS,
   END_NODE_ID,
-  REFLECTION_NODE_TYPE,
   TOOL_EXECUTOR_NODE_TYPE,
   TOOL_ROUTE_LABELS,
   ValidationIssue,
@@ -49,6 +48,25 @@ function hasDirectedCycle(adjacency: Map<string, string[]>): boolean {
  * empty array when the graph is valid. Mirrors (client-side) the rules the
  * backend enforces so problems surface before saving.
  */
+const FLOW_NODE_TYPES = new Set(['PARALLEL', 'FOR_EACH', 'LOOP']);
+
+/** The chains of steps a flow step's config holds: each branch, or its steps. */
+function flowChains(config: string): string[][] {
+  try {
+    const parsed = JSON.parse(config || '{}');
+    const ids = (value: unknown): string[] =>
+      Array.isArray(value)
+        ? value.filter((v): v is string => typeof v === 'string')
+        : [];
+    if (Array.isArray(parsed.branches))
+      return parsed.branches.map(ids).filter((b: string[]) => b.length > 0);
+    const steps = ids(parsed.steps);
+    return steps.length > 0 ? [steps] : [];
+  } catch {
+    return [];
+  }
+}
+
 export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
 
@@ -235,25 +253,32 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
     });
   });
 
-  // Only a graph containing a DIRECTED CYCLE (over plain + conditional edges
-  // combined) requires a loop-terminating node: a reflection-capable
-  // generator, or a TOOL_EXECUTOR (its tool_route loop ends when the model
-  // stops calling tools). Branching without cycles needs neither.
+  // A cycle may only run through a Tools step: its tool_route loop ends when
+  // the model stops calling tools. Repeating steps is a Loop step's job.
   if (
     hasDirectedCycle(adjacency) &&
-    !graph.nodes.some(
-      n =>
-        n.nodeType === REFLECTION_NODE_TYPE ||
-        n.nodeType === TOOL_EXECUTOR_NODE_TYPE
-    )
+    !graph.nodes.some(n => n.nodeType === TOOL_EXECUTOR_NODE_TYPE)
   ) {
     issues.push({
-      code: 'reflection-node-required',
-      message: `The graph contains a cycle; loops require a ${REFLECTION_NODE_TYPE} node in the graph.`,
+      code: 'cycle-needs-tools-step',
+      message:
+        'The graph contains a cycle. Only a Tools step may loop back; to repeat steps, use a Loop step.',
     });
   }
 
-  // Reachability from the entry point.
+  // Reachability from the entry point. A flow step reaches the steps it holds
+  // (a Parallel step's branches, a For each or Loop step's steps) without
+  // edges of their own: it starts the first and each runs the next.
+  const reach = new Map(adjacency);
+  graph.nodes.forEach(n => {
+    if (!FLOW_NODE_TYPES.has(n.nodeType)) return;
+    flowChains(n.config).forEach(chain => {
+      [n.nodeId, ...chain].forEach((from, i, all) => {
+        if (i + 1 < all.length)
+          reach.set(from, [...(reach.get(from) ?? []), all[i + 1]]);
+      });
+    });
+  });
   if (graph.entryPoint && nodeIds.has(graph.entryPoint)) {
     const visited = new Set<string>();
     const queue = [graph.entryPoint];
@@ -261,7 +286,7 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
       const current = queue.shift()!;
       if (visited.has(current)) continue;
       visited.add(current);
-      (adjacency.get(current) ?? []).forEach(next => {
+      (reach.get(current) ?? []).forEach(next => {
         if (!visited.has(next)) queue.push(next);
       });
     }

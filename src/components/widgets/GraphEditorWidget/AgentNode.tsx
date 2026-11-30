@@ -24,8 +24,10 @@ export interface RouteHandleDisplay {
  */
 export interface AgentNodeDisplayData extends AgentNodeData {
   typeLabel: string;
-  /** Accent color of the node's type (left border + type-badge tint). */
-  typeColor: string;
+  /** Accent color of the node's type (left border + type-badge tint); undefined for an unknown type. */
+  typeColor: string | undefined;
+  /** Badge shown instead of the type label when the type is unknown. */
+  unknownTypeLabel: string;
   /** Resolved instruction name when the config references one. */
   instructionName: string | null;
   isEntry: boolean;
@@ -101,6 +103,7 @@ export default function AgentNode({
         styles.agentNode,
         selected ? styles.agentNodeSelected : '',
         data.isEntry ? styles.agentNodeEntry : '',
+        data.typeColor === undefined ? styles.agentNodeUnknownType : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -141,7 +144,17 @@ export default function AgentNode({
           </span>
         )}
       </div>
-      <span className={styles.typeBadge}>{data.typeLabel}</span>
+      {data.typeColor === undefined ? (
+        <span
+          className={styles.typeBadge}
+          role="alert"
+          data-testid={`graph-editor-node-${id}-unknown-type`}
+        >
+          {data.unknownTypeLabel}
+        </span>
+      ) : (
+        <span className={styles.typeBadge}>{data.typeLabel}</span>
+      )}
       {data.instructionName ? (
         <span
           className={styles.instructionName}

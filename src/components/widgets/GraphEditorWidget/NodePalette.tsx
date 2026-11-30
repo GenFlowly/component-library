@@ -63,11 +63,11 @@ interface NodePaletteProps {
   contractToggleLabel: string;
   footerNote: string;
   /** Accent color of a nodeType (merged info color or deterministic hue). */
-  colorForType: (nodeType: string) => string;
+  colorForType: (nodeType: string) => string | undefined;
 }
 
 function typeColorStyle(
-  colorForType: (nodeType: string) => string,
+  colorForType: (nodeType: string) => string | undefined,
   nodeType: string
 ): React.CSSProperties {
   return {

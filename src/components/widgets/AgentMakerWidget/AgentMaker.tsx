@@ -723,6 +723,8 @@ function NodeFlavor({
   };
 
   const hasPrompt = catalogEntry?.hasPrompt ?? false;
+  // Template, model and reasoning are LLM settings; other step types show only their own fields.
+  const isLlm = (catalogEntry?.kind ?? 'llm') === 'llm';
 
   const instructionSelectOptions = [
     // Keep an unknown stored id visible so the select doesn't silently blank
@@ -832,53 +834,57 @@ function NodeFlavor({
         </section>
       )}
 
-      <div className={styles.templateField}>
-        <span className={styles.fieldLabel}>
-          {strings.inputTemplateHint}{' '}
-          <span className={styles.fieldLabelHint}>
-            {strings.inputTemplateHelp}
-          </span>
-        </span>
-        <TextEditor
-          id={`${testId}-input-template-${node.id}`}
-          value={inputTemplate}
-          onChange={value =>
-            updateConfig({ input_template: value || undefined })
-          }
-          disableCache={true}
-          height="8rem"
-          fullWidth
-          data-testid={`${testId}-input-template`}
-        />
-      </div>
+      {isLlm && (
+        <>
+          <div className={styles.templateField}>
+            <span className={styles.fieldLabel}>
+              {strings.inputTemplateHint}{' '}
+              <span className={styles.fieldLabelHint}>
+                {strings.inputTemplateHelp}
+              </span>
+            </span>
+            <TextEditor
+              id={`${testId}-input-template-${node.id}`}
+              value={inputTemplate}
+              onChange={value =>
+                updateConfig({ input_template: value || undefined })
+              }
+              disableCache={true}
+              height="8rem"
+              fullWidth
+              data-testid={`${testId}-input-template`}
+            />
+          </div>
 
-      <div className={styles.configRow}>
-        <ModelPreferenceFields
-          vendor={modelPref.vendor}
-          model={modelPref.model}
-          vendors={vendors}
-          vendorModels={vendorModels}
-          hasLoader={Boolean(getModelsForVendor)}
-          allowBareModel
-          thinkingLevel={thinkingLevel}
-          onThinkingLevelChange={level =>
-            updateConfig({ thinking_level: level || undefined })
-          }
-          onVendorChange={vendor => {
-            setModelPref({ vendor, model: '' });
-            if (vendor && !(vendor in vendorModels)) {
-              void loadModelsForVendor(vendor);
-            }
-            applyModelPreference(vendor, '');
-          }}
-          onModelChange={model => {
-            setModelPref(prev => ({ ...prev, model }));
-            applyModelPreference(modelPref.vendor, model);
-          }}
-          strings={strings}
-          testId={testId}
-        />
-      </div>
+          <div className={styles.configRow}>
+            <ModelPreferenceFields
+              vendor={modelPref.vendor}
+              model={modelPref.model}
+              vendors={vendors}
+              vendorModels={vendorModels}
+              hasLoader={Boolean(getModelsForVendor)}
+              allowBareModel
+              thinkingLevel={thinkingLevel}
+              onThinkingLevelChange={level =>
+                updateConfig({ thinking_level: level || undefined })
+              }
+              onVendorChange={vendor => {
+                setModelPref({ vendor, model: '' });
+                if (vendor && !(vendor in vendorModels)) {
+                  void loadModelsForVendor(vendor);
+                }
+                applyModelPreference(vendor, '');
+              }}
+              onModelChange={model => {
+                setModelPref(prev => ({ ...prev, model }));
+                applyModelPreference(modelPref.vendor, model);
+              }}
+              strings={strings}
+              testId={testId}
+            />
+          </div>
+        </>
+      )}
 
       {hasPrompt && (
         <div className={styles.templateField}>

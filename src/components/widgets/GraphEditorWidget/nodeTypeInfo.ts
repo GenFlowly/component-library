@@ -10,36 +10,26 @@ export const TYPE_COLOR_CSS_VAR = '--graph-editor-type-color';
 /** Accent colour of the LLM primitive — shared by every LLM-backed type alias. */
 const LLM_COLOR = 'var(--color-accent-violet)';
 
-/** RESPONSE_GENERATOR and its reflection variant share a default config. */
-const RESPONSE_GENERATOR_DEFAULT_CONFIG = JSON.stringify({
-  input_template:
-    '{?context}Context:\n{context}\n\n{/context}Question: {query}',
-  output_key: 'generated_response',
-  response_format: 'text',
-  include_conversation_history: true,
-  is_streaming: true,
-});
-
 /**
- * Library defaults for the runtime node types.
+ * Library defaults for the node types the runtime executes (the backend's
+ * graph-node-types.json): LLM (stored as GENERATION) · Memory · Tools ·
+ * Human input are offered in the palette's "Node types" section.
  *
- * The runtime has exactly FOUR primitives — everything else is a pre-made
- * node (a preset config on top of one of these):
- *   LLM (stored as GENERATION) · Retrieval · Web Search · Reflection
- *
- * The remaining entries are `paletteHidden` legacy aliases of the LLM
- * primitive: they keep existing graphs rendering with the right label/color,
- * but are not offered in the palette's "Node types" section.
+ * The remaining entries are `paletteHidden`: legacy aliases of the LLM
+ * primitive, kept so existing graphs render with the LLM label and accent,
+ * and the flow steps (Parallel, For each, Loop), which the Steps view edits.
+ * A type outside this list renders as an error, never with an invented colour.
  *
  * Used whenever `GraphEditorProps.nodeTypes` is absent; entries passed by the
  * app merge field-by-field over these by `nodeType`
  * (see {@link mergeNodeTypeInfos}).
  */
 export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
-  // ── The four runtime primitives ────────────────────────────────────────────
+  // ── Step types offered in the palette ──────────────────────────────────────
   {
     nodeType: 'GENERATION',
     label: 'LLM',
+    kind: 'llm',
     color: LLM_COLOR,
     hasPrompt: true,
     description:
@@ -69,6 +59,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'MEMORY',
     label: 'Memory',
+    kind: 'memory',
     color: 'var(--color-accent-amber)',
     hasPrompt: false,
     description:
@@ -112,82 +103,57 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
     ],
   },
   {
-    nodeType: 'RETRIEVAL',
-    label: 'Retrieval',
-    color: 'var(--color-accent-teal)',
-    hasPrompt: false,
-    description: "Vector search over the customer's collections.",
-    requiredAttributes: [
-      'No prompt',
-      'Reads the (rewritten) query',
-      'Writes retrieval_results',
-    ],
-    defaultConfig: '{}',
-    configFields: [
-      {
-        key: 'top_n',
-        label: 'Top N results',
-        type: 'number',
-        min: 1,
-        placeholder: '3',
-      },
-      {
-        key: 'similarity_threshold',
-        label: 'Similarity threshold',
-        type: 'number',
-        min: 0,
-        max: 1,
-        placeholder: '0.6',
-      },
-    ],
-  },
-  {
-    nodeType: 'WEB_SEARCH',
-    label: 'Web Search',
-    color: 'var(--color-primary)',
-    hasPrompt: false,
-    description: 'Searches the web for extra context.',
-    requiredAttributes: [
-      'No prompt',
-      'Requires api_key in config',
-      'Writes web_search_results ({web_context} in templates)',
-    ],
-    defaultConfig: '{}',
-    configFields: [{ key: 'api_key', label: 'API key (Tavily)', type: 'text' }],
-  },
-  {
     nodeType: 'TOOL_EXECUTOR',
     label: 'Tools',
+    kind: 'tools',
     color: 'var(--color-danger)',
     hasPrompt: false,
     description:
-      'Executes built-in tools (e.g. generate_pdf) the response generator calls, then loops back for the final answer.',
+      'Runs the built-in tools an LLM step calls (e.g. generate_pdf, web_search), then loops back to that step for its answer.',
     requiredAttributes: [
       'No model call',
-      'Wire: generator → (Tool calls condition, "builtin" route) → this node → generator',
+      'Wire: LLM step → (Tool calls condition, "builtin" route) → this node → the LLM step',
       'tools: optional list of enabled built-in tool names (default: all)',
       'Produced files are attached to the assistant message',
+      'The only step a cycle may run through (to repeat steps, use a Loop step)',
     ],
     defaultConfig: '{}',
   },
   {
-    nodeType: 'RESPONSE_GENERATOR_WITH_REFLECTION',
-    label: 'Reflection',
-    color: 'var(--color-accent-green)',
+    nodeType: 'HUMAN_INPUT',
+    label: 'Human input',
+    kind: 'human_input',
+    color: 'var(--color-accent-teal)',
     hasPrompt: false,
     description:
-      'Generates the answer and signals whether the graph should loop.',
+      'Pauses the run to ask the person a question, then continues with their reply.',
     requiredAttributes: [
-      'Writes generated_response and needs_more_context',
-      'REQUIRED in any graph containing a cycle',
+      'No model call',
+      'prompt: the question shown to the person ({key} fields render)',
+      'Writes the reply to output_key (default human_response)',
     ],
-    defaultConfig: RESPONSE_GENERATOR_DEFAULT_CONFIG,
+    defaultConfig: JSON.stringify({ prompt: 'Input is needed to continue.' }),
+    configFields: [
+      {
+        key: 'prompt',
+        label: 'Question for the person',
+        type: 'text',
+        placeholder: 'Input is needed to continue.',
+      },
+      {
+        key: 'output_key',
+        label: 'Saves the reply as',
+        type: 'text',
+        placeholder: 'human_response',
+      },
+    ],
   },
 
   // ── Legacy aliases of the LLM primitive (hidden from the palette) ─────────
   {
     nodeType: 'QUERY_ANALYZER',
     label: 'LLM',
+    kind: 'llm',
     color: LLM_COLOR,
     hasPrompt: true,
     paletteHidden: true,
@@ -195,6 +161,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'QUERY_REWRITER',
     label: 'LLM',
+    kind: 'llm',
     color: LLM_COLOR,
     hasPrompt: true,
     paletteHidden: true,
@@ -202,6 +169,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'RESULT_RANKER',
     label: 'LLM',
+    kind: 'llm',
     color: LLM_COLOR,
     hasPrompt: true,
     paletteHidden: true,
@@ -209,9 +177,40 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
   {
     nodeType: 'RESPONSE_GENERATOR',
     label: 'LLM',
+    kind: 'llm',
     color: LLM_COLOR,
     hasPrompt: false,
     paletteHidden: true,
+  },
+
+  // ── Flow steps (edited in the Steps view; rendered here) ──────────────────
+  {
+    nodeType: 'PARALLEL',
+    label: 'Parallel',
+    kind: 'flow',
+    color: 'var(--color-accent-green)',
+    hasPrompt: false,
+    paletteHidden: true,
+    description: 'Runs branches side by side, then joins.',
+  },
+  {
+    nodeType: 'FOR_EACH',
+    label: 'For each',
+    kind: 'flow',
+    color: 'var(--color-primary)',
+    hasPrompt: false,
+    paletteHidden: true,
+    description: 'Runs the steps inside once per item, in parallel.',
+  },
+  {
+    nodeType: 'LOOP',
+    label: 'Loop',
+    kind: 'flow',
+    color: 'var(--color-accent-green)',
+    hasPrompt: false,
+    paletteHidden: true,
+    description:
+      'Repeats the steps inside until an exit route or the pass cap.',
   },
 ];
 
@@ -240,23 +239,14 @@ export function mergeNodeTypeInfos(overrides?: NodeTypeInfo[]): NodeTypeInfo[] {
   return Array.from(byType.values());
 }
 
-/** Deterministic 0–359 hue from a string (for types without a color). */
-function hashHue(value: string): number {
-  let hash = 0;
-  for (let i = 0; i < value.length; i++) {
-    hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
-  }
-  return hash % 360;
-}
-
 /**
- * Accent color of a node type: the (merged) info's `color` when set,
- * otherwise a deterministic mid-saturation hue derived from the type string,
- * so unknown types stay visually stable across sessions.
+ * Accent color of a node type: the (merged) info's `color`. Undefined for a
+ * type the editor doesn't know — the canvas shows that node as an error
+ * rather than inventing a colour for it.
  */
 export function colorForNodeType(
   nodeType: string,
   info?: NodeTypeInfo
-): string {
-  return info?.color ?? `hsl(${hashHue(nodeType)} 45% 45%)`;
+): string | undefined {
+  return info?.color;
 }

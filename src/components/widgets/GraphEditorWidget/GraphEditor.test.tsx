@@ -53,14 +53,14 @@ const nodeCatalog: NodeCatalogEntry[] = [
     hasPrompt: true,
   },
   {
-    nodeType: 'RETRIEVAL',
-    label: 'Retrieval',
-    defaultConfig: '{"top_k":8}',
+    nodeType: 'MEMORY',
+    label: 'Memory recall',
+    defaultConfig: '{"max_memories":8}',
     hasPrompt: false,
   },
   {
-    nodeType: 'RESPONSE_GENERATOR_WITH_REFLECTION',
-    label: 'Generator (Reflection)',
+    nodeType: 'RESPONSE_GENERATOR',
+    label: 'Generator',
     defaultConfig: '{}',
     hasPrompt: true,
   },
@@ -133,7 +133,7 @@ const buildGraph = (): AgentGraph => ({
     },
     {
       nodeId: 'n-generator',
-      nodeType: 'RESPONSE_GENERATOR_WITH_REFLECTION',
+      nodeType: 'RESPONSE_GENERATOR',
       name: 'Generator',
       config: '{}',
     },
@@ -159,7 +159,7 @@ describe('GraphEditor', () => {
     expect(screen.getByTestId('graph-editor-node-end')).toBeInTheDocument();
     expect(screen.getByTestId('graph-editor-palette')).toBeInTheDocument();
     expect(
-      screen.getByTestId('graph-editor-palette-item-RETRIEVAL')
+      screen.getByTestId('graph-editor-palette-item-MEMORY')
     ).toBeInTheDocument();
   });
 
@@ -521,7 +521,25 @@ describe('GraphEditor palette node types', () => {
         screen.queryByTestId(`graph-editor-palette-type-${info.nodeType}`)
       ).not.toBeInTheDocument();
     });
-    // Exactly the four primitives: LLM (GENERATION), Retrieval, Web Search, Reflection.
+    // Exactly the step types the backend runs: LLM (GENERATION), Memory, Tools, Human input.
+    const listed = Array.from(
+      document.querySelectorAll('[data-testid^="graph-editor-palette-type-"]')
+    ).map(el =>
+      el.getAttribute('data-testid')!.replace('graph-editor-palette-type-', '')
+    );
+    expect(listed).toEqual([
+      'GENERATION',
+      'MEMORY',
+      'TOOL_EXECUTOR',
+      'HUMAN_INPUT',
+    ]);
+    ['RETRIEVAL', 'WEB_SEARCH', 'RESPONSE_GENERATOR_WITH_REFLECTION'].forEach(
+      gone => {
+        expect(
+          screen.queryByTestId(`graph-editor-palette-type-${gone}`)
+        ).not.toBeInTheDocument();
+      }
+    );
     expect(
       screen.getByTestId('graph-editor-palette-type-GENERATION')
     ).toHaveTextContent('LLM');
@@ -532,13 +550,15 @@ describe('GraphEditor palette node types', () => {
 
   test('type items show label, raw type, description and contract lines', () => {
     render(<GraphEditor {...defaultProps} graph={buildGraph()} />);
-    const item = screen.getByTestId('graph-editor-palette-type-RETRIEVAL');
-    expect(item).toHaveTextContent('Retrieval');
-    expect(item).toHaveTextContent('RETRIEVAL');
+    const item = screen.getByTestId('graph-editor-palette-type-HUMAN_INPUT');
+    expect(item).toHaveTextContent('Human input');
+    expect(item).toHaveTextContent('HUMAN_INPUT');
     expect(item).toHaveTextContent(
-      "Vector search over the customer's collections."
+      'Pauses the run to ask the person a question, then continues with their reply.'
     );
-    expect(item).toHaveTextContent('Writes retrieval_results');
+    expect(item).toHaveTextContent(
+      'Writes the reply to output_key (default human_response)'
+    );
     // Three contract lines collapse behind a <details> toggle.
     expect(item.querySelector('details')).not.toBeNull();
     // The LLM primitive shows its raw stored type and contract.
@@ -573,8 +593,8 @@ describe('GraphEditor palette node types', () => {
     render(<GraphEditor {...defaultProps} graph={buildGraph()} />);
     const canvas = screen.getByTestId('graph-editor-canvas');
     const payload = JSON.stringify({
-      nodeType: 'WEB_SEARCH',
-      label: 'Web Search',
+      nodeType: 'HUMAN_INPUT',
+      label: 'Human input',
       defaultConfig: '{}',
     });
     fireEvent.drop(canvas, {
@@ -586,7 +606,7 @@ describe('GraphEditor palette node types', () => {
       },
     });
     expect(screen.getByTestId('graph-editor-node-new-1')).toHaveTextContent(
-      'Web Search'
+      'Human input'
     );
   });
 
@@ -600,20 +620,20 @@ describe('GraphEditor palette node types', () => {
     ).toBe('var(--color-accent-violet)');
     expect(
       screen
-        .getByTestId('graph-editor-palette-type-RETRIEVAL')
+        .getByTestId('graph-editor-palette-type-MEMORY')
         .style.getPropertyValue(TYPE_COLOR_CSS_VAR)
-    ).toBe('var(--color-accent-teal)');
+    ).toBe('var(--color-accent-amber)');
     // Pre-made preset items carry the same accent for their nodeType.
     expect(
       screen
-        .getByTestId('graph-editor-palette-item-RETRIEVAL')
+        .getByTestId('graph-editor-palette-item-MEMORY')
         .style.getPropertyValue(TYPE_COLOR_CSS_VAR)
-    ).toBe('var(--color-accent-teal)');
+    ).toBe('var(--color-accent-amber)');
   });
 
   test('nodeTypes entries merge field-by-field over the defaults', () => {
     const overrides: NodeTypeInfo[] = [
-      { nodeType: 'RETRIEVAL', label: 'Vector Search', color: 'rgb(1, 2, 3)' },
+      { nodeType: 'MEMORY', label: 'Recall', color: 'rgb(1, 2, 3)' },
       { nodeType: 'CUSTOM_STEP', label: 'Custom Step' },
     ];
     render(
@@ -623,20 +643,18 @@ describe('GraphEditor palette node types', () => {
         nodeTypes={overrides}
       />
     );
-    const retrieval = screen.getByTestId('graph-editor-palette-type-RETRIEVAL');
-    expect(retrieval).toHaveTextContent('Vector Search');
+    const memory = screen.getByTestId('graph-editor-palette-type-MEMORY');
+    expect(memory).toHaveTextContent('Recall');
     // Fields not overridden keep their default values.
-    expect(retrieval).toHaveTextContent(
-      "Vector search over the customer's collections."
+    expect(memory).toHaveTextContent(
+      'Injects what the system has learned about this user'
     );
-    expect(retrieval.style.getPropertyValue(TYPE_COLOR_CSS_VAR)).toBe(
+    expect(memory.style.getPropertyValue(TYPE_COLOR_CSS_VAR)).toBe(
       'rgb(1, 2, 3)'
     );
-    // Unknown types are appended and get a deterministic hashed hue.
+    // A type the app adds without a colour gets none invented.
     const custom = screen.getByTestId('graph-editor-palette-type-CUSTOM_STEP');
-    expect(custom.style.getPropertyValue(TYPE_COLOR_CSS_VAR)).toMatch(
-      /^hsl\(\d+ 45% 45%\)$/
-    );
+    expect(custom.style.getPropertyValue(TYPE_COLOR_CSS_VAR)).toBe('');
   });
 
   test('declared config fields render as dedicated inputs (type-info fallback)', () => {
@@ -676,7 +694,7 @@ describe('GraphEditor palette node types', () => {
         requiredAttributes: ['Writes my_custom_key'],
       },
       {
-        nodeType: 'RETRIEVAL',
+        nodeType: 'MEMORY',
         label: 'Inherits',
         defaultConfig: '{}',
         hasPrompt: false,
@@ -694,8 +712,10 @@ describe('GraphEditor palette node types', () => {
     ).toHaveTextContent('Writes my_custom_key');
     // No own contract lines → the primitive's contract shows.
     expect(
-      screen.getByTestId('graph-editor-palette-item-RETRIEVAL')
-    ).toHaveTextContent('Writes retrieval_results');
+      screen.getByTestId('graph-editor-palette-item-MEMORY')
+    ).toHaveTextContent(
+      'Recalls EPISODIC memories related to the current message'
+    );
   });
 
   test('search filters across both sections and can empty the palette', () => {
@@ -718,14 +738,14 @@ describe('GraphEditor palette node types', () => {
       'No matching nodes.'
     );
     expect(
-      screen.queryByTestId('graph-editor-palette-type-RETRIEVAL')
+      screen.queryByTestId('graph-editor-palette-type-MEMORY')
     ).not.toBeInTheDocument();
   });
 
   test('the footer note stays visible in the palette', () => {
     render(<GraphEditor {...defaultProps} graph={buildGraph()} />);
     expect(screen.getByTestId('graph-editor-palette-footer')).toHaveTextContent(
-      'Graphs must produce generated_response · cycles require a Reflection node'
+      'Graphs must produce generated_response · only a Tools step loops; to repeat steps, use a Loop step'
     );
   });
 
@@ -749,20 +769,101 @@ describe('nodeTypeInfo helpers', () => {
 
   test('mergeNodeTypeInfos never lets explicit undefined erase a default', () => {
     const merged = mergeNodeTypeInfos([
-      { nodeType: 'RETRIEVAL', label: 'Override', color: undefined },
+      { nodeType: 'MEMORY', label: 'Override', color: undefined },
     ]);
-    const retrieval = merged.find(i => i.nodeType === 'RETRIEVAL');
-    expect(retrieval?.label).toBe('Override');
-    expect(retrieval?.color).toBe('var(--color-accent-teal)');
+    const memory = merged.find(i => i.nodeType === 'MEMORY');
+    expect(memory?.label).toBe('Override');
+    expect(memory?.color).toBe('var(--color-accent-amber)');
     expect(merged).toHaveLength(DEFAULT_NODE_TYPE_INFOS.length);
   });
 
-  test('colorForNodeType prefers the info color and hashes deterministically', () => {
+  test('colorForNodeType uses the info color and invents none for an unknown type', () => {
     expect(
       colorForNodeType('X', { nodeType: 'X', label: 'X', color: 'tomato' })
     ).toBe('tomato');
-    const hashed = colorForNodeType('SOME_UNKNOWN_TYPE');
-    expect(hashed).toMatch(/^hsl\(\d+ 45% 45%\)$/);
-    expect(colorForNodeType('SOME_UNKNOWN_TYPE')).toBe(hashed);
+    expect(colorForNodeType('SOME_UNKNOWN_TYPE')).toBeUndefined();
   });
+});
+
+describe('UA-56: the step types the backend runs', () => {
+  const singleNode = (nodeType: string, config = '{}'): AgentGraph => ({
+    graphId: 'g',
+    name: 'One',
+    entryPoint: 'n1',
+    maxIterations: 5,
+    edges: JSON.stringify({ edges: [{ from: 'n1', to: END_NODE_ID }] }),
+    nodes: [{ nodeId: 'n1', nodeType, name: 'Step', config }],
+  });
+
+  test('a stored QUERY_ANALYZER step renders as LLM with the LLM accent', () => {
+    render(
+      <GraphEditor {...defaultProps} graph={singleNode('QUERY_ANALYZER')} />
+    );
+    const node = screen.getByTestId('graph-editor-node-n1');
+    expect(node.style.getPropertyValue(TYPE_COLOR_CSS_VAR)).toBe(
+      'var(--color-accent-violet)'
+    );
+    expect(node).toHaveTextContent('LLM');
+    expect(
+      screen.queryByTestId('graph-editor-node-n1-unknown-type')
+    ).not.toBeInTheDocument();
+  });
+
+  test('an unknown type renders the error state, never an invented colour', () => {
+    render(<GraphEditor {...defaultProps} graph={singleNode('RETRIEVAL')} />);
+    const node = screen.getByTestId('graph-editor-node-n1');
+    expect(node.style.getPropertyValue(TYPE_COLOR_CSS_VAR)).toBe('');
+    expect(
+      screen.getByTestId('graph-editor-node-n1-unknown-type')
+    ).toHaveTextContent('Unknown step type: RETRIEVAL');
+  });
+
+  test('flow steps render with their accent though the palette leaves them to the Steps view', () => {
+    render(<GraphEditor {...defaultProps} graph={singleNode('FOR_EACH')} />);
+    expect(screen.getByTestId('graph-editor-node-n1')).toHaveTextContent(
+      'For each'
+    );
+    expect(
+      screen.queryByTestId('graph-editor-node-n1-unknown-type')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('graph-editor-palette-type-FOR_EACH')
+    ).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ['GENERATION', true, ['max_tokens']],
+    ['QUERY_ANALYZER', true, []],
+    ['MEMORY', false, ['max_memories', 'recall_top_k', 'recall_min_score']],
+    ['TOOL_EXECUTOR', false, []],
+    ['HUMAN_INPUT', false, ['prompt', 'output_key']],
+  ])(
+    'the settings panel for %s shows only its own fields',
+    (nodeType, llmFields, fields) => {
+      render(
+        <GraphEditor
+          {...defaultProps}
+          nodeCatalog={[]}
+          graph={singleNode(nodeType as string)}
+        />
+      );
+      fireEvent.click(screen.getByTestId('graph-editor-node-n1'));
+      const panel = screen.getByTestId('graph-editor-config-panel');
+      const shown = (id: string) =>
+        panel.querySelector(`[data-testid="graph-editor-config-${id}"]`) !==
+        null;
+      expect(shown('input-template')).toBe(llmFields);
+      for (const field of [
+        'max_tokens',
+        'max_memories',
+        'recall_top_k',
+        'recall_min_score',
+        'prompt',
+      ]) {
+        expect(shown(`field-${field}`)).toBe(
+          (fields as string[]).includes(field)
+        );
+      }
+    }
+  );
 });

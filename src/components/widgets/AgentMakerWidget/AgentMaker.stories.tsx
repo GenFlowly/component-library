@@ -45,7 +45,7 @@ const meta: Meta<typeof AgentMaker> = {
 
 ### Node flavor
 
-Pass \`node\` to switch the same component into the GraphEditor's node-settings panel. The visible fields adapt to the node's type — a **Generation node** (\`catalogEntry.hasPrompt\`) gets the instruction picker (with version pinning and preview) and output key, while a **Retrieval node** gets its type-declared \`configFields\` instead; everything else lands in the raw-JSON expando. Conditional routing, entry point, save-as-preset and delete round it out. Changes apply immediately through the node callbacks — no submit lifecycle.
+Pass \`node\` to switch the same component into the GraphEditor's node-settings panel. The visible fields adapt to the node's type — a **Generation node** (\`catalogEntry.hasPrompt\`) gets the instruction picker (with version pinning and preview) and output key, while a **Memory node** (\`catalogEntry.kind: 'memory'\`) gets only its type-declared \`configFields\` — no template, model or reasoning fields; everything else lands in the raw-JSON expando. Conditional routing, entry point, save-as-preset and delete round it out. Changes apply immediately through the node callbacks — no submit lifecycle.
 
 ### When to use
 
@@ -191,35 +191,47 @@ export const GenerationNodeSettings: Story = {
 };
 
 /**
- * Retrieval node (promptless): no instruction/output-key fields — instead
- * the type's declared config fields plus the raw-JSON expando.
+ * Memory node (no model call): no instruction, template, model or
+ * output-key fields — only the type's declared config fields plus the
+ * raw-JSON expando.
  */
-export const RetrievalNodeSettings: Story = {
+export const MemoryNodeSettings: Story = {
   args: {
     instructions: [],
     node: {
-      id: 'n-retrieval',
-      name: 'Retrieval',
-      nodeType: 'RETRIEVAL',
-      config: JSON.stringify({ top_k: 8, rerank: true, exotic_flag: 'kept' }),
+      id: 'n-memory',
+      name: 'Memory',
+      nodeType: 'MEMORY',
+      config: JSON.stringify({
+        max_memories: 20,
+        recall_top_k: 4,
+        exotic_flag: 'kept',
+      }),
       conditional: null,
       isEntry: false,
     },
     catalogEntry: {
-      nodeType: 'RETRIEVAL',
-      label: 'Retrieval Node',
-      defaultConfig: '{"top_k":8}',
+      nodeType: 'MEMORY',
+      label: 'Memory',
+      kind: 'memory',
+      defaultConfig: '{"max_memories":20}',
       hasPrompt: false,
     },
     configFields: [
       {
-        key: 'top_k',
-        label: 'Top K results',
+        key: 'max_memories',
+        label: 'Max core memories',
         type: 'number' as const,
         min: 1,
-        max: 50,
+        max: 100,
       },
-      { key: 'rerank', label: 'Rerank results', type: 'boolean' as const },
+      {
+        key: 'recall_top_k',
+        label: 'Recalled memories',
+        type: 'number' as const,
+        min: 0,
+        max: 20,
+      },
     ],
     conditionOptions: [
       { key: 'documents', type: 'list_empty', label: 'Documents empty' },

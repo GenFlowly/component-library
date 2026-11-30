@@ -38,7 +38,7 @@ The component is purely presentational: the host app loads the \`AgentGraph\`, t
 - **Canvas:** grid background, minimap, controls. The permanent END node renders \`__end__\`; the entry node wears a START badge. Double-click a node name to rename inline.
 - **Config panel (right):** opens on selection — name, entry-point action, instruction selector (follow latest vs pin to a version, preview, create-new link), input template, model override, output key (custom state field written by the node), raw-JSON editor for unknown config keys, conditional routing and delete.
 - **Conditional routing:** enabling the condition on a node swaps its single source handle for one labeled handle per route. \`bool\` / \`list_empty\` conditions use the fixed true/false pair; \`value\` conditions match the state field against arbitrary route labels (editable list, optional \`__default__\` fallback rendered as "default"). The condition key accepts any free-form key — suggestions come from \`conditionOptions\`.
-- **Validation:** the server's structural rules run live (entry point, single outgoing edge, reachability, route rules, …); a RESPONSE_GENERATOR_WITH_REFLECTION node is only required when the graph contains a directed cycle. Save stays disabled while the graph is structurally invalid or pristine.
+- **Validation:** the server's structural rules run live (entry point, single outgoing edge, reachability, route rules, …); a directed cycle may only run through a Tools (TOOL_EXECUTOR) step — repeating steps is a Loop step's job. Save stays disabled while the graph is structurally invalid or pristine.
 
 ### Sizing
 
@@ -73,10 +73,10 @@ const nodeCatalog: NodeCatalogEntry[] = [
     hasPrompt: true,
   },
   {
-    nodeType: 'RETRIEVAL',
-    label: 'Retrieval',
-    description: 'Fetches relevant chunks from the vector store.',
-    defaultConfig: JSON.stringify({ top_k: 8 }),
+    nodeType: 'MEMORY',
+    label: 'Memory',
+    description: 'Recalls what the system has learned about this user.',
+    defaultConfig: JSON.stringify({ max_memories: 20 }),
     hasPrompt: false,
   },
   {
@@ -98,21 +98,10 @@ const nodeCatalog: NodeCatalogEntry[] = [
     hasPrompt: true,
   },
   {
-    nodeType: 'RESPONSE_GENERATOR_WITH_REFLECTION',
-    label: 'Generator (Reflection)',
-    description:
-      'Generates an answer and reflects on it; required for conditional routing.',
-    defaultConfig: JSON.stringify({
-      instruction_id: '',
-      instruction_version: null,
-    }),
-    hasPrompt: true,
-  },
-  {
-    nodeType: 'WEB_SEARCH',
-    label: 'Web Search',
-    description: 'Searches the web for additional context.',
-    defaultConfig: JSON.stringify({ max_results: 3 }),
+    nodeType: 'HUMAN_INPUT',
+    label: 'Ask the person',
+    description: 'Pauses the run to ask the person a question.',
+    defaultConfig: JSON.stringify({ prompt: 'Which city should I look at?' }),
     hasPrompt: false,
   },
   {
@@ -171,7 +160,7 @@ const conditionOptions: ConditionOption[] = [
 
 /**
  * Default seeded RAG pipeline: QUERY_ANALYZER → conditional(needs_rewrite) →
- * QUERY_REWRITER (true) / RETRIEVAL (false) → RESULT_RANKER →
+ * QUERY_REWRITER (true) / MEMORY (false) → RESULT_RANKER →
  * generator → __end__. The generator uses the reflection variant, which the
  * server requires whenever a conditional edge exists.
  */
@@ -216,9 +205,9 @@ const ragGraph: AgentGraph = {
     },
     {
       nodeId: 'node-retrieval',
-      nodeType: 'RETRIEVAL',
-      name: 'Retrieve context',
-      config: JSON.stringify({ top_k: 8, score_threshold: 0.35 }),
+      nodeType: 'MEMORY',
+      name: 'Recall memories',
+      config: JSON.stringify({ max_memories: 20, recall_top_k: 4 }),
     },
     {
       nodeId: 'node-ranker',
@@ -228,7 +217,7 @@ const ragGraph: AgentGraph = {
     },
     {
       nodeId: 'node-generator',
-      nodeType: 'RESPONSE_GENERATOR_WITH_REFLECTION',
+      nodeType: 'RESPONSE_GENERATOR',
       name: 'Generate answer',
       config: JSON.stringify({
         instruction_id: 'inst-generator',
@@ -309,9 +298,9 @@ const intentRouterGraph: AgentGraph = {
     },
     {
       nodeId: 'node-web',
-      nodeType: 'WEB_SEARCH',
-      name: 'Web search',
-      config: JSON.stringify({ max_results: 3 }),
+      nodeType: 'HUMAN_INPUT',
+      name: 'Ask the person',
+      config: JSON.stringify({ prompt: 'Which city should I look at?' }),
     },
     {
       nodeId: 'node-summarizer',
@@ -374,13 +363,13 @@ export const NewAgent: Story = {
 
 /**
  * `nodeTypes` overrides merging over `DEFAULT_NODE_TYPE_INFOS`: a rebranded
- * RETRIEVAL (label + color, default description/contract kept) plus a custom
- * type unknown to the library, which gets a deterministic hashed hue.
+ * MEMORY (label + color, default description/contract kept) plus a custom
+ * type with no colour, which the canvas shows as an unknown step.
  */
 const customTypeInfos: NodeTypeInfo[] = [
   {
-    nodeType: 'RETRIEVAL',
-    label: 'Milvus Search',
+    nodeType: 'MEMORY',
+    label: 'Recall',
     color: 'hsl(20 70% 45%)',
   },
   {
@@ -405,7 +394,7 @@ export const CustomTypeMetadata: Story = {
     docs: {
       description: {
         story:
-          'The other stories pass no `nodeTypes`, so the palette\'s "Node types" section comes entirely from `DEFAULT_NODE_TYPE_INFOS`. Here the app overrides RETRIEVAL (new label and accent color — description and contract lines are kept from the default) and adds a custom `SQL_LOOKUP` type, which has no declared color and therefore gets a stable hue hashed from its type string.',
+          'The other stories pass no `nodeTypes`, so the palette\'s "Node types" section comes entirely from `DEFAULT_NODE_TYPE_INFOS`. Here the app overrides MEMORY (new label and accent color — description and contract lines are kept from the default) and adds a custom `SQL_LOOKUP` type with no declared color: no colour is invented for it, and a canvas node of a type the editor does not know shows as an error.',
       },
     },
   },

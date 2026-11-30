@@ -49,6 +49,8 @@ import {
   routeLabelFromHandle,
   SOURCE_HANDLE_PLAIN,
   SOURCE_HANDLE_TRUE,
+  NodeCatalogEntry,
+  NodeKind,
 } from './types';
 
 const DEFAULT_LABELS: GraphEditorLabels = {
@@ -68,7 +70,8 @@ const DEFAULT_LABELS: GraphEditorLabels = {
   paletteEmpty: 'No matching nodes.',
   paletteContractToggle: 'Contract',
   paletteFooterNote:
-    'Graphs must produce generated_response · cycles require a Reflection node',
+    'Graphs must produce generated_response · only a Tools step loops; to repeat steps, use a Loop step',
+  unknownNodeType: 'Unknown step type: {type}',
   collapsePalette: 'Collapse palette',
   expandPalette: 'Expand palette',
   configTitle: 'Node settings',
@@ -137,6 +140,15 @@ const CONFIG_WIDTH_STORAGE_KEY = 'graph-editor.config-width';
 
 /** MiniMap color of the END node (matches its muted canvas look). */
 const MINIMAP_END_NODE_COLOR = '#9ca3af';
+const MINIMAP_UNKNOWN_NODE_COLOR = 'var(--color-danger)';
+
+/** A preset's kind: its own, else its node type's. */
+function withKind(
+  entry: NodeCatalogEntry | undefined,
+  kind: NodeKind | undefined
+): NodeCatalogEntry | undefined {
+  return entry && !entry.kind && kind ? { ...entry, kind } : entry;
+}
 
 function GraphEditorInner({
   graph,
@@ -571,6 +583,10 @@ function GraphEditorInner({
               catalogEntry?.label ??
               node.data.nodeType,
             typeColor: typeColor(node.data.nodeType),
+            unknownTypeLabel: labels.unknownNodeType.replace(
+              '{type}',
+              node.data.nodeType
+            ),
             instructionName: instruction?.name ?? (instructionId || null),
             isEntry: node.id === entryPoint,
             editable: !readOnly,
@@ -600,7 +616,7 @@ function GraphEditorInner({
   const miniMapNodeColor = useCallback(
     (node: { type?: string; data?: Record<string, unknown> }): string =>
       node.type === 'agent' && typeof node.data?.nodeType === 'string'
-        ? typeColor(node.data.nodeType)
+        ? (typeColor(node.data.nodeType) ?? MINIMAP_UNKNOWN_NODE_COLOR)
         : MINIMAP_END_NODE_COLOR,
     [typeColor]
   );
@@ -811,8 +827,11 @@ function GraphEditorInner({
                   typeInfoByType.get(selectedNode.data.nodeType)?.configFields
                 }
                 catalogEntry={
-                  nodeCatalog.find(
-                    c => c.nodeType === selectedNode.data.nodeType
+                  withKind(
+                    nodeCatalog.find(
+                      c => c.nodeType === selectedNode.data.nodeType
+                    ),
+                    typeInfoByType.get(selectedNode.data.nodeType)?.kind
                   ) ??
                   // Bare primitives dropped from the "Node types" section have
                   // no catalog preset — synthesize one from the type info so the
@@ -823,6 +842,7 @@ function GraphEditorInner({
                       ? {
                           nodeType: info.nodeType,
                           label: info.label,
+                          kind: info.kind,
                           defaultConfig: info.defaultConfig ?? '{}',
                           hasPrompt: info.hasPrompt ?? false,
                         }
