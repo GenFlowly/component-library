@@ -1,0 +1,345 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/mixins.scss';
+
+.editor {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 10px 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.fieldHelp {
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: $color-text-muted;
+}
+
+.fieldInput {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  background-color: $color-surface;
+  color: $color-text-primary;
+  font-size: 0.8125rem;
+
+  &:focus {
+    outline: none;
+    border-color: $color-primary;
+  }
+
+  &:disabled {
+    color: $color-text-muted;
+  }
+}
+
+select.fieldInput {
+  padding-right: 6px;
+  cursor: pointer;
+}
+
+.palette {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 10px 12px;
+}
+
+.paletteGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.paletteTitle {
+  margin-top: 4px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: $color-text-muted;
+}
+
+.paletteEmpty {
+  margin: 0;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
+
+.paletteItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid $color-border;
+  border-left: 3px solid var(--step-color, #{$color-border});
+  border-radius: $radius-md;
+  background-color: $color-surface;
+  text-align: left;
+  color: $color-text-primary;
+  cursor: pointer;
+  transition: box-shadow $transition-fast;
+
+  &:hover:not(:disabled) {
+    box-shadow: $shadow-sm;
+  }
+
+  &[draggable='true'] {
+    cursor: grab;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+}
+
+.paletteItemHead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.paletteItemLabel {
+  flex: 1;
+  min-width: 0;
+  @include ellipsis;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.paletteTypeCode {
+  flex: none;
+  font-family: monospace;
+  font-size: 0.625rem;
+  letter-spacing: 0.02em;
+  color: var(--step-color, #{$color-text-muted});
+}
+
+.paletteItemDescription {
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  color: $color-text-muted;
+}
+
+.note {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background-color: $color-surface-inset;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: $color-text-primary;
+
+  > :first-child {
+    flex: none;
+    margin-top: 1px;
+    color: $color-text-muted;
+  }
+}
+
+.main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid $color-border;
+  border-radius: 10px;
+  background-color: $color-background;
+  overflow: hidden;
+}
+
+// The same bar as the conversation's sub bar
+.bar {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid $color-border;
+  background-color: $color-background;
+  box-shadow: 0 6px 12px -8px rgba(0, 0, 0, 0.25);
+}
+
+.crumb {
+  flex: none;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+  white-space: nowrap;
+}
+
+.crumbButton {
+  flex: none;
+  height: 28px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: $color-text-primary;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:first-child {
+    padding-left: 0;
+    color: $color-text-muted;
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+
+  &:hover {
+    color: $color-text-primary;
+  }
+}
+
+.separator {
+  flex: none;
+  color: $color-text-muted;
+}
+
+.agentName {
+  @include ellipsis;
+  min-width: 0;
+  padding: 0 2px;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
+
+.views {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  margin-left: 8px;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.validity {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+// Header buttons hug their text, as in the sub bar
+.actions .barButton {
+  min-width: 0;
+}
+
+.divider {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background-color: $color-border;
+}
+
+.error {
+  flex: none;
+  padding: 8px 14px;
+  border-bottom: 1px solid $color-border;
+  background-color: $color-danger-subtle;
+  color: $color-danger;
+  font-size: 0.8125rem;
+}
+
+.issues {
+  flex: none;
+  padding: 10px 14px;
+  border-bottom: 1px solid $color-border;
+  background-color: $color-surface;
+  font-size: 0.8125rem;
+}
+
+.issuesTitle {
+  font-weight: 600;
+  color: $color-danger;
+}
+
+.issuesList {
+  margin: 4px 0 0;
+  padding-left: 1.1rem;
+  color: $color-text-primary;
+}
+
+.stepsBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 24px 32px 48px;
+}
+
+.graphBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.codeBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.codeSoon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.codeSoonTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.codeSoonBody {
+  font-size: 0.8125rem;
+  color: $color-text-muted;
+}

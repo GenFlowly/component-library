@@ -1,0 +1,644 @@
+import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import styles from './AgentEditor.module.scss';
+import AgentSteps, { AgentStepsLabels } from './AgentSteps';
+import GraphEditor from '../GraphEditorWidget/GraphEditor';
+import { PALETTE_DRAG_MIME } from '../GraphEditorWidget/NodePalette';
+import {
+  colorForNodeType,
+  mergeNodeTypeInfos,
+} from '../GraphEditorWidget/nodeTypeInfo';
+import { validateAgentGraph } from '../GraphEditorWidget/validation';
+import type {
+  AgentGraph,
+  ConditionOption,
+  GraphEditorLabels,
+  InstructionOption,
+  NodeCatalogEntry,
+  NodeTypeInfo,
+} from '../GraphEditorWidget/types';
+import Chip from '../../common/Chip/Chip';
+import { Icon } from '../../common/Icon/Icon';
+import MenuSearchField from '../../common/MenuSearchField/MenuSearchField';
+import PillButton from '../../common/PillButton/PillButton';
+import ResizableSidebar from '../../common/ResizableSidebar/ResizableSidebar';
+import SidebarWidget from '../../common/SidebarWidget/SidebarWidget';
+import StatusPill from '../../common/StatusPill/StatusPill';
+import { ICONS } from '../../../constants/icons';
+import {
+  blankGraph,
+  buildSteps,
+  canonicalGraph,
+  InsertPosition,
+  insertStep,
+  newStep,
+} from './stepsModel';
+import {
+  DEFAULT_STEP_CHOICES,
+  StepChoice,
+  uniqueStepName,
+} from './stepChoices';
+
+export type AgentEditorView = 'steps' | 'graph' | 'code';
+
+export interface AgentEditorLabels {
+  newAgentName: string;
+  steps: string;
+  graph: string;
+  code: string;
+  import: string;
+  export: string;
+  valid: string;
+  invalidOne: string;
+  invalidCount: string;
+  save: string;
+  saving: string;
+  agentCard: string;
+  name: string;
+  category: string;
+  maxRounds: string;
+  maxRoundsHelp: string;
+  addStepCard: string;
+  searchSteps: string;
+  clearSearch: string;
+  stepsGroup: string;
+  flowGroup: string;
+  savedGroup: string;
+  flowSoon: string;
+  noMatches: string;
+  toolsNote: string;
+  addStepTitle: string;
+  addInsideRoute: string;
+  codeSoonTitle: string;
+  codeSoonBody: string;
+  issuesTitle: string;
+  collapseRail: string;
+  expandRail: string;
+}
+
+export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
+  newAgentName: 'New agent',
+  steps: 'Steps',
+  graph: 'Graph',
+  code: 'Code',
+  import: 'Import',
+  export: 'Export',
+  valid: 'Valid',
+  invalidOne: '1 issue',
+  invalidCount: '{count} issues',
+  save: 'Save',
+  saving: 'Saving…',
+  agentCard: 'Agent',
+  name: 'Name',
+  category: 'Category',
+  maxRounds: 'Max rounds',
+  maxRoundsHelp:
+    'The model sees its round count and wraps up 3 rounds before the cap.',
+  addStepCard: 'Add a step',
+  searchSteps: 'Search steps',
+  clearSearch: 'Clear search',
+  stepsGroup: 'Steps',
+  flowGroup: 'Flow',
+  savedGroup: 'Saved steps',
+  flowSoon: 'Coming soon',
+  noMatches: 'No steps match.',
+  toolsNote: 'Tools aren’t a step. Turn them on inside any LLM step.',
+  addStepTitle: 'Add at the end, or drag onto the graph',
+  addInsideRoute: 'The routes never meet again: add the step inside a route.',
+  codeSoonTitle: 'Coming soon',
+  codeSoonBody: 'The agent as a spec you can read, copy and import.',
+  issuesTitle: 'Fix these to save',
+  collapseRail: 'Collapse sidebar',
+  expandRail: 'Expand sidebar',
+};
+
+export interface AgentEditorProps {
+  /** The stored agent; null starts a new one. */
+  graph: AgentGraph | null;
+  /** Crumbs before the agent's name, e.g. Agents › Conversation. */
+  breadcrumbs?: { label: string; onClick?: () => void }[];
+  category?: string;
+  categoryOptions?: { value: string; label: string }[];
+  onCategoryChange?: (value: string) => void;
+  nodeTypes?: NodeTypeInfo[];
+  /** Saved steps (presets), offered under the steps. */
+  nodeCatalog?: NodeCatalogEntry[];
+  instructions?: InstructionOption[];
+  conditionOptions?: ConditionOption[];
+  vendors?: { id: string; label: string }[];
+  getModelsForVendor?: (vendor: string) => Promise<string[]>;
+  stepChoices?: StepChoice[];
+  readOnly?: boolean;
+  saving?: boolean;
+  /** A save the server refused. */
+  errorMessage?: string | null;
+  /** Called with the edited agent, the same from every view. */
+  onSave: (graph: AgentGraph) => void;
+  onDirtyChange?: (dirty: boolean) => void;
+  onRequestCreateInstruction?: () => void;
+  /** Import and Export are disabled until these are given. */
+  onImport?: () => void;
+  onExport?: (graph: AgentGraph) => void;
+  /** @default 'steps' */
+  defaultView?: AgentEditorView;
+  /** Above the view, e.g. the note on a System agent. */
+  banner?: ReactNode;
+  labels?: Partial<AgentEditorLabels>;
+  stepsLabels?: Partial<AgentStepsLabels>;
+  graphLabels?: Partial<GraphEditorLabels>;
+  'data-testid'?: string;
+}
+
+const RAIL_MIN_WIDTH = 224;
+const RAIL_DEFAULT_WIDTH = 256;
+const RAIL_MAX_WIDTH = 384;
+const RAIL_WIDTH_STORAGE_KEY = 'agent-editor.rail-width';
+
+/** Where a step added from the rail goes: after the last step, if the agent ends on one. */
+function appendPosition(graph: AgentGraph): InsertPosition | null {
+  const rows = buildSteps(graph).rows;
+  const last = rows[rows.length - 1];
+  if (!last) return { at: 'start' };
+  return last.kind === 'step' ? { at: 'after', nodeId: last.nodeId } : null;
+}
+
+/**
+ * The agent editor: one agent, three views of it. Steps (the default) lists
+ * the steps top to bottom; Graph is the canvas; Code is the spec. Every view
+ * edits the same draft, so switching never loses an edit, and Save sends that
+ * draft whichever view is open. The rail holds the agent's name, category
+ * and max rounds, and the steps to add.
+ */
+export default function AgentEditor({
+  graph,
+  breadcrumbs = [],
+  category,
+  categoryOptions,
+  onCategoryChange,
+  nodeTypes,
+  nodeCatalog = [],
+  instructions = [],
+  conditionOptions = [],
+  vendors,
+  getModelsForVendor,
+  stepChoices = DEFAULT_STEP_CHOICES,
+  readOnly = false,
+  saving = false,
+  errorMessage = null,
+  onSave,
+  onDirtyChange,
+  onRequestCreateInstruction,
+  onImport,
+  onExport,
+  defaultView = 'steps',
+  banner,
+  labels: labelsProp,
+  stepsLabels,
+  graphLabels,
+  'data-testid': testId = 'agent-editor',
+}: AgentEditorProps): React.ReactElement {
+  const labels = useMemo(
+    () => ({ ...DEFAULT_AGENT_EDITOR_LABELS, ...labelsProp }),
+    [labelsProp]
+  );
+  const typeInfos = useMemo(() => mergeNodeTypeInfos(nodeTypes), [nodeTypes]);
+  const infoOf = (nodeType: string) =>
+    typeInfos.find(info => info.nodeType === nodeType);
+
+  const initial = useMemo(
+    () => canonicalGraph(graph ?? blankGraph(labels.newAgentName)),
+    // A new name label must not reset a draft in progress.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [graph]
+  );
+  const [draft, setDraft] = useState(initial);
+  const [canvasGraph, setCanvasGraph] = useState(initial);
+  const [view, setView] = useState<AgentEditorView>(defaultView);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [showIssues, setShowIssues] = useState(false);
+  const [search, setSearch] = useState('');
+
+  useEffect(() => {
+    setDraft(initial);
+    setCanvasGraph(initial);
+    setExpandedId(null);
+  }, [initial]);
+
+  const dirty = useMemo(
+    () => JSON.stringify(draft) !== JSON.stringify(initial),
+    [draft, initial]
+  );
+  const onDirtyChangeRef = useRef(onDirtyChange);
+  onDirtyChangeRef.current = onDirtyChange;
+  useEffect(() => {
+    onDirtyChangeRef.current?.(dirty);
+  }, [dirty]);
+
+  const issues = useMemo(() => validateAgentGraph(draft), [draft]);
+  const valid = issues.length === 0;
+
+  const switchView = (next: AgentEditorView) => {
+    if (next === 'graph') setCanvasGraph(draft);
+    setView(next);
+  };
+
+  const editSteps = (next: AgentGraph) => setDraft(canonicalGraph(next));
+
+  const append = (nodeType: string, name: string, config: string) => {
+    const position = appendPosition(draft);
+    if (!position) return;
+    const node = newStep(
+      draft,
+      nodeType,
+      uniqueStepName(
+        name,
+        draft.nodes.map(n => n.name)
+      ),
+      config
+    );
+    const next = canonicalGraph(insertStep(draft, node, position));
+    setDraft(next);
+    if (view === 'graph') setCanvasGraph(next);
+    setExpandedId(node.nodeId);
+  };
+
+  const query = search.trim().toLowerCase();
+  const matches = (label: string, description = '') =>
+    !query ||
+    label.toLowerCase().includes(query) ||
+    description.toLowerCase().includes(query);
+  const canAppend = appendPosition(draft) !== null;
+
+  const paletteItem = (
+    key: string,
+    nodeType: string,
+    label: string,
+    description: string,
+    config: string,
+    disabled: boolean
+  ) => (
+    <button
+      key={key}
+      type="button"
+      className={styles.paletteItem}
+      style={
+        {
+          '--step-color': colorForNodeType(nodeType, infoOf(nodeType)),
+        } as React.CSSProperties
+      }
+      disabled={disabled || !canAppend}
+      title={
+        disabled
+          ? labels.flowSoon
+          : canAppend
+            ? labels.addStepTitle
+            : labels.addInsideRoute
+      }
+      draggable={!disabled && view === 'graph'}
+      onDragStart={e => {
+        e.dataTransfer.setData(
+          PALETTE_DRAG_MIME,
+          JSON.stringify({ nodeType, label, defaultConfig: config })
+        );
+        e.dataTransfer.effectAllowed = 'move';
+      }}
+      onClick={() => append(nodeType, label, config)}
+      data-testid={`${testId}-palette-${key}`}
+    >
+      <span className={styles.paletteItemHead}>
+        <span className={styles.paletteItemLabel}>{label}</span>
+        <span className={styles.paletteTypeCode}>{nodeType}</span>
+      </span>
+      <span className={styles.paletteItemDescription}>{description}</span>
+    </button>
+  );
+
+  const groups: [string, React.ReactNode[]][] = [
+    [
+      labels.stepsGroup,
+      stepChoices
+        .filter(c => c.group === 'steps' && matches(c.label, c.description))
+        .map(c =>
+          paletteItem(
+            c.nodeType,
+            c.nodeType,
+            c.label,
+            c.description,
+            infoOf(c.nodeType)?.defaultConfig ?? '{}',
+            Boolean(c.disabled)
+          )
+        ),
+    ],
+    [
+      labels.flowGroup,
+      stepChoices
+        .filter(c => c.group === 'flow' && matches(c.label, c.description))
+        .map(c =>
+          paletteItem(
+            c.nodeType,
+            c.nodeType,
+            c.label,
+            c.description,
+            infoOf(c.nodeType)?.defaultConfig ?? '{}',
+            Boolean(c.disabled)
+          )
+        ),
+    ],
+    [
+      labels.savedGroup,
+      nodeCatalog
+        .filter(entry => matches(entry.label, entry.description))
+        .map((entry, index) =>
+          paletteItem(
+            `saved-${index}`,
+            entry.nodeType,
+            entry.label,
+            entry.description ?? '',
+            entry.defaultConfig,
+            false
+          )
+        ),
+    ],
+  ];
+  const anyMatch = groups.some(([, items]) => items.length > 0);
+
+  const maxRoundsInput = (
+    <input
+      className={styles.fieldInput}
+      type="number"
+      min={1}
+      max={100}
+      value={draft.maxIterations}
+      disabled={readOnly}
+      onChange={e =>
+        setDraft(d => ({ ...d, maxIterations: Number(e.target.value) }))
+      }
+      data-testid={`${testId}-max-rounds`}
+    />
+  );
+
+  return (
+    <div className={styles.editor} data-testid={testId}>
+      <ResizableSidebar
+        storageKey={RAIL_WIDTH_STORAGE_KEY}
+        minWidth={RAIL_MIN_WIDTH}
+        defaultWidth={RAIL_DEFAULT_WIDTH}
+        maxWidth={RAIL_MAX_WIDTH}
+        collapsible
+        collapseLabel={labels.collapseRail}
+        expandLabel={labels.expandRail}
+        data-testid={`${testId}-rail`}
+        handleTestId={`${testId}-rail-resize`}
+        toggleTestId={`${testId}-rail-toggle`}
+      >
+        <SidebarWidget
+          title={labels.agentCard}
+          icon={ICONS.BRAIN}
+          collapsible
+          data-testid={`${testId}-agent-card`}
+        >
+          <div className={styles.fields}>
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>{labels.name}</span>
+              <input
+                className={styles.fieldInput}
+                value={draft.name}
+                disabled={readOnly}
+                onChange={e => setDraft(d => ({ ...d, name: e.target.value }))}
+                data-testid={`${testId}-name`}
+              />
+            </label>
+            {categoryOptions && category !== undefined && (
+              <label className={styles.field}>
+                <span className={styles.fieldLabel}>{labels.category}</span>
+                <select
+                  className={styles.fieldInput}
+                  value={category}
+                  onChange={e => onCategoryChange?.(e.target.value)}
+                  data-testid={`${testId}-category`}
+                >
+                  {categoryOptions.map(option => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className={styles.field}>
+              <span className={styles.fieldLabel}>{labels.maxRounds}</span>
+              <span className={styles.fieldHelp}>{labels.maxRoundsHelp}</span>
+              {maxRoundsInput}
+            </label>
+          </div>
+        </SidebarWidget>
+        {!readOnly && (
+          <SidebarWidget
+            title={labels.addStepCard}
+            collapsible
+            data-testid={`${testId}-palette`}
+          >
+            <div className={styles.palette}>
+              <MenuSearchField
+                variant="sidebar"
+                value={search}
+                onChange={setSearch}
+                placeholder={labels.searchSteps}
+                clearLabel={labels.clearSearch}
+                data-testid={`${testId}-palette-search`}
+              />
+              {!anyMatch && (
+                <p className={styles.paletteEmpty}>{labels.noMatches}</p>
+              )}
+              {groups.map(([title, items]) =>
+                items.length === 0 ? null : (
+                  <div key={title} className={styles.paletteGroup}>
+                    <div className={styles.paletteTitle}>{title}</div>
+                    {items}
+                  </div>
+                )
+              )}
+              <div className={styles.note}>
+                <Icon src={ICONS.INFO} size={14} />
+                <span>{labels.toolsNote}</span>
+              </div>
+            </div>
+          </SidebarWidget>
+        )}
+      </ResizableSidebar>
+
+      <main className={styles.main}>
+        <div className={styles.bar} data-testid={`${testId}-bar`}>
+          {breadcrumbs.map(crumb => (
+            <React.Fragment key={crumb.label}>
+              {crumb.onClick ? (
+                <button
+                  type="button"
+                  className={styles.crumbButton}
+                  onClick={crumb.onClick}
+                >
+                  {crumb.label}
+                </button>
+              ) : (
+                <span className={styles.crumb}>{crumb.label}</span>
+              )}
+              <Icon
+                src={ICONS.ALT_ARROW_RIGHT}
+                size={12}
+                className={styles.separator}
+              />
+            </React.Fragment>
+          ))}
+          <span className={styles.agentName} title={draft.name}>
+            {draft.name}
+          </span>
+          <div className={styles.views} role="group">
+            {(['steps', 'graph', 'code'] as AgentEditorView[]).map(v => (
+              <Chip
+                key={v}
+                label={labels[v]}
+                selected={view === v}
+                onClick={() => switchView(v)}
+                data-testid={`${testId}-view-${v}`}
+              />
+            ))}
+          </div>
+          <span className={styles.spacer} />
+          <div className={styles.actions}>
+            {!readOnly && (
+              <PillButton
+                label={labels.import}
+                className={styles.barButton}
+                variant="secondary"
+                size="sm"
+                disabled={!onImport}
+                onClick={onImport}
+                data-testid={`${testId}-import`}
+              />
+            )}
+            <PillButton
+              label={labels.export}
+              className={styles.barButton}
+              variant="secondary"
+              size="sm"
+              disabled={!onExport}
+              onClick={() => onExport?.(draft)}
+              data-testid={`${testId}-export`}
+            />
+            {!readOnly && (
+              <>
+                <button
+                  type="button"
+                  className={styles.validity}
+                  aria-expanded={valid ? undefined : showIssues}
+                  disabled={valid}
+                  onClick={() => setShowIssues(s => !s)}
+                  data-testid={`${testId}-status`}
+                >
+                  <StatusPill kind={valid ? 'ok' : 'warn'}>
+                    {valid
+                      ? labels.valid
+                      : issues.length === 1
+                        ? labels.invalidOne
+                        : labels.invalidCount.replace(
+                            '{count}',
+                            String(issues.length)
+                          )}
+                  </StatusPill>
+                </button>
+                <span className={styles.divider} aria-hidden="true" />
+                <PillButton
+                  label={saving ? labels.saving : labels.save}
+                  className={styles.barButton}
+                  size="sm"
+                  disabled={!dirty || !valid || saving}
+                  onClick={() => onSave(draft)}
+                  data-testid={`${testId}-save`}
+                />
+              </>
+            )}
+          </div>
+        </div>
+
+        {banner}
+        {errorMessage && (
+          <div
+            className={styles.error}
+            role="alert"
+            data-testid={`${testId}-error`}
+          >
+            {errorMessage}
+          </div>
+        )}
+        {showIssues && !valid && view !== 'graph' && (
+          <div className={styles.issues} data-testid={`${testId}-issues`}>
+            <div className={styles.issuesTitle}>{labels.issuesTitle}</div>
+            <ul className={styles.issuesList}>
+              {issues.map(issue => (
+                <li key={`${issue.code}-${issue.message}`}>{issue.message}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {view === 'steps' && (
+          <div className={styles.stepsBody}>
+            <AgentSteps
+              graph={draft}
+              onChange={editSteps}
+              nodeTypes={nodeTypes}
+              nodeCatalog={nodeCatalog}
+              instructions={instructions}
+              conditionOptions={conditionOptions}
+              vendors={vendors}
+              getModelsForVendor={getModelsForVendor}
+              stepChoices={stepChoices}
+              readOnly={readOnly}
+              onRequestCreateInstruction={onRequestCreateInstruction}
+              expandedId={expandedId}
+              onExpandedChange={setExpandedId}
+              labels={stepsLabels}
+              data-testid={`${testId}-steps`}
+            />
+          </div>
+        )}
+        {view === 'graph' && (
+          <div className={styles.graphBody}>
+            <GraphEditor
+              embedded
+              graph={canvasGraph}
+              nodeCatalog={nodeCatalog}
+              nodeTypes={nodeTypes}
+              instructions={instructions}
+              conditionOptions={conditionOptions}
+              vendors={vendors}
+              getModelsForVendor={getModelsForVendor}
+              readOnly={readOnly}
+              saving={saving}
+              onSave={onSave}
+              onChange={next =>
+                setDraft(d => ({
+                  ...next,
+                  name: d.name,
+                  maxIterations: d.maxIterations,
+                }))
+              }
+              onRequestCreateInstruction={onRequestCreateInstruction}
+              labels={graphLabels}
+              data-testid={`${testId}-graph`}
+            />
+          </div>
+        )}
+        {view === 'code' && (
+          <div className={styles.codeBody} data-testid={`${testId}-code`}>
+            <div className={styles.codeSoon}>
+              <span className={styles.codeSoonTitle}>
+                {labels.codeSoonTitle}
+              </span>
+              <span className={styles.codeSoonBody}>{labels.codeSoonBody}</span>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

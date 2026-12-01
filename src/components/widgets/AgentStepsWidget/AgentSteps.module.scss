@@ -1,0 +1,398 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/mixins.scss';
+
+.steps {
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.startRow,
+.endRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 4px;
+}
+
+.startPill {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background-color: $color-success;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.endBadge {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid $color-text-primary;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: $color-text-primary;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.rowText {
+  @include ellipsis;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
+
+.variableTag {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  padding: 1px 8px;
+  border-radius: 7px;
+  background-color: color-mix(
+    in srgb,
+    #{$color-success} 13%,
+    #{$color-surface}
+  );
+  border: 1px solid color-mix(in srgb, #{$color-success} 45%, transparent);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: $color-text-primary;
+}
+
+.connector {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 2px 13px;
+}
+
+// "Add a step" and "Add a route" hug their text
+.steps .compactButton {
+  min-width: 0;
+}
+
+.line {
+  flex: none;
+  width: 2px;
+  height: 22px;
+  background-color: $color-border;
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 25px;
+  z-index: 5;
+  width: 18rem;
+  padding: 6px;
+  border: 1px solid $color-border;
+  border-radius: $radius-md;
+  background-color: $color-surface;
+  box-shadow: $shadow-md;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.menuGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menuTitle {
+  padding: 4px 8px 2px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: $color-text-muted;
+}
+
+.menuItem {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: $radius-sm;
+  background: transparent;
+  text-align: left;
+  color: $color-text-primary;
+  cursor: pointer;
+
+  &:hover:not(:disabled),
+  &:focus-visible {
+    background-color: $color-overlay-hover;
+    outline: none;
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+.menuItemLabel {
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.menuItemDescription {
+  font-size: 0.6875rem;
+  color: $color-text-muted;
+}
+
+.card {
+  background-color: $color-surface;
+  border: 1px solid $color-border;
+  border-left: 4px solid var(--step-color, #{$color-border});
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+}
+
+.cardUnknown {
+  border-style: dashed;
+  border-color: $color-danger;
+  border-left-style: solid;
+
+  .cardSummary {
+    color: $color-danger;
+  }
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 10px;
+
+  &:hover .cardActions,
+  &:focus-within .cardActions {
+    opacity: 1;
+  }
+}
+
+.cardToggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 6px 14px 16px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: $color-text-primary;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+  }
+}
+
+.dot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: color-mix(
+    in srgb,
+    var(--step-color, #{$color-border}) 14%,
+    transparent
+  );
+  border: 1px solid var(--step-color, #{$color-border});
+}
+
+.cardText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cardTitle {
+  @include ellipsis;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cardSummary {
+  @include ellipsis;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
+
+.chevron,
+.chevronOpen {
+  flex: none;
+  color: $color-text-muted;
+  transition: transform $transition-fast;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.cardActions {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+  transition: opacity $transition-fast;
+}
+
+.iconButton {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: $radius-sm;
+  background: transparent;
+  color: $color-text-muted;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    background-color: $color-overlay-hover;
+    color: $color-text-primary;
+  }
+
+  &:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+}
+
+.up {
+  transform: rotate(90deg);
+}
+
+.down {
+  transform: rotate(-90deg);
+}
+
+.cardBody {
+  padding: 4px 16px 16px;
+  border-top: 1px solid $color-border-subtle;
+}
+
+.route {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: 13px;
+  padding: 10px 12px 12px;
+  border: 1px dashed $color-border;
+  border-radius: 12px;
+}
+
+.routeHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $color-text-muted;
+}
+
+.routeKey {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background-color: $color-surface-inset;
+  font-size: 0.75rem;
+  color: $color-text-primary;
+}
+
+.lanes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(15rem, 1fr);
+  gap: 10px;
+  overflow-x: auto;
+}
+
+.lane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background-color: $color-surface-inset;
+}
+
+.laneLabel {
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid $color-border;
+  background-color: $color-surface;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.laneEnd {
+  padding-left: 4px;
+  font-size: 0.6875rem;
+  color: $color-text-muted;
+}
+
+.routeFooter {
+  display: flex;
+}
+
+.newRoute {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.newRouteInput {
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  background-color: $color-surface;
+  color: $color-text-primary;
+  font-size: 0.75rem;
+
+  &:focus {
+    outline: none;
+    border-color: $color-primary;
+  }
+}
+
+.unplaced {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.unplacedTitle {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: $color-text-muted;
+}
+
+.unplacedHint {
+  margin: 0;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}

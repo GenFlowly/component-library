@@ -753,15 +753,17 @@ function NodeFlavor({
         data-testid={`${testId}-name`}
       />
 
-      <div className={styles.actions}>
-        <PillButton
-          label={strings.setAsEntryPoint}
-          variant="secondary"
-          disabled={node.isEntry}
-          onClick={() => onSetEntryPoint?.()}
-          data-testid={`${testId}-set-entry`}
-        />
-      </div>
+      {onSetEntryPoint && (
+        <div className={styles.actions}>
+          <PillButton
+            label={strings.setAsEntryPoint}
+            variant="secondary"
+            disabled={node.isEntry}
+            onClick={() => onSetEntryPoint()}
+            data-testid={`${testId}-set-entry`}
+          />
+        </div>
+      )}
 
       {hasPrompt && (
         <section className={styles.section}>

@@ -10,9 +10,11 @@ import {
   Controls,
   MarkerType,
   MiniMap,
+  Panel,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
+  useNodesInitialized,
   useNodesState,
   useReactFlow,
 } from '@xyflow/react';
@@ -35,6 +37,7 @@ import {
   plainEdgeId,
 } from './serialization';
 import { validateAgentGraph } from './validation';
+import { settingsCatalogEntry, settingsConfigFields } from './nodeSettings';
 import {
   AgentFlowNode,
   DEFAULT_ROUTE_LABEL,
@@ -49,8 +52,6 @@ import {
   routeLabelFromHandle,
   SOURCE_HANDLE_PLAIN,
   SOURCE_HANDLE_TRUE,
-  NodeCatalogEntry,
-  NodeKind,
 } from './types';
 
 const DEFAULT_LABELS: GraphEditorLabels = {
@@ -142,14 +143,6 @@ const CONFIG_WIDTH_STORAGE_KEY = 'graph-editor.config-width';
 const MINIMAP_END_NODE_COLOR = '#9ca3af';
 const MINIMAP_UNKNOWN_NODE_COLOR = 'var(--color-danger)';
 
-/** A preset's kind: its own, else its node type's. */
-function withKind(
-  entry: NodeCatalogEntry | undefined,
-  kind: NodeKind | undefined
-): NodeCatalogEntry | undefined {
-  return entry && !entry.kind && kind ? { ...entry, kind } : entry;
-}
-
 function GraphEditorInner({
   graph,
   nodeCatalog,
@@ -163,6 +156,8 @@ function GraphEditorInner({
   errorMessage = null,
   onSave,
   onDirtyChange,
+  onChange,
+  embedded = false,
   onNodeSelect,
   onRequestCreateInstruction,
   onSaveAsPreset,
@@ -209,7 +204,11 @@ function GraphEditorInner({
     setPaletteCollapsed(selectedNodeId !== null);
   }, [selectedNodeId]);
 
-  const { deleteElements, screenToFlowPosition } = useReactFlow();
+  const { deleteElements, fitView, screenToFlowPosition } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
+  // Fit once the loaded graph's nodes are measured: the canvas's own fit can
+  // run before they have a size and land on the zoom cap.
+  const fitPendingRef = useRef(false);
 
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
@@ -240,7 +239,15 @@ function GraphEditorInner({
     setBaseline(
       JSON.stringify(editorStateToGraph({ ...state, nodes: laidOutNodes }))
     );
+    fitPendingRef.current = true;
   }, [graph, setNodes, setEdges]);
+
+  useEffect(() => {
+    if (nodesInitialized && fitPendingRef.current) {
+      fitPendingRef.current = false;
+      fitView({ padding: 0.2 });
+    }
+  }, [nodesInitialized, fitView]);
 
   const currentState: EditorGraphState = useMemo(
     () => ({
@@ -267,6 +274,12 @@ function GraphEditorInner({
     () => baseline !== null && JSON.stringify(currentGraph) !== baseline,
     [baseline, currentGraph]
   );
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  useEffect(() => {
+    if (baseline !== null) onChangeRef.current?.(currentGraph);
+  }, [baseline, currentGraph]);
+
   const prevDirtyRef = useRef<boolean | null>(null);
   useEffect(() => {
     if (prevDirtyRef.current !== dirty) {
@@ -644,68 +657,75 @@ function GraphEditorInner({
 
   return (
     <div className={styles.graphEditor} data-testid={testId}>
-      <div className={styles.topBar}>
-        {readOnly ? (
-          <span className={styles.topBarName}>{name}</span>
-        ) : (
-          <>
-            <label className={styles.topBarField}>
-              <span className={styles.topBarHint}>{labels.nameHint}</span>
-              <input
-                className={styles.topBarInput}
-                value={name}
-                onChange={e => setName(e.target.value)}
-                data-testid={`${testId}-name`}
-              />
-            </label>
-            <label className={styles.topBarField}>
-              <span className={styles.topBarHint}>
-                {labels.maxIterationsHint}
+      {!embedded && (
+        <div className={styles.topBar}>
+          {readOnly ? (
+            <span className={styles.topBarName}>{name}</span>
+          ) : (
+            <>
+              <label className={styles.topBarField}>
+                <span className={styles.topBarHint}>{labels.nameHint}</span>
+                <input
+                  className={styles.topBarInput}
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  data-testid={`${testId}-name`}
+                />
+              </label>
+              <label className={styles.topBarField}>
+                <span className={styles.topBarHint}>
+                  {labels.maxIterationsHint}
+                </span>
+                <input
+                  className={`${styles.topBarInput} ${styles.topBarNumberInput}`}
+                  type="number"
+                  min={1}
+                  max={100}
+                  value={maxIterations}
+                  onChange={e => setMaxIterations(Number(e.target.value))}
+                  data-testid={`${testId}-max-iterations`}
+                />
+              </label>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={handleAutoLayout}
+                data-testid={`${testId}-auto-layout`}
+              >
+                {labels.autoLayout}
+              </button>
+              <span
+                className={
+                  structurallyValid ? styles.statusValid : styles.statusInvalid
+                }
+                data-testid={`${testId}-status`}
+              >
+                {structurallyValid
+                  ? labels.valid
+                  : labels.invalidCount.replace(
+                      '{count}',
+                      String(issues.length)
+                    )}
               </span>
-              <input
-                className={`${styles.topBarInput} ${styles.topBarNumberInput}`}
-                type="number"
-                min={1}
-                max={100}
-                value={maxIterations}
-                onChange={e => setMaxIterations(Number(e.target.value))}
-                data-testid={`${testId}-max-iterations`}
-              />
-            </label>
-            <button
-              type="button"
-              className={styles.secondaryButton}
-              onClick={handleAutoLayout}
-              data-testid={`${testId}-auto-layout`}
-            >
-              {labels.autoLayout}
-            </button>
-            <span
-              className={
-                structurallyValid ? styles.statusValid : styles.statusInvalid
-              }
-              data-testid={`${testId}-status`}
-            >
-              {structurallyValid
-                ? labels.valid
-                : labels.invalidCount.replace('{count}', String(issues.length))}
-            </span>
-            <button
-              type="button"
-              className={styles.saveButton}
-              onClick={handleSave}
-              disabled={!dirty || !structurallyValid || saving}
-              data-testid={`${testId}-save`}
-            >
-              {saving && <span className={styles.spinner} aria-hidden="true" />}
-              {saving ? labels.saving : labels.save}
-            </button>
-          </>
-        )}
-      </div>
+              <button
+                type="button"
+                className={styles.saveButton}
+                onClick={handleSave}
+                disabled={!dirty || !structurallyValid || saving}
+                data-testid={`${testId}-save`}
+              >
+                {saving && (
+                  <span className={styles.spinner} aria-hidden="true" />
+                )}
+                {saving ? labels.saving : labels.save}
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       <div className={styles.body}>
-        {!readOnly && (
+        {!readOnly && !embedded && (
           <ResizableSidebar
             storageKey={PALETTE_WIDTH_STORAGE_KEY}
             minWidth={PALETTE_MIN_WIDTH}
@@ -764,6 +784,18 @@ function GraphEditorInner({
             minZoom={0.2}
           >
             <Background gap={16} />
+            {embedded && !readOnly && (
+              <Panel position="top-right">
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={handleAutoLayout}
+                  data-testid={`${testId}-auto-layout`}
+                >
+                  {labels.autoLayout}
+                </button>
+              </Panel>
+            )}
             <MiniMap pannable zoomable nodeColor={miniMapNodeColor} />
             <Controls showInteractive={!readOnly} />
           </ReactFlow>
@@ -820,35 +852,16 @@ function GraphEditorInner({
                   conditional: selectedNode.data.conditional,
                   isEntry: selectedNode.id === entryPoint,
                 }}
-                configFields={
-                  nodeCatalog.find(
-                    c => c.nodeType === selectedNode.data.nodeType
-                  )?.configFields ??
-                  typeInfoByType.get(selectedNode.data.nodeType)?.configFields
-                }
-                catalogEntry={
-                  withKind(
-                    nodeCatalog.find(
-                      c => c.nodeType === selectedNode.data.nodeType
-                    ),
-                    typeInfoByType.get(selectedNode.data.nodeType)?.kind
-                  ) ??
-                  // Bare primitives dropped from the "Node types" section have
-                  // no catalog preset — synthesize one from the type info so the
-                  // config panel (instruction selector etc.) works for them too.
-                  (() => {
-                    const info = typeInfoByType.get(selectedNode.data.nodeType);
-                    return info
-                      ? {
-                          nodeType: info.nodeType,
-                          label: info.label,
-                          kind: info.kind,
-                          defaultConfig: info.defaultConfig ?? '{}',
-                          hasPrompt: info.hasPrompt ?? false,
-                        }
-                      : undefined;
-                  })()
-                }
+                configFields={settingsConfigFields(
+                  selectedNode.data.nodeType,
+                  nodeCatalog,
+                  typeInfoByType.get(selectedNode.data.nodeType)
+                )}
+                catalogEntry={settingsCatalogEntry(
+                  selectedNode.data.nodeType,
+                  nodeCatalog,
+                  typeInfoByType.get(selectedNode.data.nodeType)
+                )}
                 instructions={instructions.map(option => ({
                   id: option.instructionId,
                   name: option.name,

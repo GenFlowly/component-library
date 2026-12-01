@@ -358,6 +358,13 @@ describe('AgentMaker', () => {
       expect(onSetEntryPoint).toHaveBeenCalled();
     });
 
+    test('without onSetEntryPoint there is no entry-point button', () => {
+      renderNode({ onSetEntryPoint: undefined });
+      expect(
+        screen.queryByTestId('agent-maker-set-entry')
+      ).not.toBeInTheDocument();
+    });
+
     test('output-key edits emit the merged config JSON, preserving unknown keys', () => {
       renderNode();
       fireEvent.change(screen.getByTestId('agent-maker-output-key'), {

@@ -1,0 +1,320 @@
+import React, { useState } from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import AgentSteps from './AgentSteps';
+import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
+
+jest.mock('../TextEditorWidget/TextEditor', () => ({
+  __esModule: true,
+  default: function MockTextEditor(props: any) {
+    return (
+      <textarea
+        data-testid={props['data-testid']}
+        value={props.value}
+        readOnly={props.readOnly}
+        onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+          props.onChange(e.target.value)
+        }
+      />
+    );
+  },
+}));
+
+const agent = (): AgentGraph => ({
+  graphId: 'g1',
+  name: 'Agent-1-forked',
+  entryPoint: 'mem',
+  maxIterations: 40,
+  edges: JSON.stringify({
+    edges: [
+      { from: 'mem', to: 'agent' },
+      { from: 'tools', to: 'agent' },
+    ],
+    conditional_edges: [
+      {
+        from: 'agent',
+        condition_key: 'tool_route',
+        condition_type: 'tool_route',
+        routes: { builtin: 'tools', caller: END_NODE_ID, none: END_NODE_ID },
+      },
+    ],
+  }),
+  nodes: [
+    {
+      nodeId: 'mem',
+      nodeType: 'MEMORY',
+      name: 'Memory',
+      config: '{"max_memories":20,"recall_top_k":10}',
+    },
+    {
+      nodeId: 'agent',
+      nodeType: 'RESPONSE_GENERATOR',
+      name: 'Agent',
+      config: JSON.stringify({
+        tools: ['web_search', 'a', 'b', 'c', 'd'],
+        subagents: [{ name: 'x' }, { name: 'y' }, { name: 'z' }],
+      }),
+    },
+    { nodeId: 'tools', nodeType: 'TOOL_EXECUTOR', name: 'Tools', config: '{}' },
+  ],
+});
+
+const routed = (): AgentGraph => ({
+  name: 'Router',
+  entryPoint: 'classify',
+  maxIterations: 25,
+  edges: JSON.stringify({
+    edges: [
+      { from: 'b', to: END_NODE_ID },
+      { from: 'g', to: END_NODE_ID },
+    ],
+    conditional_edges: [
+      {
+        from: 'classify',
+        condition_key: 'intent',
+        condition_type: 'value',
+        routes: { billing: 'b', __default__: 'g' },
+      },
+    ],
+  }),
+  nodes: [
+    {
+      nodeId: 'classify',
+      nodeType: 'GENERATION',
+      name: 'Classify',
+      config: '{"output_key":"intent"}',
+    },
+    { nodeId: 'b', nodeType: 'GENERATION', name: 'Billing', config: '{}' },
+    { nodeId: 'g', nodeType: 'GENERATION', name: 'General', config: '{}' },
+  ],
+});
+
+/** AgentSteps holding its graph, like the editor does; the latest graph is in `latest`. */
+function Harness({
+  initial,
+  latest,
+}: {
+  initial: AgentGraph;
+  latest: { graph?: AgentGraph };
+}) {
+  const [graph, setGraph] = useState(initial);
+  return (
+    <AgentSteps
+      graph={graph}
+      onChange={next => {
+        latest.graph = next;
+        setGraph(next);
+      }}
+    />
+  );
+}
+
+const edges = (graph: AgentGraph) => JSON.parse(graph.edges);
+
+describe('AgentSteps', () => {
+  test('reads Start, a card per step with its summary, then End', () => {
+    render(<AgentSteps graph={agent()} onChange={jest.fn()} />);
+    expect(screen.getByText('START')).toBeInTheDocument();
+    expect(screen.getByText('Question')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-steps-summary-mem')).toHaveTextContent(
+      '20 core memories · recalls up to 10 related'
+    );
+    expect(screen.getByTestId('agent-steps-summary-agent')).toHaveTextContent(
+      'Platform default · 5 tools · 3 helpers · up to 40 rounds'
+    );
+    expect(
+      screen.queryByTestId('agent-steps-step-tools')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('The answer goes back to the chat')
+    ).toBeInTheDocument();
+    // Start, after Memory, after Agent
+    expect(
+      screen.getAllByRole('button', { name: '+ Add a step' })
+    ).toHaveLength(3);
+  });
+
+  test("an LLM step's tools and helpers come from its tool loop when it lists none", () => {
+    const graph = agent();
+    graph.nodes[1] = { ...graph.nodes[1], config: '{"model":"gpt-5.4-nano"}' };
+    graph.nodes[2] = {
+      ...graph.nodes[2],
+      config: JSON.stringify({
+        tools: ['web_search', 'fetch_url'],
+        subagents: [{ name: 'critic' }],
+      }),
+    };
+    render(<AgentSteps graph={graph} onChange={jest.fn()} />);
+    expect(screen.getByTestId('agent-steps-summary-agent')).toHaveTextContent(
+      'gpt-5.4-nano · 2 tools · 1 helper · up to 40 rounds'
+    );
+  });
+
+  test('a step takes its type accent; an unknown type reads as an error', () => {
+    const graph = agent();
+    graph.nodes[0] = { ...graph.nodes[0], nodeType: 'RETRIEVAL' };
+    render(<AgentSteps graph={graph} onChange={jest.fn()} />);
+    expect(screen.getByTestId('agent-steps-step-agent')).toHaveStyle({
+      '--step-color': 'var(--color-accent-violet)',
+    });
+    expect(screen.getByTestId('agent-steps-summary-mem')).toHaveTextContent(
+      'Unknown step type: RETRIEVAL'
+    );
+  });
+
+  test('Add a step offers Steps and Flow; flow steps are not addable yet', () => {
+    render(<AgentSteps graph={agent()} onChange={jest.fn()} />);
+    fireEvent.click(screen.getByTestId('agent-steps-add-mem'));
+    const menu = screen.getByTestId('agent-steps-add-mem-menu');
+    expect(within(menu).getByText('Steps')).toBeInTheDocument();
+    expect(within(menu).getByText('Flow')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-steps-add-mem-GENERATION')).toBeEnabled();
+    expect(screen.getByTestId('agent-steps-add-mem-HUMAN_INPUT')).toBeEnabled();
+    expect(screen.getByTestId('agent-steps-add-mem-LOOP')).toBeDisabled();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(
+      screen.queryByTestId('agent-steps-add-mem-menu')
+    ).not.toBeInTheDocument();
+  });
+
+  test('adding a step updates the graph JSON and opens the new step', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={agent()} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-add-mem'));
+    fireEvent.click(screen.getByTestId('agent-steps-add-mem-HUMAN_INPUT'));
+    const graph = latest.graph!;
+    expect(graph.nodes.map(n => [n.nodeId, n.nodeType, n.name])).toContainEqual(
+      ['new-1', 'HUMAN_INPUT', 'Human check']
+    );
+    expect(
+      JSON.parse(graph.nodes.find(n => n.nodeId === 'new-1')!.config)
+    ).toEqual({
+      prompt: 'Input is needed to continue.',
+    });
+    expect(edges(graph).edges).toEqual([
+      { from: 'mem', to: 'new-1' },
+      { from: 'tools', to: 'agent' },
+      { from: 'new-1', to: 'agent' },
+    ]);
+    expect(screen.getByTestId('agent-steps-toggle-new-1')).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByTestId('agent-steps-settings-name')).toHaveValue(
+      'Human check'
+    );
+  });
+
+  test('a second step of a type gets a numbered name', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={agent()} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-add-start'));
+    fireEvent.click(screen.getByTestId('agent-steps-add-start-MEMORY'));
+    expect(latest.graph!.entryPoint).toBe('new-1');
+    expect(latest.graph!.nodes.find(n => n.nodeId === 'new-1')!.name).toBe(
+      'Memory 2'
+    );
+  });
+
+  test('removing a step re-links the graph', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={agent()} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-remove-mem'));
+    expect(latest.graph!.entryPoint).toBe('agent');
+    expect(latest.graph!.nodes.map(n => n.nodeId)).toEqual(['agent', 'tools']);
+    expect(
+      screen.queryByTestId('agent-steps-step-mem')
+    ).not.toBeInTheDocument();
+  });
+
+  test('reordering moves a step and keeps the tool loop', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={agent()} latest={latest} />);
+    expect(screen.getByTestId('agent-steps-up-mem')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('agent-steps-down-mem'));
+    expect(latest.graph!.entryPoint).toBe('agent');
+    expect(edges(latest.graph!).conditional_edges[0].routes).toEqual({
+      builtin: 'tools',
+      caller: END_NODE_ID,
+      none: 'mem',
+    });
+    const cards = screen.getAllByTestId(/^agent-steps-step-/);
+    expect(cards.map(c => c.getAttribute('data-testid'))).toEqual([
+      'agent-steps-step-agent',
+      'agent-steps-step-mem',
+    ]);
+  });
+
+  test('editing a step in its card renames it in the graph', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={agent()} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-mem'));
+    expect(
+      screen.queryByTestId('agent-steps-settings-set-entry')
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('agent-steps-settings-name'), {
+      target: { value: 'Recall' },
+    });
+    expect(latest.graph!.nodes[0].name).toBe('Recall');
+    expect(screen.getByTestId('agent-steps-step-mem')).toHaveTextContent(
+      'Recall'
+    );
+  });
+
+  test('conditional edges render as route lanes; the default route is its own lane', () => {
+    render(<AgentSteps graph={routed()} onChange={jest.fn()} />);
+    const route = screen.getByTestId('agent-steps-route-classify');
+    expect(route).toHaveTextContent('Route by');
+    expect(route).toHaveTextContent('intent');
+    const billing = screen.getByTestId('agent-steps-lane-classify-billing');
+    const fallback = screen.getByTestId(
+      'agent-steps-lane-classify-__default__'
+    );
+    expect(within(billing).getByText('billing')).toBeInTheDocument();
+    expect(within(billing).getByText('Billing')).toBeInTheDocument();
+    expect(within(fallback).getByText('Default')).toBeInTheDocument();
+    expect(within(fallback).getByText('General')).toBeInTheDocument();
+    expect(within(fallback).getByText('Ends the run')).toBeInTheDocument();
+  });
+
+  test('Add a route adds a lane before the default route', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={routed()} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-add-route-classify'));
+    fireEvent.change(screen.getByTestId('agent-steps-new-route-classify'), {
+      target: { value: 'sales' },
+    });
+    fireEvent.submit(screen.getByTestId('agent-steps-new-route-classify'));
+    expect(
+      Object.keys(edges(latest.graph!).conditional_edges[0].routes)
+    ).toEqual(['billing', 'sales', '__default__']);
+    expect(
+      screen.getByTestId('agent-steps-lane-classify-sales')
+    ).toBeInTheDocument();
+  });
+
+  test('read-only shows the steps without edit controls', () => {
+    render(<AgentSteps graph={agent()} onChange={jest.fn()} readOnly />);
+    expect(
+      screen.queryByRole('button', { name: '+ Add a step' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('agent-steps-remove-mem')
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('agent-steps-toggle-mem')).toBeDisabled();
+  });
+
+  test('steps on no path from Start are listed under Not connected', () => {
+    const graph = agent();
+    graph.nodes.push({
+      nodeId: 'lost',
+      nodeType: 'GENERATION',
+      name: 'Lost',
+      config: '{}',
+    });
+    render(<AgentSteps graph={graph} onChange={jest.fn()} />);
+    expect(screen.getByTestId('agent-steps-unplaced')).toHaveTextContent(
+      'Lost'
+    );
+  });
+});

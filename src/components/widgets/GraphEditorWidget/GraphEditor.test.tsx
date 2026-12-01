@@ -179,6 +179,35 @@ describe('GraphEditor', () => {
     ).not.toBeInTheDocument();
   });
 
+  test('embedded: no top bar or palette; Auto layout sits on the canvas', () => {
+    render(<GraphEditor {...defaultProps} graph={buildGraph()} embedded />);
+
+    expect(screen.queryByTestId('graph-editor-name')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('graph-editor-save')).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('graph-editor-palette')
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('graph-editor-auto-layout')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('graph-editor-node-n-analyzer')
+    ).toBeInTheDocument();
+  });
+
+  test('onChange reports the graph as it loads and after every edit', () => {
+    const onChange = jest.fn();
+    render(
+      <GraphEditor {...defaultProps} graph={buildGraph()} onChange={onChange} />
+    );
+
+    const loaded = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+    expect(loaded.name).toBe('Default RAG');
+    fireEvent.change(screen.getByTestId('graph-editor-name'), {
+      target: { value: 'Renamed RAG' },
+    });
+    const edited = onChange.mock.calls[onChange.mock.calls.length - 1][0];
+    expect(edited).toEqual({ ...loaded, name: 'Renamed RAG' });
+  });
+
   test('save is disabled while pristine and enables after an edit', () => {
     render(<GraphEditor {...defaultProps} graph={buildGraph()} />);
 

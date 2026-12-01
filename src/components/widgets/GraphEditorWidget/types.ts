@@ -270,6 +270,15 @@ export interface GraphEditorProps {
    */
   onSave: (graph: AgentGraph) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Called with the current graph after every change, as `onSave` would get it. */
+  onChange?: (graph: AgentGraph) => void;
+  /**
+   * Inside a host editor that owns the agent's name, max rounds, validity,
+   * Save and the step palette: the top bar and the palette go (the host's
+   * palette drags {@link PALETTE_DRAG_MIME} payloads onto the canvas), and
+   * Auto layout moves onto the canvas.
+   */
+  embedded?: boolean;
   onNodeSelect?: (node: AgentGraphNode | null) => void;
   /** Renders a "create new instruction" link when provided. */
   onRequestCreateInstruction?: () => void;

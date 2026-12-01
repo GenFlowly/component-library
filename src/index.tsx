@@ -185,6 +185,35 @@ export type {
   ValidationIssue,
 } from './components/widgets/GraphEditorWidget/types';
 export { validateAgentGraph } from './components/widgets/GraphEditorWidget/validation';
+export {
+  default as AgentEditor,
+  DEFAULT_AGENT_EDITOR_LABELS,
+} from './components/widgets/AgentStepsWidget/AgentEditor';
+export type {
+  AgentEditorProps,
+  AgentEditorLabels,
+  AgentEditorView,
+} from './components/widgets/AgentStepsWidget/AgentEditor';
+export {
+  default as AgentSteps,
+  DEFAULT_AGENT_STEPS_LABELS,
+} from './components/widgets/AgentStepsWidget/AgentSteps';
+export type {
+  AgentStepsProps,
+  AgentStepsLabels,
+} from './components/widgets/AgentStepsWidget/AgentSteps';
+export { DEFAULT_STEP_CHOICES } from './components/widgets/AgentStepsWidget/stepChoices';
+export type { StepChoice } from './components/widgets/AgentStepsWidget/stepChoices';
+export {
+  buildSteps,
+  canonicalGraph,
+} from './components/widgets/AgentStepsWidget/stepsModel';
+export type {
+  StepRow,
+  RouteLane,
+  StepsLayout,
+  InsertPosition,
+} from './components/widgets/AgentStepsWidget/stepsModel';
 
 // Agents
 export {
