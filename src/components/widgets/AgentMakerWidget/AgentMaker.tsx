@@ -272,6 +272,8 @@ export interface AgentMakerProps {
   onDeleteNode?: () => void;
   onRequestCreateInstruction?: () => void;
   onSaveAsPreset?: () => void;
+  /** Hide the input template when the host edits it itself. @default true */
+  showInputTemplate?: boolean;
 
   // ── Shared ──────────────────────────────────────────────────────────────
   /**
@@ -483,6 +485,7 @@ interface NodeFlavorProps {
   onDeleteNode?: () => void;
   onRequestCreateInstruction?: () => void;
   onSaveAsPreset?: () => void;
+  showInputTemplate: boolean;
 }
 
 function NodeFlavor({
@@ -502,6 +505,7 @@ function NodeFlavor({
   onDeleteNode,
   onRequestCreateInstruction,
   onSaveAsPreset,
+  showInputTemplate,
 }: NodeFlavorProps) {
   const { parsed, rest } = useMemo(
     () =>
@@ -838,25 +842,27 @@ function NodeFlavor({
 
       {isLlm && (
         <>
-          <div className={styles.templateField}>
-            <span className={styles.fieldLabel}>
-              {strings.inputTemplateHint}{' '}
-              <span className={styles.fieldLabelHint}>
-                {strings.inputTemplateHelp}
+          {showInputTemplate && (
+            <div className={styles.templateField}>
+              <span className={styles.fieldLabel}>
+                {strings.inputTemplateHint}{' '}
+                <span className={styles.fieldLabelHint}>
+                  {strings.inputTemplateHelp}
+                </span>
               </span>
-            </span>
-            <TextEditor
-              id={`${testId}-input-template-${node.id}`}
-              value={inputTemplate}
-              onChange={value =>
-                updateConfig({ input_template: value || undefined })
-              }
-              disableCache={true}
-              height="8rem"
-              fullWidth
-              data-testid={`${testId}-input-template`}
-            />
-          </div>
+              <TextEditor
+                id={`${testId}-input-template-${node.id}`}
+                value={inputTemplate}
+                onChange={value =>
+                  updateConfig({ input_template: value || undefined })
+                }
+                disableCache={true}
+                height="8rem"
+                fullWidth
+                data-testid={`${testId}-input-template`}
+              />
+            </div>
+          )}
 
           <div className={styles.configRow}>
             <ModelPreferenceFields
@@ -1374,6 +1380,7 @@ export default function AgentMaker({
   onDeleteNode,
   onRequestCreateInstruction,
   onSaveAsPreset,
+  showInputTemplate = true,
   newTabHref,
   strings: stringOverrides,
   className = '',
@@ -1458,6 +1465,7 @@ export default function AgentMaker({
           onDeleteNode={onDeleteNode}
           onRequestCreateInstruction={onRequestCreateInstruction}
           onSaveAsPreset={onSaveAsPreset}
+          showInputTemplate={showInputTemplate}
         />
       ) : (
         <AgentFlavor

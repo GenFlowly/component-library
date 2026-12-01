@@ -38,6 +38,8 @@ import {
 } from './workingRules';
 import { EditorDockContext } from './editorDock';
 import OutputFieldsEditor from './OutputFieldsEditor';
+import TemplateField from './TemplateField';
+import { laterValues, ReadableKeys } from './variables';
 import {
   creativityOf,
   CREATIVITY_PRESETS,
@@ -68,6 +70,8 @@ export interface LlmStepLabels {
   creativityDefault: string;
   creativityCustom: string;
   givesBack: string;
+  reads: string;
+  readsPlaceholder: string;
   searchesPerTurn: string;
   searchesPerTurnHint: string;
   searchesPerBranch: string;
@@ -124,6 +128,8 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   creativityDefault: 'Vendor default',
   creativityCustom: 'Custom ({value})',
   givesBack: 'What it gives back',
+  reads: 'What it reads',
+  readsPlaceholder: 'What this step is given, e.g. the question',
   searchesPerTurn: 'Searches per turn',
   searchesPerTurnHint:
     'After that, each later round gets one more search, up to {cap}.',
@@ -181,6 +187,10 @@ export interface LlmStepSettingsProps {
   instructions?: InstructionOption[];
   /** The step's full settings form, under "Model & instruction". */
   settings: ReactNode;
+  /** The agent check's values per step; undefined until the agent is saved. */
+  readableKeys?: ReadableKeys;
+  stepName?: (stepId: string) => string;
+  colorOfType?: (nodeType: string) => string | undefined;
   labels?: Partial<LlmStepLabels>;
   'data-testid'?: string;
 }
@@ -199,6 +209,9 @@ export default function LlmStepSettings({
   onChange,
   instructions = [],
   settings,
+  readableKeys,
+  stepName = stepId => stepId,
+  colorOfType = () => undefined,
   labels: labelsProp,
   'data-testid': testId = 'llm-step',
 }: LlmStepSettingsProps): React.ReactElement {
@@ -220,6 +233,7 @@ export default function LlmStepSettings({
   const [toolsOpen, setToolsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(true);
   const [givesBackOpen, setGivesBackOpen] = useState(true);
+  const [readsOpen, setReadsOpen] = useState(true);
   const outputFields: OutputField[] = outputFieldsOf(config);
   const creativity = creativityOf(config.temperature);
   const setConfig = (patch: Record<string, unknown>) => {
@@ -413,6 +427,32 @@ export default function LlmStepSettings({
             )}
           </select>
         </label>
+      </div>
+
+      <div className={styles.section}>
+        {sectionHead(
+          labels.reads,
+          readsOpen,
+          () => setReadsOpen(o => !o),
+          'reads'
+        )}
+        {readsOpen && (
+          <TemplateField
+            value={
+              typeof config.input_template === 'string'
+                ? config.input_template
+                : ''
+            }
+            onChange={text => setConfig({ input_template: text || undefined })}
+            readable={readableKeys?.[id] ?? null}
+            later={readableKeys?.[id] ? laterValues(id, readableKeys) : []}
+            stepName={stepName}
+            colorOfType={colorOfType}
+            placeholder={labels.readsPlaceholder}
+            aria-label={labels.reads}
+            data-testid={`${testId}-reads`}
+          />
+        )}
       </div>
 
       <div className={styles.section}>

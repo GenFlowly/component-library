@@ -238,6 +238,26 @@ export type {
   OutputFieldType,
   CreativityPreset,
 } from './components/widgets/AgentStepsWidget/outputContract';
+export {
+  default as TemplateField,
+  DEFAULT_TEMPLATE_FIELD_LABELS,
+} from './components/widgets/AgentStepsWidget/TemplateField';
+export type {
+  TemplateFieldProps,
+  TemplateFieldLabels,
+} from './components/widgets/AgentStepsWidget/TemplateField';
+export { default as VariableTag } from './components/widgets/AgentStepsWidget/VariableTag';
+export type { VariableTagProps } from './components/widgets/AgentStepsWidget/VariableTag';
+export {
+  parseTemplate,
+  serializeTemplate,
+  variableLabel,
+} from './components/widgets/AgentStepsWidget/variables';
+export type {
+  ReadableKey,
+  ReadableKeys,
+  TemplatePart,
+} from './components/widgets/AgentStepsWidget/variables';
 export { STEP_TOOLS } from './components/widgets/AgentStepsWidget/stepTools';
 export type { StepTool } from './components/widgets/AgentStepsWidget/stepTools';
 export {

@@ -308,14 +308,6 @@
   color: $color-text-muted;
 }
 
-.routeKey {
-  padding: 1px 6px;
-  border-radius: 6px;
-  background-color: $color-surface-inset;
-  font-size: 0.75rem;
-  color: $color-text-primary;
-}
-
 .lanes {
   display: grid;
   grid-auto-flow: column;
@@ -334,15 +326,16 @@
   background-color: $color-surface-inset;
 }
 
+// "If [Verdict] is approved"
 .laneLabel {
   align-self: flex-start;
-  padding: 2px 8px;
-  border-radius: 999px;
-  border: 1px solid $color-border;
-  background-color: $color-surface;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  color: $color-text-primary;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: $color-text-muted;
 }
 
 .laneEnd {

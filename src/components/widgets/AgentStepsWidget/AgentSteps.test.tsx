@@ -265,11 +265,16 @@ describe('AgentSteps', () => {
     render(<AgentSteps graph={routed()} onChange={jest.fn()} />);
     const route = screen.getByTestId('agent-steps-route-classify');
     expect(route).toHaveTextContent('Route by');
-    expect(route).toHaveTextContent('intent');
+    // The key is a tag with its name, never the raw key in braces.
+    expect(
+      screen.getByTestId('agent-steps-route-key-classify')
+    ).toHaveTextContent('Intent');
+    expect(route).not.toHaveTextContent('{intent}');
     const billing = screen.getByTestId('agent-steps-lane-classify-billing');
     const fallback = screen.getByTestId(
       'agent-steps-lane-classify-__default__'
     );
+    expect(billing).toHaveTextContent('If Intent is billing');
     expect(within(billing).getByText('billing')).toBeInTheDocument();
     expect(within(billing).getByText('Billing')).toBeInTheDocument();
     expect(within(fallback).getByText('Default')).toBeInTheDocument();

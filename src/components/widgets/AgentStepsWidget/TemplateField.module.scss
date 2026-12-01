@@ -1,0 +1,201 @@
+@import '../../../styles/themes.scss';
+
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editor {
+  min-height: 86px;
+  padding: 10px 12px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface;
+  color: $color-text-primary;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+  box-sizing: border-box;
+
+  &:focus {
+    border-color: $color-primary;
+  }
+
+  &:empty::before {
+    content: attr(data-placeholder);
+    color: $color-text-muted;
+  }
+}
+
+.inlineTag {
+  cursor: pointer;
+  margin: 0 1px;
+}
+
+// The tag icon's glyph in tags the field draws itself (the Icon component's mask).
+.glyph {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  background-color: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+}
+
+.variables {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.variablesHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.variablesTitle {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.group,
+.pickerGroup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.groupTitle {
+  font-size: 0.6875rem;
+  color: $color-text-muted;
+}
+
+.hint {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: $color-text-muted;
+}
+
+.errorText {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: $color-danger;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.link,
+.removeLink {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.link {
+  color: $color-primary;
+}
+
+.removeLink {
+  color: $color-danger;
+}
+
+.popover {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  right: 0;
+  width: 320px;
+  max-height: 420px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid $color-border;
+  border-radius: 10px;
+  background-color: $color-surface;
+  box-shadow: $shadow-md;
+  box-sizing: border-box;
+
+  &[style*='left'] {
+    right: auto;
+  }
+}
+
+.popoverTitle {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.popoverHead {
+  display: flex;
+  align-items: center;
+}
+
+.search {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background-color: $color-surface;
+  color: $color-text-primary;
+  font-size: 0.8125rem;
+}
+
+.pickerSection {
+  padding-top: 4px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: $color-text-muted;
+}
+
+.laterRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.parts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: $color-text-primary;
+  cursor: pointer;
+}
+
+.popoverActions {
+  display: flex;
+  align-items: center;
+  padding-top: 4px;
+}

@@ -1,0 +1,58 @@
+@import '../../../styles/themes.scss';
+
+// A value as a tag, coloured like the step that writes it. Also used for the
+// tags the template field draws itself (`.tag`, `.icon`, `.label`, `.error`).
+.tag {
+  --tag-color: #{$color-primary};
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  vertical-align: middle;
+  padding: 1px 8px 1px 3px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--tag-color) 45%, transparent);
+  background-color: color-mix(in srgb, var(--tag-color) 13%, #{$color-surface});
+  color: $color-text-primary;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.5;
+  white-space: nowrap;
+  user-select: all;
+}
+
+button.tag {
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--tag-color);
+  }
+}
+
+.icon {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--tag-color);
+  color: #fff;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.error {
+  --tag-color: #{$color-danger};
+  color: $color-danger;
+}
+
+.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

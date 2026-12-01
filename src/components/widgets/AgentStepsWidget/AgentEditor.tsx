@@ -39,6 +39,7 @@ import {
 } from './stepChoices';
 import { EditorDockContext } from './editorDock';
 import type { LlmStepLabels } from './LlmStepSettings';
+import type { ReadableKeys } from './variables';
 
 export type AgentEditorView = 'steps' | 'graph' | 'code';
 
@@ -147,6 +148,8 @@ export interface AgentEditorProps {
   labels?: Partial<AgentEditorLabels>;
   stepsLabels?: Partial<AgentStepsLabels>;
   llmStepLabels?: Partial<LlmStepLabels>;
+  /** The saved agent's check: the values each step can read, for the variable tags. */
+  readableKeys?: ReadableKeys;
   graphLabels?: Partial<GraphEditorLabels>;
   'data-testid'?: string;
 }
@@ -197,6 +200,7 @@ export default function AgentEditor({
   labels: labelsProp,
   stepsLabels,
   llmStepLabels,
+  readableKeys,
   graphLabels,
   'data-testid': testId = 'agent-editor',
 }: AgentEditorProps): React.ReactElement {
@@ -604,6 +608,7 @@ export default function AgentEditor({
                 onExpandedChange={setExpandedId}
                 labels={stepsLabels}
                 llmStepLabels={llmStepLabels}
+                readableKeys={readableKeys}
                 data-testid={`${testId}-steps`}
               />
             </EditorDockContext.Provider>

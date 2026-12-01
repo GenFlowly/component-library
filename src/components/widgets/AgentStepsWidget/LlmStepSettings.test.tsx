@@ -570,3 +570,94 @@ describe('What it gives back and Creativity', () => {
     });
   });
 });
+
+describe('variables in the Steps view', () => {
+  const readableKeys = {
+    classify: [
+      { key: 'original_query', label: 'Question', sourceType: 'BUILTIN' },
+    ],
+    agent: [
+      { key: 'original_query', label: 'Question', sourceType: 'BUILTIN' },
+      {
+        key: 'intent',
+        label: 'Intent',
+        sourceStepId: 'classify',
+        sourceType: 'GENERATION',
+      },
+    ],
+  };
+
+  test('"What it reads" shows the template as tags from the agent check and saves the placeholders', () => {
+    const latest: { graph?: AgentGraph } = {};
+    const initial = agent();
+    initial.nodes[1] = {
+      ...initial.nodes[1],
+      config: JSON.stringify({
+        output_key: 'generated_response',
+        input_template: 'Answer {original_query} for {intent}.',
+      }),
+    };
+    function WithKeys() {
+      const [graph, setGraph] = useState(initial);
+      return (
+        <AgentSteps
+          graph={graph}
+          readableKeys={readableKeys}
+          onChange={next => {
+            latest.graph = next;
+            setGraph(next);
+          }}
+        />
+      );
+    }
+    render(<WithKeys />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
+    const editor = screen.getByTestId('agent-steps-llm-agent-reads-editor');
+    expect(
+      Array.from(editor.querySelectorAll<HTMLElement>('[data-key]')).map(
+        t => t.textContent
+      )
+    ).toEqual(['Question', 'Intent']);
+    expect(editor).not.toHaveTextContent('{');
+    // The step settings form doesn't show the template a second time.
+    fireEvent.click(screen.getByTestId('agent-steps-llm-agent-model-edit'));
+    expect(
+      screen.queryByTestId('agent-steps-settings-input-template')
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      screen.getByTestId('agent-steps-llm-agent-reads-use-original_query')
+    );
+    expect(configOf(latest.graph, 'agent').input_template).toBe(
+      'Answer {original_query} for {intent}.{original_query}'
+    );
+  });
+
+  test('step summaries show tags, not braces', () => {
+    const graph = agent();
+    graph.nodes.push({
+      nodeId: 'check',
+      nodeType: 'HUMAN_INPUT',
+      name: 'Check',
+      config: JSON.stringify({ prompt: 'Send {intent}?' }),
+    });
+    graph.entryPoint = 'check';
+    graph.edges = JSON.stringify({
+      ...JSON.parse(graph.edges),
+      edges: [
+        ...JSON.parse(graph.edges).edges,
+        { from: 'check', to: 'classify' },
+      ],
+    });
+    render(
+      <AgentSteps
+        graph={graph}
+        readableKeys={readableKeys}
+        onChange={jest.fn()}
+      />
+    );
+    const summary = screen.getByTestId('agent-steps-summary-check');
+    expect(summary).toHaveTextContent('Asks: Send Intent?');
+    expect(summary).not.toHaveTextContent('{');
+  });
+});

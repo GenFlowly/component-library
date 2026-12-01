@@ -47,6 +47,14 @@ import LlmStepSettings, { LlmStepLabels } from './LlmStepSettings';
 import { isAnsweringStep, isToolOn, STEP_TOOLS } from './stepTools';
 import { isRuleOn, WORKING_RULES } from './workingRules';
 import { creativityOf, outputFieldsOf } from './outputContract';
+import VariableTag, { BUILTIN_SOURCE, tagColorOf } from './VariableTag';
+import {
+  parseTemplate,
+  ReadableKey,
+  ReadableKeys,
+  sourceOf,
+  variableLabel,
+} from './variables';
 
 export interface AgentStepsLabels {
   start: string;
@@ -59,6 +67,8 @@ export interface AgentStepsLabels {
   flowGroup: string;
   flowSoon: string;
   routeBy: string;
+  routeIf: string;
+  routeIs: string;
   addRoute: string;
   newRoutePlaceholder: string;
   defaultRoute: string;
@@ -104,6 +114,8 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   flowGroup: 'Flow',
   flowSoon: 'Coming soon',
   routeBy: 'Route by',
+  routeIf: 'If',
+  routeIs: 'is',
   addRoute: 'Add a route',
   newRoutePlaceholder: 'Route name',
   defaultRoute: 'Default',
@@ -163,6 +175,8 @@ export interface AgentStepsProps {
   onExpandedChange?: (id: string | null) => void;
   labels?: Partial<AgentStepsLabels>;
   llmStepLabels?: Partial<LlmStepLabels>;
+  /** The agent check's values per step (names and sources of the variables). */
+  readableKeys?: ReadableKeys;
   'data-testid'?: string;
 }
 
@@ -398,6 +412,7 @@ export default function AgentSteps({
   onExpandedChange,
   labels: labelsProp,
   llmStepLabels,
+  readableKeys,
   'data-testid': testId = 'agent-steps',
 }: AgentStepsProps): React.ReactElement {
   const labels = useMemo(
@@ -414,6 +429,46 @@ export default function AgentSteps({
     () => new Map(graph.nodes.map(n => [n.nodeId, n])),
     [graph.nodes]
   );
+  /** Every value the check names, for the tags' names and colours. */
+  const knownValues = useMemo(() => {
+    const all: ReadableKey[] = [];
+    Object.values(readableKeys ?? {}).forEach(values =>
+      values.forEach(v => {
+        if (!all.some(a => a.key === v.key)) all.push(v);
+      })
+    );
+    return all;
+  }, [readableKeys]);
+  const colorOfType = (nodeType: string) =>
+    colorForNodeType(nodeType, infoOf(nodeType));
+  const stepName = (stepId: string) => nodeById.get(stepId)?.name ?? stepId;
+  const variableTag = (key: string, tagTestId?: string) => {
+    const source = sourceOf(key, knownValues);
+    const sourceType = source?.sourceType ?? BUILTIN_SOURCE;
+    return (
+      <VariableTag
+        key={key}
+        label={variableLabel(key, knownValues)}
+        sourceType={sourceType}
+        color={tagColorOf(sourceType, colorOfType)}
+        title={source?.sourceStepId ? stepName(source.sourceStepId) : undefined}
+        data-testid={tagTestId}
+      />
+    );
+  };
+  /** Text with its placeholders as tags. */
+  const withTags = (text: string) => {
+    const parts = parseTemplate(text);
+    if (!parts.some(p => p.kind === 'variable')) return text;
+    return parts.map((part, index) =>
+      part.kind === 'text' ? (
+        // eslint-disable-next-line react/no-array-index-key
+        <React.Fragment key={index}>{part.text}</React.Fragment>
+      ) : (
+        variableTag(part.key)
+      )
+    );
+  };
   const [ownExpanded, setOwnExpanded] = useState<string | null>(null);
   const expandedId = expandedProp !== undefined ? expandedProp : ownExpanded;
   const setExpanded = (id: string | null) => {
@@ -497,7 +552,7 @@ export default function AgentSteps({
                 className={styles.cardSummary}
                 data-testid={`${testId}-summary-${id}`}
               >
-                {summary}
+                {withTags(summary)}
               </span>
             </span>
             {!readOnly && (
@@ -567,6 +622,9 @@ export default function AgentSteps({
                 onChange={onChange}
                 instructions={instructions}
                 settings={stepSettings(id, node, info)}
+                readableKeys={readableKeys}
+                stepName={stepName}
+                colorOfType={colorOfType}
                 labels={llmStepLabels}
                 data-testid={`${testId}-llm-${id}`}
               />
@@ -613,17 +671,26 @@ export default function AgentSteps({
       }
       onDeleteNode={() => remove(id)}
       onRequestCreateInstruction={onRequestCreateInstruction}
+      showInputTemplate={info?.kind !== 'llm'}
     />
   );
 
-  const laneLabel = (label: string) =>
-    label === DEFAULT_ROUTE_LABEL ? labels.defaultRoute : label;
+  /** "If [Verdict] is approved"; the default route is just "Default". */
+  const laneLabel = (row: RouteRow, label: string) =>
+    label === DEFAULT_ROUTE_LABEL ? (
+      labels.defaultRoute
+    ) : (
+      <>
+        <span>{labels.routeIf}</span> {variableTag(row.conditionKey)}{' '}
+        <span>{labels.routeIs}</span> <span>{label}</span>
+      </>
+    );
 
   const routeBlock = (row: RouteRow) => (
     <div className={styles.route} data-testid={`${testId}-route-${row.fromId}`}>
       <div className={styles.routeHeader}>
         <span>{labels.routeBy}</span>
-        <code className={styles.routeKey}>{row.conditionKey}</code>
+        {variableTag(row.conditionKey, `${testId}-route-key-${row.fromId}`)}
       </div>
       <div className={styles.lanes}>
         {row.lanes.map(lane => (
@@ -632,7 +699,7 @@ export default function AgentSteps({
             className={styles.lane}
             data-testid={`${testId}-lane-${row.fromId}-${lane.label}`}
           >
-            <div className={styles.laneLabel}>{laneLabel(lane.label)}</div>
+            <div className={styles.laneLabel}>{laneLabel(row, lane.label)}</div>
             {!lane.jumpsTo &&
               addStep(
                 { at: 'lane', fromId: row.fromId, label: lane.label },
