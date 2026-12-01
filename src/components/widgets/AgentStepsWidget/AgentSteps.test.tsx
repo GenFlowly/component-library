@@ -162,7 +162,7 @@ describe('AgentSteps', () => {
     );
   });
 
-  test('Add a step offers Steps and Flow; flow steps are not addable yet', () => {
+  test('Add a step offers Steps and Flow', () => {
     render(<AgentSteps graph={agent()} onChange={jest.fn()} />);
     fireEvent.click(screen.getByTestId('agent-steps-add-mem'));
     const menu = screen.getByTestId('agent-steps-add-mem-menu');
@@ -170,7 +170,7 @@ describe('AgentSteps', () => {
     expect(within(menu).getByText('Flow')).toBeInTheDocument();
     expect(screen.getByTestId('agent-steps-add-mem-GENERATION')).toBeEnabled();
     expect(screen.getByTestId('agent-steps-add-mem-HUMAN_INPUT')).toBeEnabled();
-    expect(screen.getByTestId('agent-steps-add-mem-LOOP')).toBeDisabled();
+    expect(screen.getByTestId('agent-steps-add-mem-LOOP')).toBeEnabled();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(
       screen.queryByTestId('agent-steps-add-mem-menu')

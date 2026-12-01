@@ -8,11 +8,7 @@ export interface StepChoice {
   disabled?: boolean;
 }
 
-/**
- * What "Add a step" offers, in order: the steps, then the flow steps. Flow
- * steps are listed but can't be added until the Steps view edits what goes
- * inside them.
- */
+/** What "Add a step" offers, in order: the steps, then the flow steps. */
 export const DEFAULT_STEP_CHOICES: StepChoice[] = [
   {
     nodeType: 'GENERATION',
@@ -37,14 +33,12 @@ export const DEFAULT_STEP_CHOICES: StepChoice[] = [
     label: 'For each',
     description: 'Runs the steps inside once per item, in parallel.',
     group: 'flow',
-    disabled: true,
   },
   {
     nodeType: 'PARALLEL',
     label: 'Parallel',
     description: 'Runs branches side by side, then joins.',
     group: 'flow',
-    disabled: true,
   },
   {
     nodeType: 'LOOP',
@@ -52,7 +46,6 @@ export const DEFAULT_STEP_CHOICES: StepChoice[] = [
     description:
       'Repeats the steps inside until an exit route or the pass cap.',
     group: 'flow',
-    disabled: true,
   },
 ];
 

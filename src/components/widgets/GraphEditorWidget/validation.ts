@@ -266,6 +266,71 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
     });
   }
 
+  // Flow steps hold what the runtime needs to run them.
+  graph.nodes.forEach(n => {
+    if (!FLOW_NODE_TYPES.has(n.nodeType)) return;
+    let config: Record<string, unknown> = {};
+    try {
+      config = JSON.parse(n.config || '{}') ?? {};
+    } catch {
+      return;
+    }
+    const issue = (code: ValidationIssue['code'], message: string) =>
+      issues.push({ code, message, nodeId: n.nodeId });
+    const chains = flowChains(n.config);
+    if (n.nodeType === 'PARALLEL') {
+      const branches = Array.isArray(config.branches) ? config.branches : [];
+      if (branches.length < 2 || chains.length < branches.length) {
+        issue(
+          'parallel-branches',
+          `${n.name} needs two or more branches, each with a step.`
+        );
+      }
+      if (!Array.isArray(config.join) || config.join.length === 0) {
+        issue(
+          'parallel-join',
+          `${n.name} needs the values its join waits for.`
+        );
+      }
+      return;
+    }
+    if (chains.length === 0) {
+      issue('flow-steps-missing', `${n.name} needs a step inside.`);
+    }
+    if (n.nodeType === 'FOR_EACH') {
+      const hasItems = Array.isArray(config.items);
+      const hasFrom =
+        typeof config.itemsFrom === 'string' && config.itemsFrom.trim() !== '';
+      if (hasItems === hasFrom) {
+        issue(
+          'for-each-items',
+          `${n.name} runs over a list of items or a list from an earlier step, one of the two.`
+        );
+      }
+      if (
+        typeof config.saves !== 'string' ||
+        !/^[A-Za-z_][A-Za-z0-9_]*$/.test(config.saves) ||
+        config.saves === 'generated_response'
+      ) {
+        issue('for-each-saves', `${n.name} needs a name for its results.`);
+      }
+    } else {
+      const exit = config.exit as Record<string, unknown> | undefined;
+      if (!exit || typeof exit.key !== 'string' || !exit.key) {
+        issue('loop-exit-missing', `${n.name} needs a value to repeat until.`);
+      }
+      const cap = config.maxPasses;
+      if (
+        typeof cap !== 'number' ||
+        cap < 1 ||
+        cap > 10 ||
+        !Number.isInteger(cap)
+      ) {
+        issue('loop-cap-missing', `${n.name} needs a pass cap from 1 to 10.`);
+      }
+    }
+  });
+
   // Reachability from the entry point. A flow step reaches the steps it holds
   // (a Parallel step's branches, a For each or Loop step's steps) without
   // edges of their own: it starts the first and each runs the next.

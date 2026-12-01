@@ -1,0 +1,256 @@
+import React, { useState } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import AgentSteps from './AgentSteps';
+import AgentEditor from './AgentEditor';
+import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
+import { parseConfig } from './stepsModel';
+
+jest.mock('../TextEditorWidget/TextEditor', () => ({
+  __esModule: true,
+  default: function MockTextEditor(props: any) {
+    return (
+      <textarea
+        data-testid={props['data-testid']}
+        value={props.value}
+        readOnly
+      />
+    );
+  },
+}));
+
+/** Extract → Report (answers) → End. */
+const twoSteps = (): AgentGraph => ({
+  name: 'Claims',
+  entryPoint: 'extract',
+  maxIterations: 10,
+  edges: JSON.stringify({
+    edges: [
+      { from: 'extract', to: 'report' },
+      { from: 'report', to: END_NODE_ID },
+    ],
+    conditional_edges: [],
+  }),
+  nodes: [
+    {
+      nodeId: 'extract',
+      nodeType: 'GENERATION',
+      name: 'Extract',
+      config: '{"output_key":"claims"}',
+    },
+    {
+      nodeId: 'report',
+      nodeType: 'GENERATION',
+      name: 'Report',
+      config: '{"output_key":"generated_response"}',
+    },
+  ],
+});
+
+const vendors = [
+  { id: 'OPENAI', label: 'OpenAI' },
+  { id: 'XAI', label: 'xAI' },
+];
+
+function Harness({
+  initial,
+  latest,
+}: {
+  initial: AgentGraph;
+  latest: { graph?: AgentGraph };
+}) {
+  const [graph, setGraph] = useState(initial);
+  return (
+    <AgentSteps
+      graph={graph}
+      vendors={vendors}
+      getModelsForVendor={vendor =>
+        Promise.resolve(vendor === 'OPENAI' ? ['gpt-5.4-nano'] : ['grok-4.3'])
+      }
+      onChange={next => {
+        latest.graph = next;
+        setGraph(next);
+      }}
+    />
+  );
+}
+
+const flowOf = (graph: AgentGraph | undefined, type: string) =>
+  graph!.nodes.find(n => n.nodeType === type)!;
+
+function addFlowAtStart(type: string) {
+  fireEvent.click(screen.getByTestId('agent-steps-add-start'));
+  fireEvent.click(screen.getByTestId(`agent-steps-add-start-${type}`));
+}
+
+describe('flow blocks in the Steps view', () => {
+  test('a For each is a container with its step inside and its join line', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const flow = flowOf(latest.graph, 'FOR_EACH');
+    const inner = parseConfig(flow).steps as string[];
+    const block = screen.getByTestId(`agent-steps-flow-${flow.nodeId}`);
+    expect(within(block).getByText('For each of')).toBeInTheDocument();
+    expect(
+      within(block).getByTestId(`agent-steps-step-${inner[0]}`)
+    ).toBeInTheDocument();
+    expect(
+      within(block).getByText('When all 0 finish, their results become')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId(`agent-steps-saves-${flow.nodeId}`)
+    ).toHaveTextContent('Results');
+    // "Add a step" inside offers only LLM steps and Memory.
+    fireEvent.click(screen.getByTestId(`agent-steps-add-in-${flow.nodeId}-0`));
+    const menu = screen.getByTestId(`agent-steps-add-in-${flow.nodeId}-0-menu`);
+    expect(within(menu).queryByText('Flow')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Human check')).not.toBeInTheDocument();
+    expect(within(menu).getByText('LLM step')).toBeInTheDocument();
+  });
+
+  test('adding a vendor item adds an object to the items list', async () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const id = flowOf(latest.graph, 'FOR_EACH').nodeId;
+    fireEvent.click(screen.getByTestId(`agent-steps-add-item-${id}`));
+    await act(async () => {
+      fireEvent.change(screen.getByTestId(`agent-steps-item-vendor-${id}`), {
+        target: { value: 'OPENAI' },
+      });
+    });
+    fireEvent.change(screen.getByTestId(`agent-steps-item-model-${id}`), {
+      target: { value: 'gpt-5.4-nano' },
+    });
+    fireEvent.click(screen.getByTestId(`agent-steps-item-add-${id}`));
+    expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).items).toEqual([
+      { vendor: 'OPENAI', model: 'gpt-5.4-nano' },
+    ]);
+    expect(screen.getByTestId(`agent-steps-item-${id}-0`)).toHaveTextContent(
+      'OpenAI · gpt-5.4-nano'
+    );
+    expect(screen.getByTestId(`agent-steps-summary-${id}`)).toHaveTextContent(
+      '1 items · 1 steps inside'
+    );
+  });
+
+  test('the arrows move a step into and out of a For each', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const flow = flowOf(latest.graph, 'FOR_EACH');
+    fireEvent.click(screen.getByTestId('agent-steps-up-extract'));
+    expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).steps).toContain(
+      'extract'
+    );
+    expect(
+      within(screen.getByTestId(`agent-steps-flow-${flow.nodeId}`)).getByTestId(
+        'agent-steps-step-extract'
+      )
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agent-steps-down-extract'));
+    expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).steps).not.toContain(
+      'extract'
+    );
+    expect(JSON.parse(latest.graph!.edges).edges).toContainEqual({
+      from: flow.nodeId,
+      to: 'extract',
+    });
+  });
+
+  test('a Loop shows "Repeat until … up to N passes"; without a cap the issue is on its card', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('LOOP');
+    const id = flowOf(latest.graph, 'LOOP').nodeId;
+    const line = screen.getByTestId(`agent-steps-loop-${id}`);
+    expect(line).toHaveTextContent('Repeat until');
+    expect(screen.getByTestId(`agent-steps-loop-cap-${id}`)).toHaveValue(3);
+    expect(screen.getByTestId(`agent-steps-summary-${id}`)).toHaveTextContent(
+      'Until Verdict is approved · up to 3 passes'
+    );
+    expect(
+      screen.queryByTestId(`agent-steps-issue-${id}`)
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByTestId(`agent-steps-loop-cap-${id}`), {
+      target: { value: '' },
+    });
+    expect(parseConfig(flowOf(latest.graph, 'LOOP')).maxPasses).toBeUndefined();
+    expect(screen.getByTestId(`agent-steps-issue-${id}`)).toHaveTextContent(
+      'Loop needs a pass cap from 1 to 10.'
+    );
+  });
+
+  test('a Parallel shows its branches side by side; a new branch joins', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('PARALLEL');
+    const id = flowOf(latest.graph, 'PARALLEL').nodeId;
+    expect(
+      screen.getByTestId(`agent-steps-branch-${id}-0`)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId(`agent-steps-branch-${id}-1`)
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId(`agent-steps-add-branch-${id}`));
+    expect(
+      screen.getByTestId(`agent-steps-branch-${id}-2`)
+    ).toBeInTheDocument();
+    expect(parseConfig(flowOf(latest.graph, 'PARALLEL')).join).toHaveLength(3);
+  });
+});
+
+describe('the editor and flow blocks', () => {
+  test('a Loop without a cap can’t be saved', () => {
+    const onSave = jest.fn();
+    render(<AgentEditor graph={twoSteps()} onSave={onSave} />);
+    fireEvent.click(screen.getByTestId('agent-editor-palette-LOOP'));
+    expect(screen.getByTestId('agent-editor-save')).toBeEnabled();
+    const cap = screen.getByTestId(/^agent-editor-steps-loop-cap-/);
+    fireEvent.change(cap, { target: { value: '' } });
+    expect(screen.getByTestId('agent-editor-save')).toBeDisabled();
+    expect(screen.getByTestId(/^agent-editor-steps-issue-/)).toHaveTextContent(
+      'needs a pass cap'
+    );
+  });
+});
+
+describe('a step inside a For each over vendors', () => {
+  test("can run on each item's vendor and model", () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const flow = flowOf(latest.graph, 'FOR_EACH');
+    const inner = (parseConfig(flow).steps as string[])[0];
+    act(() => {
+      fireEvent.click(
+        screen.getByTestId(`agent-steps-add-item-${flow.nodeId}`)
+      );
+    });
+    fireEvent.change(
+      screen.getByTestId(`agent-steps-item-vendor-${flow.nodeId}`),
+      {
+        target: { value: 'XAI' },
+      }
+    );
+    fireEvent.change(
+      screen.getByTestId(`agent-steps-item-model-${flow.nodeId}`),
+      {
+        target: { value: 'grok-4.3' },
+      }
+    );
+    fireEvent.click(screen.getByTestId(`agent-steps-item-add-${flow.nodeId}`));
+    fireEvent.click(screen.getByTestId(`agent-steps-toggle-${inner}`));
+    fireEvent.click(screen.getByTestId(`agent-steps-llm-${inner}-item-model`));
+    const config = parseConfig(
+      latest.graph!.nodes.find(n => n.nodeId === inner)
+    );
+    expect(config.vendor).toBe('{item.vendor}');
+    expect(config.model_override).toBe('{item.model}');
+    expect(
+      screen.getByTestId(`agent-steps-llm-${inner}-model-summary`)
+    ).toHaveTextContent('Each item’s vendor and model');
+  });
+});

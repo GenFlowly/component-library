@@ -25,14 +25,12 @@ import {
   addRoute,
   applyConditional,
   buildSteps,
-  canMoveStep,
   conditionalOf,
+  FLOW_NODE_TYPES,
   InsertPosition,
   insertStep,
-  moveStep,
   newStep,
   parseConfig,
-  removeStep,
   renameStep,
   RouteRow,
   setStepConfig,
@@ -47,6 +45,21 @@ import LlmStepSettings, { LlmStepLabels } from './LlmStepSettings';
 import { isAnsweringStep, isToolOn, STEP_TOOLS } from './stepTools';
 import { isRuleOn, WORKING_RULES } from './workingRules';
 import { creativityOf, outputFieldsOf } from './outputContract';
+import {
+  addBranch,
+  canMoveAnyStep,
+  chainsOf,
+  FlowPlace,
+  freshKey,
+  insertIntoFlow,
+  moveAnyStep,
+  newFlow,
+  placeOf,
+  removeAnyStep,
+  setFlowConfig,
+  withJoin,
+} from './flowModel';
+import { validateAgentGraph } from '../GraphEditorWidget/validation';
 import VariableTag, { BUILTIN_SOURCE, tagColorOf } from './VariableTag';
 import {
   parseTemplate,
@@ -69,6 +82,31 @@ export interface AgentStepsLabels {
   routeBy: string;
   routeIf: string;
   routeIs: string;
+  innerStep: string;
+  forEachOf: string;
+  addVendor: string;
+  addItem: string;
+  itemPlaceholder: string;
+  vendorPlaceholder: string;
+  modelPlaceholder: string;
+  addItemConfirm: string;
+  cancel: string;
+  removeItem: string;
+  orList: string;
+  pickList: string;
+  useItems: string;
+  forEachJoin: string;
+  forEachJoinList: string;
+  repeatUntil: string;
+  loopIs: string;
+  loopUpTo: string;
+  loopPasses: string;
+  branch: string;
+  addBranch: string;
+  parallelJoin: string;
+  itemsSummary: string;
+  listSummary: string;
+  loopRepeatSummary: string;
   addRoute: string;
   newRoutePlaceholder: string;
   defaultRoute: string;
@@ -116,6 +154,31 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   routeBy: 'Route by',
   routeIf: 'If',
   routeIs: 'is',
+  innerStep: 'Step',
+  forEachOf: 'For each of',
+  addVendor: '+ Add vendor',
+  addItem: '+ Add item',
+  itemPlaceholder: 'An item',
+  vendorPlaceholder: 'Vendor',
+  modelPlaceholder: 'Model',
+  addItemConfirm: 'Add',
+  cancel: 'Cancel',
+  removeItem: 'Remove {name}',
+  orList: 'or a list:',
+  pickList: 'Pick a list…',
+  useItems: 'Use a fixed list instead',
+  forEachJoin: 'When all {count} finish, their results become',
+  forEachJoinList: 'When every item finishes, the results become',
+  repeatUntil: 'Repeat until',
+  loopIs: 'is',
+  loopUpTo: 'up to',
+  loopPasses: 'passes',
+  branch: 'Branch {n}',
+  addBranch: '+ Add a branch',
+  parallelJoin: 'When every branch finishes, these are ready:',
+  itemsSummary: '{count} items · {steps} steps inside',
+  listSummary: 'Once per item of {list} · {steps} steps inside',
+  loopRepeatSummary: 'Until {key} is {value} · up to {count} passes',
   addRoute: 'Add a route',
   newRoutePlaceholder: 'Route name',
   defaultRoute: 'Default',
@@ -299,19 +362,44 @@ function summaryOf(
     case 'PARALLEL':
       return fill(labels.parallelSummary, { count: count(config.branches) });
     case 'FOR_EACH':
-      return fill(labels.forEachSummary, { count: count(config.steps) });
-    case 'LOOP':
+      if (typeof config.itemsFrom === 'string' && config.itemsFrom) {
+        return fill(labels.listSummary, {
+          list: `{${config.itemsFrom}}`,
+          steps: count(config.steps),
+        });
+      }
+      return Array.isArray(config.items)
+        ? fill(labels.itemsSummary, {
+            count: config.items.length,
+            steps: count(config.steps),
+          })
+        : fill(labels.forEachSummary, { count: count(config.steps) });
+    case 'LOOP': {
+      const exit = config.exit as Record<string, unknown> | undefined;
+      if (exit && typeof exit.key === 'string' && exit.key) {
+        return fill(labels.loopRepeatSummary, {
+          key: `{${exit.key}}`,
+          value: Array.isArray(exit.value)
+            ? exit.value.join(' / ')
+            : String(exit.value ?? ''),
+          count: Number(config.maxPasses) || '?',
+        });
+      }
       return fill(labels.loopSummary, { count: Number(config.maxPasses) || 1 });
+    }
     default:
       return info.description ?? '';
   }
 }
 
+/** Where "Add a step" puts the new step: on the path, or inside a flow step. */
+export type StepPosition = InsertPosition | ({ at: 'flow' } & FlowPlace);
+
 interface AddStepProps {
-  position: InsertPosition;
+  position: StepPosition;
   choices: StepChoice[];
   labels: AgentStepsLabels;
-  onAdd: (position: InsertPosition, choice: StepChoice) => void;
+  onAdd: (position: StepPosition, choice: StepChoice) => void;
   testId: string;
 }
 
@@ -442,16 +530,28 @@ export default function AgentSteps({
   const colorOfType = (nodeType: string) =>
     colorForNodeType(nodeType, infoOf(nodeType));
   const stepName = (stepId: string) => nodeById.get(stepId)?.name ?? stepId;
+  /** The step whose config writes `key`, for a value the check hasn't named yet. */
+  const writerOf = (key: string) =>
+    graph.nodes.find(n => {
+      const c = parseConfig(n);
+      return (
+        c.output_key === key ||
+        c.saves === key ||
+        outputFieldsOf(c).some(f => f.key === key)
+      );
+    });
   const variableTag = (key: string, tagTestId?: string) => {
     const source = sourceOf(key, knownValues);
-    const sourceType = source?.sourceType ?? BUILTIN_SOURCE;
+    const writer = source ? undefined : writerOf(key.split('.')[0]);
+    const sourceType = source?.sourceType ?? writer?.nodeType ?? BUILTIN_SOURCE;
+    const sourceStep = source?.sourceStepId ?? writer?.nodeId;
     return (
       <VariableTag
         key={key}
         label={variableLabel(key, knownValues)}
         sourceType={sourceType}
         color={tagColorOf(sourceType, colorOfType)}
-        title={source?.sourceStepId ? stepName(source.sourceStepId) : undefined}
+        title={sourceStep ? stepName(sourceStep) : undefined}
         data-testid={tagTestId}
       />
     );
@@ -475,30 +575,84 @@ export default function AgentSteps({
     setOwnExpanded(id);
     onExpandedChange?.(id);
   };
+  const [addingItem, setAddingItem] = useState<{
+    flowId: string;
+    vendor: string;
+    model: string;
+    text: string;
+  } | null>(null);
+  const [itemModels, setItemModels] = useState<string[]>([]);
   const [newRouteFor, setNewRouteFor] = useState<string | null>(null);
   const [newRouteName, setNewRouteName] = useState('');
 
-  const add = (position: InsertPosition, choice: StepChoice) => {
+  /** Every edit goes through here: a Parallel step's join follows its branches. */
+  const change = (next: AgentGraph) =>
+    onChange(
+      next.nodes
+        .filter(n => n.nodeType === 'PARALLEL')
+        .reduce((g, n) => withJoin(g, n.nodeId), next)
+    );
+
+  const add = (position: StepPosition, choice: StepChoice) => {
+    const names = graph.nodes.map(n => n.name);
+    if (FLOW_NODE_TYPES.includes(choice.nodeType)) {
+      if (position.at === 'flow') return;
+      const made = newFlow(
+        graph,
+        choice.nodeType,
+        uniqueStepName(choice.label, names),
+        labels.innerStep
+      );
+      change(insertStep(made.graph, made.flow, position));
+      setExpanded(null);
+      return;
+    }
     const info = infoOf(choice.nodeType);
+    const config =
+      position.at === 'flow' && info?.kind === 'llm'
+        ? JSON.stringify({
+            ...JSON.parse(info.defaultConfig ?? '{}'),
+            output_key: freshKey(graph, 'result'),
+          })
+        : (info?.defaultConfig ?? '{}');
     const node = newStep(
       graph,
       choice.nodeType,
-      uniqueStepName(
-        choice.label,
-        graph.nodes.map(n => n.name)
-      ),
-      info?.defaultConfig ?? '{}'
+      uniqueStepName(choice.label, names),
+      config
     );
-    onChange(insertStep(graph, node, position));
+    if (position.at === 'flow') {
+      const { at: _at, ...place } = position;
+      change(insertIntoFlow(graph, node, place));
+    } else {
+      change(insertStep(graph, node, position));
+    }
     setExpanded(node.nodeId);
   };
 
   const remove = (id: string) => {
     if (expandedId === id) setExpanded(null);
-    onChange(removeStep(graph, id));
+    change(removeAnyStep(graph, id));
   };
 
-  const addStep = (position: InsertPosition, key: string) =>
+  const issuesOf = useMemo(() => {
+    const byNode = new Map<string, string[]>();
+    validateAgentGraph(graph).forEach(issue => {
+      if (!issue.nodeId) return;
+      byNode.set(issue.nodeId, [
+        ...(byNode.get(issue.nodeId) ?? []),
+        issue.message,
+      ]);
+    });
+    return (id: string) => byNode.get(id) ?? [];
+  }, [graph]);
+
+  /** Steps a flow step may hold: LLM steps and Memory. */
+  const innerChoices = stepChoices.filter(
+    c => c.group === 'steps' && c.nodeType !== 'HUMAN_INPUT'
+  );
+
+  const addStep = (position: StepPosition, key: string) =>
     readOnly ? (
       <div className={styles.connector}>
         <span className={styles.line} aria-hidden="true" />
@@ -506,7 +660,7 @@ export default function AgentSteps({
     ) : (
       <AddStep
         position={position}
-        choices={stepChoices}
+        choices={position.at === 'flow' ? innerChoices : stepChoices}
         labels={labels}
         onAdd={add}
         testId={`${testId}-add-${key}`}
@@ -514,6 +668,7 @@ export default function AgentSteps({
     );
 
   const card = (id: string, topLevel: boolean) => {
+    const inFlow = Boolean(placeOf(graph, id));
     const node = nodeById.get(id);
     if (!node) return null;
     const info = infoOf(node.nodeType);
@@ -565,15 +720,15 @@ export default function AgentSteps({
           </button>
           {!readOnly && (
             <span className={styles.cardActions}>
-              {topLevel && (
+              {(topLevel || inFlow) && (
                 <>
                   <button
                     type="button"
                     className={styles.iconButton}
                     aria-label={labels.moveUp}
                     title={labels.moveUp}
-                    disabled={!canMoveStep(graph, id, 'up')}
-                    onClick={() => onChange(moveStep(graph, id, 'up'))}
+                    disabled={!canMoveAnyStep(graph, id, 'up')}
+                    onClick={() => change(moveAnyStep(graph, id, 'up'))}
                     data-testid={`${testId}-up-${id}`}
                   >
                     <Icon
@@ -587,8 +742,8 @@ export default function AgentSteps({
                     className={styles.iconButton}
                     aria-label={labels.moveDown}
                     title={labels.moveDown}
-                    disabled={!canMoveStep(graph, id, 'down')}
-                    onClick={() => onChange(moveStep(graph, id, 'down'))}
+                    disabled={!canMoveAnyStep(graph, id, 'down')}
+                    onClick={() => change(moveAnyStep(graph, id, 'down'))}
                     data-testid={`${testId}-down-${id}`}
                   >
                     <Icon
@@ -612,6 +767,17 @@ export default function AgentSteps({
             </span>
           )}
         </div>
+        {issuesOf(id).map(message => (
+          <div
+            key={message}
+            className={styles.cardIssue}
+            role="alert"
+            data-testid={`${testId}-issue-${id}`}
+          >
+            {message}
+          </div>
+        ))}
+        {FLOW_NODE_TYPES.includes(node.nodeType) && flowBody(node)}
         {open && (
           <div className={styles.cardBody}>
             {info?.kind === 'llm' ? (
@@ -619,7 +785,7 @@ export default function AgentSteps({
                 key={id}
                 graph={graph}
                 id={id}
-                onChange={onChange}
+                onChange={change}
                 instructions={instructions}
                 settings={stepSettings(id, node, info)}
                 readableKeys={readableKeys}
@@ -664,15 +830,409 @@ export default function AgentSteps({
       vendors={vendors}
       getModelsForVendor={getModelsForVendor}
       conditionOptions={conditionOptions}
-      onRename={name => onChange(renameStep(graph, id, name))}
-      onConfigChange={config => onChange(setStepConfig(graph, id, config))}
+      onRename={name => change(renameStep(graph, id, name))}
+      onConfigChange={config => change(setStepConfig(graph, id, config))}
       onConditionalChange={(conditional, renames) =>
-        onChange(applyConditional(graph, id, conditional, renames))
+        change(applyConditional(graph, id, conditional, renames))
       }
       onDeleteNode={() => remove(id)}
       onRequestCreateInstruction={onRequestCreateInstruction}
       showInputTemplate={info?.kind !== 'llm'}
     />
+  );
+
+  /** A flow step's steps, indented on a dashed line, with "Add a step" between them. */
+  const innerList = (flowId: string, chain: string[], branch?: number) => {
+    const key = (i: number) =>
+      `${flowId}${branch === undefined ? '' : `-${branch}`}-${i}`;
+    return (
+      <div className={styles.inner}>
+        {addStep({ at: 'flow', flowId, branch, index: 0 }, `in-${key(0)}`)}
+        {chain.map((stepId, i) => (
+          <React.Fragment key={stepId}>
+            {card(stepId, false)}
+            {addStep(
+              { at: 'flow', flowId, branch, index: i + 1 },
+              `in-${key(i + 1)}`
+            )}
+          </React.Fragment>
+        ))}
+      </div>
+    );
+  };
+
+  const vendorLabel = (id: string) =>
+    vendors?.find(v => v.id === id)?.label ?? id;
+  const itemLabel = (item: unknown) => {
+    if (item && typeof item === 'object' && !Array.isArray(item)) {
+      const values = Object.entries(item as Record<string, unknown>).map(
+        ([k, v]) => (k === 'vendor' ? vendorLabel(String(v)) : String(v))
+      );
+      return values.join(' · ');
+    }
+    return String(item);
+  };
+
+  const forEachBody = (node: AgentGraphNode) => {
+    const id = node.nodeId;
+    const config = parseConfig(node);
+    const items = Array.isArray(config.items) ? config.items : null;
+    const from = typeof config.itemsFrom === 'string' ? config.itemsFrom : '';
+    const saves = typeof config.saves === 'string' ? config.saves : '';
+    const lists = (readableKeys?.[id] ?? []).filter(
+      v => v.sourceType !== BUILTIN_SOURCE && v.key !== 'item'
+    );
+    const adding = addingItem?.flowId === id ? addingItem : null;
+    const addItem = () => {
+      if (!adding) return;
+      const item = adding.vendor
+        ? { vendor: adding.vendor, model: adding.model }
+        : { name: adding.text.trim() };
+      if (!adding.vendor && !adding.text.trim()) return;
+      change(
+        setFlowConfig(graph, id, {
+          items: [...(items ?? []), item],
+          itemsFrom: undefined,
+        })
+      );
+      setAddingItem(null);
+    };
+    return (
+      <>
+        <div className={styles.flowLine} data-testid={`${testId}-items-${id}`}>
+          <span className={styles.flowLabel}>{labels.forEachOf}</span>
+          {from ? (
+            <>
+              {variableTag(from)}
+              {!readOnly && (
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() =>
+                    change(
+                      setFlowConfig(graph, id, {
+                        itemsFrom: undefined,
+                        items: [],
+                      })
+                    )
+                  }
+                >
+                  {labels.useItems}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {(items ?? []).map((item, index) => (
+                <span
+                  // eslint-disable-next-line react/no-array-index-key
+                  key={index}
+                  className={styles.itemChip}
+                  data-testid={`${testId}-item-${id}-${index}`}
+                >
+                  {itemLabel(item)}
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      className={styles.itemRemove}
+                      aria-label={fill(labels.removeItem, {
+                        name: itemLabel(item),
+                      })}
+                      onClick={() =>
+                        change(
+                          setFlowConfig(graph, id, {
+                            items: (items ?? []).filter((_, i) => i !== index),
+                          })
+                        )
+                      }
+                    >
+                      ×
+                    </button>
+                  )}
+                </span>
+              ))}
+              {!readOnly && !adding && (
+                <button
+                  type="button"
+                  className={styles.linkButton}
+                  onClick={() =>
+                    setAddingItem({
+                      flowId: id,
+                      vendor: '',
+                      model: '',
+                      text: '',
+                    })
+                  }
+                  data-testid={`${testId}-add-item-${id}`}
+                >
+                  {vendors?.length ? labels.addVendor : labels.addItem}
+                </button>
+              )}
+              {!readOnly && lists.length > 0 && !adding && (
+                <>
+                  <span className={styles.flowLabel}>{labels.orList}</span>
+                  <select
+                    className={styles.inlineSelect}
+                    value=""
+                    onChange={e =>
+                      change(
+                        setFlowConfig(graph, id, {
+                          itemsFrom: e.target.value,
+                          items: undefined,
+                        })
+                      )
+                    }
+                    data-testid={`${testId}-items-from-${id}`}
+                  >
+                    <option value="" disabled>
+                      {labels.pickList}
+                    </option>
+                    {lists.map(v => (
+                      <option key={v.key} value={v.key}>
+                        {v.label}
+                      </option>
+                    ))}
+                  </select>
+                </>
+              )}
+            </>
+          )}
+        </div>
+        {adding && (
+          <form
+            className={styles.flowLine}
+            onSubmit={e => {
+              e.preventDefault();
+              addItem();
+            }}
+          >
+            {vendors?.length ? (
+              <>
+                <select
+                  className={styles.inlineSelect}
+                  value={adding.vendor}
+                  aria-label={labels.vendorPlaceholder}
+                  onChange={e => {
+                    const vendor = e.target.value;
+                    setAddingItem({ ...adding, vendor, model: '' });
+                    setItemModels([]);
+                    if (vendor && getModelsForVendor) {
+                      getModelsForVendor(vendor)
+                        .then(setItemModels)
+                        .catch(() => setItemModels([]));
+                    }
+                  }}
+                  data-testid={`${testId}-item-vendor-${id}`}
+                >
+                  <option value="">{labels.vendorPlaceholder}</option>
+                  {vendors.map(v => (
+                    <option key={v.id} value={v.id}>
+                      {v.label}
+                    </option>
+                  ))}
+                </select>
+                {itemModels.length > 0 ? (
+                  <select
+                    className={styles.inlineSelect}
+                    value={adding.model}
+                    aria-label={labels.modelPlaceholder}
+                    onChange={e =>
+                      setAddingItem({ ...adding, model: e.target.value })
+                    }
+                    data-testid={`${testId}-item-model-${id}`}
+                  >
+                    <option value="">{labels.modelPlaceholder}</option>
+                    {itemModels.map(m => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    className={styles.inlineInput}
+                    value={adding.model}
+                    placeholder={labels.modelPlaceholder}
+                    aria-label={labels.modelPlaceholder}
+                    onChange={e =>
+                      setAddingItem({ ...adding, model: e.target.value })
+                    }
+                    data-testid={`${testId}-item-model-${id}`}
+                  />
+                )}
+              </>
+            ) : (
+              <input
+                autoFocus
+                className={styles.inlineInput}
+                value={adding.text}
+                placeholder={labels.itemPlaceholder}
+                aria-label={labels.itemPlaceholder}
+                onChange={e =>
+                  setAddingItem({ ...adding, text: e.target.value })
+                }
+                data-testid={`${testId}-item-text-${id}`}
+              />
+            )}
+            <PillButton
+              label={labels.addItemConfirm}
+              size="sm"
+              type="submit"
+              className={styles.compactButton}
+              disabled={adding.vendor ? !adding.model : !adding.text.trim()}
+              data-testid={`${testId}-item-add-${id}`}
+            />
+            <PillButton
+              label={labels.cancel}
+              size="sm"
+              variant="secondary"
+              className={styles.compactButton}
+              onClick={() => setAddingItem(null)}
+            />
+          </form>
+        )}
+        {innerList(id, chainsOf(node)[0] ?? [])}
+        <div className={styles.joinLine}>
+          <span>
+            {from
+              ? labels.forEachJoinList
+              : fill(labels.forEachJoin, { count: (items ?? []).length })}
+          </span>
+          {saves && variableTag(saves, `${testId}-saves-${id}`)}
+        </div>
+      </>
+    );
+  };
+
+  const loopBody = (node: AgentGraphNode) => {
+    const id = node.nodeId;
+    const config = parseConfig(node);
+    const exit = (config.exit as Record<string, unknown> | undefined) ?? {};
+    const keys = (chainsOf(node)[0] ?? [])
+      .map(s => parseConfig(nodeById.get(s)).output_key)
+      .filter((k): k is string => typeof k === 'string' && !!k);
+    const exitKey = typeof exit.key === 'string' ? exit.key : '';
+    const setExit = (patch: Record<string, unknown>) =>
+      change(
+        setFlowConfig(graph, id, {
+          exit: { type: 'value', ...exit, ...patch },
+        })
+      );
+    return (
+      <>
+        {innerList(id, chainsOf(node)[0] ?? [])}
+        <div className={styles.flowLine} data-testid={`${testId}-loop-${id}`}>
+          <span className={styles.flowLabel}>{labels.repeatUntil}</span>
+          {readOnly ? (
+            exitKey && variableTag(exitKey)
+          ) : (
+            <select
+              className={styles.inlineSelect}
+              value={exitKey}
+              onChange={e => setExit({ key: e.target.value })}
+              data-testid={`${testId}-loop-key-${id}`}
+            >
+              <option value="" disabled>
+                {labels.pickList}
+              </option>
+              {Array.from(
+                new Set([...keys, ...(exitKey ? [exitKey] : [])])
+              ).map(k => (
+                <option key={k} value={k}>
+                  {variableLabel(k, knownValues)}
+                </option>
+              ))}
+            </select>
+          )}
+          <span className={styles.flowLabel}>{labels.loopIs}</span>
+          <input
+            className={styles.inlineInput}
+            value={
+              Array.isArray(exit.value)
+                ? exit.value.join(', ')
+                : String(exit.value ?? '')
+            }
+            readOnly={readOnly}
+            onChange={e => setExit({ type: 'value', value: e.target.value })}
+            data-testid={`${testId}-loop-value-${id}`}
+          />
+          <span className={styles.flowLabel}>{labels.loopUpTo}</span>
+          <input
+            className={styles.capInput}
+            type="number"
+            min={1}
+            max={10}
+            value={typeof config.maxPasses === 'number' ? config.maxPasses : ''}
+            readOnly={readOnly}
+            onChange={e => {
+              const value =
+                e.target.value === ''
+                  ? undefined
+                  : Math.round(Number(e.target.value));
+              change(setFlowConfig(graph, id, { maxPasses: value }));
+            }}
+            data-testid={`${testId}-loop-cap-${id}`}
+          />
+          <span className={styles.flowLabel}>{labels.loopPasses}</span>
+        </div>
+      </>
+    );
+  };
+
+  const parallelBody = (node: AgentGraphNode) => {
+    const id = node.nodeId;
+    const config = parseConfig(node);
+    const join = Array.isArray(config.join)
+      ? config.join.filter((k): k is string => typeof k === 'string')
+      : [];
+    return (
+      <>
+        <div className={styles.lanes}>
+          {chainsOf(node).map((chain, branch) => (
+            <div
+              // eslint-disable-next-line react/no-array-index-key
+              key={branch}
+              className={styles.lane}
+              data-testid={`${testId}-branch-${id}-${branch}`}
+            >
+              <div className={styles.laneLabel}>
+                {fill(labels.branch, { n: branch + 1 })}
+              </div>
+              {innerList(id, chain, branch)}
+            </div>
+          ))}
+        </div>
+        {!readOnly && (
+          <div className={styles.flowLine}>
+            <PillButton
+              label={labels.addBranch}
+              className={styles.compactButton}
+              variant="secondary"
+              size="sm"
+              onClick={() => change(addBranch(graph, id, labels.innerStep))}
+              data-testid={`${testId}-add-branch-${id}`}
+            />
+          </div>
+        )}
+        <div className={styles.joinLine}>
+          <span>{labels.parallelJoin}</span>
+          {join.map(k => variableTag(k))}
+        </div>
+      </>
+    );
+  };
+
+  const flowBody = (node: AgentGraphNode) => (
+    <div
+      className={styles.flowBody}
+      data-testid={`${testId}-flow-${node.nodeId}`}
+    >
+      {node.nodeType === 'FOR_EACH'
+        ? forEachBody(node)
+        : node.nodeType === 'LOOP'
+          ? loopBody(node)
+          : parallelBody(node)}
+    </div>
   );
 
   /** "If [Verdict] is approved"; the default route is just "Default". */

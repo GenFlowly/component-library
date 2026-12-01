@@ -383,6 +383,15 @@ export interface ValidationIssue {
     | 'multiple-outgoing'
     | 'self-loop'
     | 'cycle-needs-tools-step'
-    | 'unreachable-nodes';
+    | 'unreachable-nodes'
+    | 'flow-steps-missing'
+    | 'for-each-items'
+    | 'for-each-saves'
+    | 'loop-exit-missing'
+    | 'loop-cap-missing'
+    | 'parallel-branches'
+    | 'parallel-join';
   message: string;
+  /** The step the issue is on, when it is on one. */
+  nodeId?: string;
 }

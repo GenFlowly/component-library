@@ -122,9 +122,9 @@ describe('AgentEditor', () => {
       screen.getByText('Tools aren’t a step. Turn them on inside any LLM step.')
     ).toBeInTheDocument();
     expect(screen.getByTestId('agent-editor-palette-GENERATION')).toBeEnabled();
-    expect(screen.getByTestId('agent-editor-palette-FOR_EACH')).toBeDisabled();
-    expect(screen.getByTestId('agent-editor-palette-PARALLEL')).toBeDisabled();
-    expect(screen.getByTestId('agent-editor-palette-LOOP')).toBeDisabled();
+    expect(screen.getByTestId('agent-editor-palette-FOR_EACH')).toBeEnabled();
+    expect(screen.getByTestId('agent-editor-palette-PARALLEL')).toBeEnabled();
+    expect(screen.getByTestId('agent-editor-palette-LOOP')).toBeEnabled();
   });
 
   test('Graph shows the canvas and Code says it is coming', () => {

@@ -1,6 +1,9 @@
 import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import styles from './AgentEditor.module.scss';
-import AgentSteps, { AgentStepsLabels } from './AgentSteps';
+import AgentSteps, {
+  AgentStepsLabels,
+  DEFAULT_AGENT_STEPS_LABELS,
+} from './AgentSteps';
 import GraphEditor from '../GraphEditorWidget/GraphEditor';
 import { PALETTE_DRAG_MIME } from '../GraphEditorWidget/NodePalette';
 import {
@@ -28,6 +31,7 @@ import {
   blankGraph,
   buildSteps,
   canonicalGraph,
+  FLOW_NODE_TYPES,
   InsertPosition,
   insertStep,
   newStep,
@@ -38,6 +42,7 @@ import {
   uniqueStepName,
 } from './stepChoices';
 import { EditorDockContext } from './editorDock';
+import { newFlow } from './flowModel';
 import type { LlmStepLabels } from './LlmStepSettings';
 import type { ReadableKeys } from './variables';
 
@@ -255,16 +260,21 @@ export default function AgentEditor({
   const append = (nodeType: string, name: string, config: string) => {
     const position = appendPosition(draft);
     if (!position) return;
-    const node = newStep(
-      draft,
-      nodeType,
-      uniqueStepName(
-        name,
-        draft.nodes.map(n => n.name)
-      ),
-      config
+    const stepName = uniqueStepName(
+      name,
+      draft.nodes.map(n => n.name)
     );
-    const next = canonicalGraph(insertStep(draft, node, position));
+    // A flow step comes with the steps it needs inside.
+    const made = FLOW_NODE_TYPES.includes(nodeType)
+      ? newFlow(
+          draft,
+          nodeType,
+          stepName,
+          stepsLabels?.innerStep ?? DEFAULT_AGENT_STEPS_LABELS.innerStep
+        )
+      : { graph: draft, flow: newStep(draft, nodeType, stepName, config) };
+    const node = made.flow;
+    const next = canonicalGraph(insertStep(made.graph, node, position));
     setDraft(next);
     if (view === 'graph') setCanvasGraph(next);
     setExpandedId(node.nodeId);
