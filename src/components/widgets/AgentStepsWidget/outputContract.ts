@@ -1,6 +1,7 @@
 /**
  * "What it gives back": an LLM step's output contract, the config's `output`
- * list. Each field is {key, label, type, description?, choices?, fields?};
+ * list. Each field is {key, label, type, description?, choices?, fields?,
+ * ids?, audit?};
  * the runtime compiles the list to a JSON schema the reply must match and
  * writes each top-level key to state. "Edit as JSON" shows that schema, with
  * each label as the property's `title`, so rows and schema convert both ways.
@@ -17,6 +18,10 @@ export interface OutputField {
   choices?: string[];
   /** A list's item fields; none makes it a list of text. */
   fields?: OutputField[];
+  /** A list's item fields the runtime hashes, with the run, into each item's `id`. */
+  ids?: string[];
+  /** The value is recorded in the step's activity log, for tracing a run. */
+  audit?: boolean;
 }
 
 export const OUTPUT_FIELD_TYPES: OutputFieldType[] = [
@@ -46,6 +51,27 @@ function fieldSchema(field: OutputField): Schema {
     title: field.label,
     ...schema,
     ...(field.description ? { description: field.description } : {}),
+    ...runtimeKeys(field),
+  };
+}
+
+/** `ids` and `audit` are for the runtime, not the model: "x-" keys in the schema. */
+function runtimeKeys(field: OutputField): Schema {
+  return {
+    ...(field.ids?.length ? { 'x-ids': [...field.ids] } : {}),
+    ...(field.audit ? { 'x-audit': true } : {}),
+  };
+}
+
+function runtimeOptions(schema: Schema): Pick<OutputField, 'ids' | 'audit'> {
+  const ids = Array.isArray(schema['x-ids'])
+    ? (schema['x-ids'] as unknown[]).filter(
+        (v): v is string => typeof v === 'string'
+      )
+    : [];
+  return {
+    ...(ids.length ? { ids } : {}),
+    ...(schema['x-audit'] === true ? { audit: true } : {}),
   };
 }
 
@@ -103,10 +129,12 @@ function schemaToField(key: string, value: unknown): OutputField {
     typeof schema.title === 'string' && schema.title.trim()
       ? schema.title.trim()
       : labelFromKey(key);
-  const description =
-    typeof schema.description === 'string' && schema.description
+  const description = {
+    ...(typeof schema.description === 'string' && schema.description
       ? { description: schema.description }
-      : {};
+      : {}),
+    ...runtimeOptions(schema),
+  };
   if (Array.isArray(schema.enum)) {
     const choices = schema.enum.filter(
       (c): c is string => typeof c === 'string'
@@ -179,6 +207,9 @@ export function outputFieldsOf(config: Record<string, unknown>): OutputField[] {
           if (type === 'list' && Array.isArray(f.fields) && f.fields.length) {
             field.fields = read(f.fields);
           }
+          const ids = stringList(f.ids);
+          if (type === 'list' && ids?.length) field.ids = ids;
+          if (f.audit === true) field.audit = true;
           return [field];
         })
       : [];

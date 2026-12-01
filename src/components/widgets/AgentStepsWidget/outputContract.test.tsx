@@ -148,6 +148,30 @@ describe('output contract', () => {
     expect(outputFieldsOf({})).toEqual([]);
   });
 
+  test('claim ids and audit stay on a field through rows, config and JSON', () => {
+    const claims: OutputField[] = [
+      {
+        key: 'atomic_claims',
+        label: 'Atomic claims',
+        type: 'list',
+        ids: ['answer', 'claim'],
+        audit: true,
+        fields: [
+          { key: 'answer', label: 'Answer', type: 'text' },
+          { key: 'claim', label: 'Claim', type: 'text' },
+        ],
+      },
+      { key: 'verdict', label: 'Verdict', type: 'text', audit: true },
+    ];
+    expect(outputFieldsOf({ output: claims })).toEqual(claims);
+    const schema = fieldsToSchema(claims);
+    expect(
+      (schema.properties as Record<string, Record<string, unknown>>)
+        .atomic_claims
+    ).toMatchObject({ 'x-ids': ['answer', 'claim'], 'x-audit': true });
+    expect(schemaToFields(schema)).toEqual(claims);
+  });
+
   test('Creativity: each preset is its number; any other number is custom', () => {
     expect(CREATIVITY_PRESETS.map(p => [p.id, p.value])).toEqual([
       ['none', 0],
