@@ -16,7 +16,8 @@ export type ToolId =
   | 'files'
   | 'helpers'
   | 'memories'
-  | 'similarity';
+  | 'similarity'
+  | 'askUser';
 
 export interface WorkingRule {
   id: string;

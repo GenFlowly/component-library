@@ -69,6 +69,7 @@ const FRIENDLY_TOOLS: Record<string, string> = {
   fs_write: 'conversation.activity.tool.fileWrite',
   fs_list: 'conversation.activity.tool.fileList',
   generate_pdf: 'conversation.activity.tool.pdf',
+  ask_user: 'conversation.activity.tool.askUser',
 };
 
 export function toolLabel(t: TFunction, name: string): string {

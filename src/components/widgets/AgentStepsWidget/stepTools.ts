@@ -90,6 +90,15 @@ export const STEP_TOOLS: StepTool[] = [
     names: ['similarity'],
     meaning: 'Groups texts that say the same thing.',
   },
+  {
+    id: 'askUser',
+    label: 'Ask the person',
+    chip: 'Ask',
+    name: 'Ask the person',
+    names: ['ask_user'],
+    meaning:
+      'Stops to ask the person a question only they can answer, then goes on with the reply.',
+  },
 ];
 
 /**
@@ -228,9 +237,10 @@ export function toolsOffered(graph: AgentGraph, id: string): StepTool[] {
   const answering = isAnsweringStep(graph, id);
   return STEP_TOOLS.filter(tool => {
     if (isToolOn(names, tool)) return true;
-    // Steps inside a For each or Loop step can't use helpers yet; the
-    // answering step has no use for grouping texts.
-    if (tool.id === 'helpers') return !inFlow;
+    // Steps inside a For each or Loop step can't use helpers yet, nor
+    // pause to ask (a reply would run every branch again); the answering
+    // step has no use for grouping texts.
+    if (tool.id === 'helpers' || tool.id === 'askUser') return !inFlow;
     if (tool.id === 'similarity') return !answering;
     return true;
   });

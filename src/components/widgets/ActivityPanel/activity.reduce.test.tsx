@@ -655,3 +655,59 @@ describe('reduceActivity — For each branches that searched', () => {
     expect(view.sources.found).toBe(1);
   });
 });
+
+describe('reduceActivity — a round that asks the person', () => {
+  const events = [
+    { v: 2, at: 0, type: 'turn.start' },
+    {
+      v: 2,
+      at: 0,
+      type: 'step.start',
+      id: 'A:1',
+      kind: 'llm',
+      node: 'A',
+      name: 'Agent',
+    },
+    {
+      v: 2,
+      at: 2300,
+      type: 'step.end',
+      id: 'A:1',
+      kind: 'llm',
+      node: 'A',
+      name: 'Agent',
+      duration_ms: 2300,
+      outcome: 'tool_calls',
+      tool_calls: [
+        { id: 'q1', name: 'ask_user', args: { question: 'Which city?' } },
+      ],
+    },
+    {
+      v: 2,
+      at: 2300,
+      type: 'step.start',
+      id: 'T:1',
+      kind: 'tools',
+      node: 'T',
+      name: 'Tools',
+    },
+    {
+      v: 2,
+      at: 2500,
+      type: 'step.end',
+      id: 'T:1',
+      kind: 'tools',
+      node: 'T',
+      name: 'Tools',
+      duration_ms: 200,
+      interrupted: true,
+      calls: [],
+    },
+  ] as ActivityEvent[];
+
+  it('waits for the reply like a Human check', () => {
+    const view = reduceActivity(events, { isLive: true, nowMs: 3000 });
+    expect(view.beats.map(b => b.type)).toEqual(['plan', 'input']);
+    expect(view.beats[1]).toMatchObject({ interrupted: true });
+  });
+});

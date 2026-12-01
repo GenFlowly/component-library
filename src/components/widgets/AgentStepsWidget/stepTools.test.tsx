@@ -254,7 +254,7 @@ describe('step tools', () => {
     });
   });
 
-  test('the answering step offers no Similarity; steps inside a For each offer no Helpers', () => {
+  test('the answering step offers no Similarity; steps inside a For each offer no Helpers or Ask the person', () => {
     expect(toolsOffered(systemAgent(), 'agent').map(t => t.id)).toEqual([
       'knowledge',
       'web',
@@ -263,6 +263,7 @@ describe('step tools', () => {
       'files',
       'helpers',
       'memories',
+      'askUser',
     ]);
     expect(toolsOffered(flows(), 'check').map(t => t.id)).toEqual([
       'knowledge',

@@ -164,6 +164,68 @@ describe('ActivityPanel', () => {
     ).toBeInTheDocument();
   });
 
+  it('names the ask-the-person tool in its sentence and waits on the person', () => {
+    const asking = [
+      { v: 2, at: 0, type: 'turn.start' },
+      {
+        v: 2,
+        at: 0,
+        type: 'step.start',
+        id: 'A:1',
+        kind: 'llm',
+        node: 'A',
+        name: 'Agent',
+      },
+      {
+        v: 2,
+        at: 2300,
+        type: 'step.end',
+        id: 'A:1',
+        kind: 'llm',
+        node: 'A',
+        name: 'Agent',
+        duration_ms: 2300,
+        outcome: 'tool_calls',
+        tool_calls: [
+          { id: 'q1', name: 'ask_user', args: { question: 'Which city?' } },
+        ],
+      },
+      {
+        v: 2,
+        at: 2300,
+        type: 'step.start',
+        id: 'T:1',
+        kind: 'tools',
+        node: 'T',
+        name: 'Tools',
+      },
+      {
+        v: 2,
+        at: 2500,
+        type: 'step.end',
+        id: 'T:1',
+        kind: 'tools',
+        node: 'T',
+        name: 'Tools',
+        duration_ms: 200,
+        interrupted: true,
+        calls: [],
+      },
+    ] as ActivityEvent[];
+    render(<ActivityPanel events={asking} isLive />);
+    if (header().getAttribute('aria-expanded') === 'false')
+      fireEvent.click(header());
+    const beats = screen.getAllByTestId('activity-beat');
+    expect(beats.map(b => b.getAttribute('data-beat-type'))).toEqual([
+      'plan',
+      'input',
+    ]);
+    expect(beats[0]).toHaveTextContent(
+      'Decided to use the ask-the-person tool'
+    );
+    expect(beats[1]).not.toHaveTextContent('Ran');
+  });
+
   it('opens a finished turn on demand with the receipt and a one-line story', () => {
     render(
       <ActivityPanel

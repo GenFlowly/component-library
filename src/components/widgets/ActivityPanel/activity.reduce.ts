@@ -261,6 +261,7 @@ const KNOWN_TYPES = new Set([
 ]);
 
 const SEARCH_TOOLS = new Set(['web_search']);
+const ASK_USER_TOOL = 'ask_user';
 const KNOWLEDGE_TOOLS = new Set(['search_knowledge_base']);
 const SUBAGENT_TOOLS = new Set(['spawn_agent']);
 const PLAN_TOOLS = new Set(['write_todos']);
@@ -667,6 +668,22 @@ export function reduceActivity(
     if (step.kind === 'tools') {
       sawTools = true;
       const calls = callsOf(step);
+      // A round that paused to ask the person (ask_user) ran nothing yet:
+      // it reads like a Human check, and the resumed round runs the calls.
+      if (
+        end?.interrupted &&
+        calls.length === 0 &&
+        (requestsFor.get(step.id) ?? []).some(r => r.name === ASK_USER_TOOL)
+      ) {
+        beats.push({
+          type: 'input',
+          id: step.id,
+          status: st,
+          durationMs,
+          interrupted: true,
+        });
+        continue;
+      }
       for (const call of calls) {
         // The backend's budget counts every search it dispatched; skipped and
         // denied calls never reached the provider.

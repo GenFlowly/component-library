@@ -139,7 +139,7 @@ describe('LLM step settings', () => {
       'No instruction · Platform default · Vendor default reasoning · up to 40 rounds'
     );
     expect(screen.getByText('Tools it may call')).toBeInTheDocument();
-    expect(screen.getByText('4 of 7 on')).toBeInTheDocument();
+    expect(screen.getByText('4 of 8 on')).toBeInTheDocument();
     expect(
       screen.getByTestId('agent-steps-llm-agent-tool-chip-knowledge')
     ).toHaveTextContent('✓ Knowledge');
