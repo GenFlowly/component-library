@@ -147,6 +147,38 @@ describe('TemplateField', () => {
     expect(latest.value).toBe('Before {original_query} after');
   });
 
+  test('leaving the field keeps the cursor: a value tapped after typing goes where the typing ended', () => {
+    const latest: { value?: string } = {};
+    render(<Field initial="Ask {original_query} as " latest={latest} />);
+    // The cursor as the browser leaves it after typing: on the field itself, at its end.
+    const range = document.createRange();
+    range.setStart(editor(), editor().childNodes.length);
+    range.collapse(true);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    fireEvent.keyUp(editor());
+    fireEvent.blur(editor());
+    fireEvent.click(screen.getByTestId('template-field-use-item.model'));
+    expect(latest.value).toBe('Ask {original_query} as {item.model}');
+  });
+
+  test('a placeholder typed by hand becomes a tag when the field is left, and the cursor stays', () => {
+    const latest: { value?: string } = {};
+    render(<Field initial="Ask " latest={latest} />);
+    editor().firstChild!.textContent = 'Ask {claims} now ';
+    fireEvent.input(editor());
+    const range = document.createRange();
+    range.setStart(editor().firstChild!, 'Ask {claims} now '.length);
+    range.collapse(true);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    fireEvent.keyUp(editor());
+    fireEvent.blur(editor());
+    expect(tags().map(t => t.dataset.key)).toEqual(['claims']);
+    fireEvent.click(screen.getByTestId('template-field-use-original_query'));
+    expect(latest.value).toBe('Ask {claims} now {original_query}');
+  });
+
   test('"Use which part" from Model to Name rewrites {item.model} to {item.vendor}; Remove takes the tag out', () => {
     const latest: { value?: string } = {};
     render(<Field initial="Answer as {item.model}." latest={latest} />);

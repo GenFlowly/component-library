@@ -218,9 +218,45 @@ export default function TemplateField({
     return tag;
   };
 
+  /** Where a range sits, counted in the text the field gives back. */
+  const offsetOf = (range: Range): number | null => {
+    const editor = editorRef.current;
+    if (!editor || !editor.contains(range.startContainer)) return null;
+    const before = document.createRange();
+    before.selectNodeContents(editor);
+    before.setEnd(range.startContainer, range.startOffset);
+    return serializeNodes(before.cloneContents().childNodes).length;
+  };
+
+  /** A collapsed range at `offset` in the given-back text; never inside a tag. */
+  const rangeAt = (offset: number): Range => {
+    const editor = editorRef.current as HTMLDivElement;
+    const range = document.createRange();
+    let left = offset;
+    for (const node of Array.from(editor.childNodes)) {
+      const length =
+        node.nodeType === EDITOR_TEXT
+          ? (node.textContent ?? '').length
+          : serializeNodes([node]).length;
+      if (left <= length) {
+        if (node.nodeType === EDITOR_TEXT) range.setStart(node, left);
+        else if (left === 0) range.setStartBefore(node);
+        else range.setStartAfter(node);
+        range.collapse(true);
+        return range;
+      }
+      left -= length;
+    }
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    return range;
+  };
+
   const draw = (text: string) => {
     const editor = editorRef.current;
     if (!editor) return;
+    // The remembered cursor keeps its place in the text across the redraw.
+    const caret = savedRange.current ? offsetOf(savedRange.current) : null;
     editor.textContent = '';
     parseTemplate(text).forEach(part =>
       editor.appendChild(
@@ -230,7 +266,17 @@ export default function TemplateField({
       )
     );
     shown.current = text;
+    savedRange.current =
+      caret === null ? null : rangeAt(Math.min(caret, text.length));
   };
+
+  /** A placeholder typed by hand, still plain text. */
+  const hasTypedPlaceholder = () =>
+    Array.from(editorRef.current?.childNodes ?? []).some(
+      node =>
+        node.nodeType === EDITOR_TEXT &&
+        parseTemplate(node.textContent ?? '').some(p => p.kind === 'variable')
+    );
 
   // Names and readability arrive with the agent check: redraw then too.
   const tagsKey = JSON.stringify([readable, later]);
@@ -471,8 +517,7 @@ export default function TemplateField({
         onBlur={() => {
           rememberRange();
           // Placeholders typed by hand become tags once the field is left.
-          if (parseTemplate(value).some(p => p.kind === 'variable'))
-            draw(value);
+          if (hasTypedPlaceholder()) draw(value);
         }}
         onCopy={e => onCopy(e, false)}
         onCut={e => onCopy(e, true)}
