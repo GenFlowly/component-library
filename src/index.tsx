@@ -260,6 +260,24 @@ export type {
 } from './components/widgets/AgentStepsWidget/variables';
 export { STEP_TOOLS } from './components/widgets/AgentStepsWidget/stepTools';
 export {
+  default as AgentCodeView,
+  DEFAULT_AGENT_CODE_LABELS,
+  SPEC_VERSION,
+} from './components/widgets/AgentStepsWidget/AgentCodeView';
+export type {
+  AgentCodeLabels,
+  AgentCodeViewProps,
+} from './components/widgets/AgentStepsWidget/AgentCodeView';
+export { graphFromSpec } from './components/widgets/AgentStepsWidget/agentSpec';
+export type {
+  AgentSpecApi,
+  SpecCheck,
+  SpecFormat,
+  SpecGraph,
+  SpecIssue,
+  SpecRender,
+} from './components/widgets/AgentStepsWidget/agentSpec';
+export {
   default as HelperCards,
   DEFAULT_HELPER_LABELS,
 } from './components/widgets/AgentStepsWidget/HelperCards';

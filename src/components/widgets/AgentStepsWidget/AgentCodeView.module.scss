@@ -1,0 +1,302 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/mixins.scss';
+
+$code-line: 21px;
+$code-font: 0.8125rem;
+$code-pad: 16px;
+
+.layout {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  gap: 12px;
+}
+
+.editorScroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  background-color: $color-surface;
+}
+
+.placeholder {
+  padding: 24px;
+  font-size: 0.8125rem;
+  color: $color-text-muted;
+}
+
+.editor {
+  display: flex;
+  align-items: flex-start;
+  min-width: max-content;
+  min-height: 100%;
+}
+
+.gutter {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: $code-pad 10px $code-pad 0;
+  min-width: 3.25em;
+  background-color: $color-surface;
+  font-family: monospace;
+  font-size: $code-font;
+  line-height: $code-line;
+  text-align: right;
+  color: $color-text-muted;
+  user-select: none;
+
+  span {
+    padding-left: 12px;
+  }
+}
+
+.badNumber {
+  box-shadow: inset 3px 0 0 $color-danger;
+  background-color: $color-danger-subtle;
+  font-weight: 600;
+  color: $color-danger;
+}
+
+.code {
+  position: relative;
+  flex: 1;
+}
+
+.highlight,
+.input {
+  margin: 0;
+  padding: $code-pad 32px $code-pad 6px;
+  border: none;
+  font-family: monospace;
+  font-size: $code-font;
+  line-height: $code-line;
+  letter-spacing: normal;
+  tab-size: 2;
+  white-space: pre;
+  box-sizing: border-box;
+}
+
+.highlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: $color-text-primary;
+  pointer-events: none;
+}
+
+// One block per line, as tall as a line even when empty.
+.line,
+.badLine {
+  display: block;
+  min-height: $code-line;
+}
+
+.badLine {
+  background-color: $color-danger-subtle;
+}
+
+.dash,
+.nestedKey {
+  color: $color-accent-violet;
+}
+
+.key {
+  color: $color-text-primary;
+}
+
+.string {
+  color: $color-accent-teal;
+}
+
+.comment {
+  color: $color-text-muted;
+}
+
+// The text people type: transparent over the coloured copy, caret showing.
+.input {
+  position: relative;
+  display: block;
+  min-width: 100%;
+  overflow: hidden;
+  resize: none;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  caret-color: $color-text-primary;
+
+  &::selection {
+    background-color: $color-primary-subtle;
+    color: transparent;
+  }
+}
+
+.panel {
+  flex: none;
+  width: 100%;
+  box-sizing: border-box;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid $color-border;
+  border-radius: 10px;
+  background-color: $color-surface;
+  overflow: hidden;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid $color-border-subtle;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.panelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 14px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.groupTitle {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.hint {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: $color-text-muted;
+}
+
+.segmented {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  background-color: $color-surface-inset;
+}
+
+.segment,
+.segmentOn {
+  flex: none;
+  min-width: 4.5rem;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: $color-text-primary;
+  cursor: pointer;
+
+  &:disabled {
+    color: $color-text-disabled;
+    cursor: default;
+  }
+}
+
+.segmentOn {
+  border-color: $color-primary;
+  background-color: $color-primary-subtle;
+  color: $color-primary;
+}
+
+.field {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background-color: $color-surface;
+  font-size: 0.8125rem;
+  color: $color-text-primary;
+}
+
+.validBox,
+.note {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background-color: $color-surface-inset;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: $color-text-primary;
+}
+
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.importFailed {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $color-danger;
+}
+
+.issueList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.issue {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid $color-danger;
+  border-radius: 6px;
+  background-color: $color-danger-subtle;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: $color-text-primary;
+}
+
+.issueHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.issueLine {
+  font-weight: 600;
+  color: $color-danger;
+}
+
+.issueStep {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: $color-surface;
+  border: 1px solid $color-border-subtle;
+  font-family: monospace;
+  font-size: 0.7rem;
+}
+
+.wide {
+  width: 100%;
+  justify-content: center;
+}

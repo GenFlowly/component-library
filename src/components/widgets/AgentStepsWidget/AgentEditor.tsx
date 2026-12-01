@@ -46,6 +46,8 @@ import { newFlow } from './flowModel';
 import type { LlmStepLabels } from './LlmStepSettings';
 import type { ReadableKeys } from './variables';
 import type { HelperLibrary } from './helperLibrary';
+import AgentCodeView, { AgentCodeLabels } from './AgentCodeView';
+import type { AgentSpecApi, SpecIssue } from './agentSpec';
 
 export type AgentEditorView = 'steps' | 'graph' | 'code';
 
@@ -144,9 +146,12 @@ export interface AgentEditorProps {
   onSave: (graph: AgentGraph) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onRequestCreateInstruction?: () => void;
-  /** Import and Export are disabled until these are given. */
+  /** Import and Export are disabled until these (or specApi) are given. */
   onImport?: () => void;
   onExport?: (graph: AgentGraph) => void;
+  /** The spec endpoints: the Code view, Import of a file and Export of the saved agent. */
+  specApi?: AgentSpecApi;
+  codeLabels?: Partial<AgentCodeLabels>;
   /** @default 'steps' */
   defaultView?: AgentEditorView;
   /** Above the view, e.g. the note on a System agent. */
@@ -203,6 +208,8 @@ export default function AgentEditor({
   onRequestCreateInstruction,
   onImport,
   onExport,
+  specApi,
+  codeLabels,
   defaultView = 'steps',
   banner,
   labels: labelsProp,
@@ -234,6 +241,12 @@ export default function AgentEditor({
   const [showIssues, setShowIssues] = useState(false);
   const [search, setSearch] = useState('');
   const [dock, setDock] = useState<HTMLElement | null>(null);
+  const [codeIssues, setCodeIssues] = useState<SpecIssue[]>([]);
+  const [importResult, setImportResult] = useState<{
+    fileName: string;
+    issues: SpecIssue[];
+  } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setDraft(initial);
@@ -252,11 +265,27 @@ export default function AgentEditor({
   }, [dirty]);
 
   const issues = useMemo(() => validateAgentGraph(draft), [draft]);
-  const valid = issues.length === 0;
+  // In Code the spec's own check counts: its text may be wrong while the agent is still the last valid one.
+  const inCode = view === 'code' && !!specApi;
+  const shownIssues = inCode ? codeIssues.length : issues.length;
+  const valid = issues.length === 0 && (!inCode || codeIssues.length === 0);
 
   const switchView = (next: AgentEditorView) => {
     if (next === 'graph') setCanvasGraph(draft);
+    if (next !== 'code') {
+      setCodeIssues([]);
+      setImportResult(null);
+    }
     setView(next);
+  };
+
+  const importFile = async (file: File) => {
+    if (!specApi) return;
+    const result = await specApi.importFile(file);
+    if (result && result.issues.length > 0) {
+      setImportResult({ fileName: file.name, issues: result.issues });
+      setView('code');
+    }
   };
 
   const editSteps = (next: AgentGraph) => setDraft(canonicalGraph(next));
@@ -533,8 +562,10 @@ export default function AgentEditor({
                 className={styles.barButton}
                 variant="secondary"
                 size="sm"
-                disabled={!onImport}
-                onClick={onImport}
+                disabled={!onImport && !specApi}
+                onClick={() =>
+                  specApi ? fileInput.current?.click() : onImport?.()
+                }
                 data-testid={`${testId}-import`}
               />
             )}
@@ -543,10 +574,28 @@ export default function AgentEditor({
               className={styles.barButton}
               variant="secondary"
               size="sm"
-              disabled={!onExport}
-              onClick={() => onExport?.(draft)}
+              disabled={!onExport && !specApi?.exportFile}
+              onClick={() =>
+                specApi?.exportFile
+                  ? specApi.exportFile('yaml')
+                  : onExport?.(draft)
+              }
               data-testid={`${testId}-export`}
             />
+            {specApi && (
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml"
+                hidden
+                onChange={e => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) importFile(file);
+                }}
+                data-testid={`${testId}-import-file`}
+              />
+            )}
             {!readOnly && (
               <>
                 <button
@@ -560,11 +609,11 @@ export default function AgentEditor({
                   <StatusPill kind={valid ? 'ok' : 'warn'}>
                     {valid
                       ? labels.valid
-                      : issues.length === 1
+                      : shownIssues === 1
                         ? labels.invalidOne
                         : labels.invalidCount.replace(
                             '{count}',
-                            String(issues.length)
+                            String(shownIssues)
                           )}
                   </StatusPill>
                 </button>
@@ -592,7 +641,7 @@ export default function AgentEditor({
             {errorMessage}
           </div>
         )}
-        {showIssues && !valid && view !== 'graph' && (
+        {showIssues && !valid && view !== 'graph' && !inCode && (
           <div className={styles.issues} data-testid={`${testId}-issues`}>
             <div className={styles.issuesTitle}>{labels.issuesTitle}</div>
             <ul className={styles.issuesList}>
@@ -656,7 +705,32 @@ export default function AgentEditor({
             />
           </div>
         )}
-        {view === 'code' && (
+        {view === 'code' && specApi && (
+          <div className={styles.codeEditorBody}>
+            <EditorDockContext.Provider value={dock}>
+              <AgentCodeView
+                draft={draft}
+                category={category}
+                api={specApi}
+                readOnly={readOnly}
+                onGraph={(next, nextCategory) => {
+                  setDraft(canonicalGraph(next));
+                  if (nextCategory && category && nextCategory !== category) {
+                    onCategoryChange?.(nextCategory);
+                  }
+                }}
+                onIssues={setCodeIssues}
+                onImport={
+                  readOnly ? undefined : () => fileInput.current?.click()
+                }
+                importResult={importResult}
+                labels={codeLabels}
+                data-testid={`${testId}-code`}
+              />
+            </EditorDockContext.Provider>
+          </div>
+        )}
+        {view === 'code' && !specApi && (
           <div className={styles.codeBody} data-testid={`${testId}-code`}>
             <div className={styles.codeSoon}>
               <span className={styles.codeSoonTitle}>
@@ -667,10 +741,10 @@ export default function AgentEditor({
           </div>
         )}
       </main>
-      {view === 'steps' && (
+      {(view === 'steps' || (view === 'code' && specApi)) && (
         <aside
           ref={setDock}
-          className={styles.dock}
+          className={view === 'code' ? styles.codeDock : styles.dock}
           data-testid={`${testId}-dock`}
         />
       )}
