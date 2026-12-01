@@ -1,0 +1,352 @@
+import React, { useEffect, useState } from 'react';
+import styles from './OutputFieldsEditor.module.scss';
+import { Icon } from '../../common/Icon/Icon';
+import { ICONS } from '../../../constants/icons';
+import {
+  fieldsToSchema,
+  keyFromLabel,
+  OUTPUT_FIELD_TYPES,
+  OutputField,
+  OutputFieldType,
+  schemaToFields,
+} from './outputContract';
+
+export interface OutputFieldsLabels {
+  note: string;
+  addField: string;
+  newField: string;
+  editAsJson: string;
+  hideJson: string;
+  jsonInvalid: string;
+  remove: string;
+  name: string;
+  type: string;
+  description: string;
+  descriptionPlaceholder: string;
+  choices: string;
+  choicesPlaceholder: string;
+  types: Record<OutputFieldType, string>;
+}
+
+export const DEFAULT_OUTPUT_FIELDS_LABELS: OutputFieldsLabels = {
+  note: 'Checked on every run. If a reply doesn’t fit, the step tries once more.',
+  addField: '+ Add a field',
+  newField: 'Field',
+  editAsJson: 'Edit as JSON',
+  hideJson: 'Hide JSON',
+  jsonInvalid: 'Not applied: {problem}',
+  remove: 'Remove {name}',
+  name: 'Name',
+  type: 'Type',
+  description: 'Description',
+  descriptionPlaceholder: 'What it holds',
+  choices: 'Choices',
+  choicesPlaceholder: 'Comma-separated, e.g. Training, Web, Unknown',
+  types: { text: 'Text', number: 'Number', list: 'List', choice: 'One of' },
+};
+
+function omit<K extends keyof OutputField>(
+  field: OutputField,
+  key: K
+): OutputField {
+  const copy = { ...field };
+  delete copy[key];
+  return copy;
+}
+
+function splitChoices(text: string): string[] {
+  return text
+    .split(',')
+    .map(c => c.trim())
+    .filter(Boolean);
+}
+
+/** A choice's values as typed: commas and spaces stay while the list is being written. */
+function ChoicesInput({
+  choices,
+  onChange,
+  labels,
+  testId,
+}: {
+  choices: string[];
+  onChange: (choices: string[]) => void;
+  labels: OutputFieldsLabels;
+  testId: string;
+}) {
+  const [draft, setDraft] = useState(choices.join(', '));
+  useEffect(() => {
+    if (splitChoices(draft).join('\u0000') !== choices.join('\u0000')) {
+      setDraft(choices.join(', '));
+    }
+    // Only an outside change of the choices resets what is being typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [choices]);
+  return (
+    <input
+      className={styles.input}
+      value={draft}
+      placeholder={labels.choicesPlaceholder}
+      aria-label={labels.choices}
+      onChange={e => {
+        setDraft(e.target.value);
+        onChange(splitChoices(e.target.value));
+      }}
+      data-testid={testId}
+    />
+  );
+}
+
+interface FieldRowsProps {
+  fields: OutputField[];
+  onChange: (fields: OutputField[]) => void;
+  depth: number;
+  labels: OutputFieldsLabels;
+  testId: string;
+  /** Beside "+ Add a field". */
+  footer?: React.ReactNode;
+}
+
+function FieldRows({
+  fields,
+  onChange,
+  depth,
+  labels,
+  testId,
+  footer,
+}: FieldRowsProps) {
+  const update = (index: number, field: OutputField) =>
+    onChange(fields.map((f, i) => (i === index ? field : f)));
+
+  const add = () => {
+    const taken = fields.map(f => f.key);
+    const names = fields.map(f => f.label);
+    let label = labels.newField;
+    for (let n = 2; names.includes(label); n += 1)
+      label = `${labels.newField} ${n}`;
+    onChange([
+      ...fields,
+      { key: keyFromLabel(label, taken), label, type: 'text' },
+    ]);
+  };
+
+  return (
+    <div className={depth > 0 ? styles.nested : styles.rows}>
+      {fields.map((field, index) => {
+        const id = `${testId}-${field.key}`;
+        const others = fields.filter((_, i) => i !== index).map(f => f.key);
+        const followsLabel = field.key === keyFromLabel(field.label, others);
+        const setType = (type: OutputFieldType) => {
+          const next: OutputField = {
+            key: field.key,
+            label: field.label,
+            type,
+            ...(field.description ? { description: field.description } : {}),
+          };
+          if (type === 'choice') next.choices = field.choices ?? [];
+          if (type === 'list' && field.fields) next.fields = field.fields;
+          update(index, next);
+        };
+        return (
+          <div key={index} className={styles.field} data-testid={id}>
+            <div className={styles.row}>
+              <input
+                className={depth > 0 ? styles.nameInput : styles.tagInput}
+                value={field.label}
+                aria-label={labels.name}
+                title={field.key}
+                onChange={e => {
+                  const label = e.target.value;
+                  update(index, {
+                    ...field,
+                    label,
+                    key: followsLabel ? keyFromLabel(label, others) : field.key,
+                  });
+                }}
+                data-testid={`${id}-label`}
+              />
+              <select
+                className={styles.select}
+                value={field.type}
+                aria-label={labels.type}
+                onChange={e => setType(e.target.value as OutputFieldType)}
+                data-testid={`${id}-type`}
+              >
+                {OUTPUT_FIELD_TYPES.map(type => (
+                  <option key={type} value={type}>
+                    {labels.types[type]}
+                  </option>
+                ))}
+              </select>
+              <input
+                className={styles.description}
+                value={field.description ?? ''}
+                placeholder={labels.descriptionPlaceholder}
+                aria-label={labels.description}
+                onChange={e =>
+                  update(
+                    index,
+                    e.target.value
+                      ? { ...field, description: e.target.value }
+                      : omit(field, 'description')
+                  )
+                }
+                data-testid={`${id}-description`}
+              />
+              <button
+                type="button"
+                className={styles.remove}
+                aria-label={labels.remove.replace('{name}', field.label)}
+                title={labels.remove.replace('{name}', field.label)}
+                onClick={() => onChange(fields.filter((_, i) => i !== index))}
+                data-testid={`${id}-remove`}
+              >
+                <Icon src={ICONS.TRASH} size={13} />
+              </button>
+            </div>
+            {field.type === 'choice' && (
+              <div className={styles.choices}>
+                <span className={styles.choicesLabel}>{labels.choices}</span>
+                <ChoicesInput
+                  choices={field.choices ?? []}
+                  onChange={choices => update(index, { ...field, choices })}
+                  labels={labels}
+                  testId={`${id}-choices`}
+                />
+              </div>
+            )}
+            {field.type === 'list' && (
+              <FieldRows
+                fields={field.fields ?? []}
+                onChange={inner =>
+                  update(
+                    index,
+                    inner.length
+                      ? { ...field, fields: inner }
+                      : omit(field, 'fields')
+                  )
+                }
+                depth={depth + 1}
+                labels={labels}
+                testId={id}
+              />
+            )}
+          </div>
+        );
+      })}
+      <div className={styles.footerRow}>
+        <button
+          type="button"
+          className={styles.link}
+          onClick={add}
+          data-testid={`${testId}-add`}
+        >
+          {labels.addField}
+        </button>
+        {footer}
+      </div>
+    </div>
+  );
+}
+
+export interface OutputFieldsEditorProps {
+  fields: OutputField[];
+  /** Called with [] when the last field goes: the step then has no contract. */
+  onChange: (fields: OutputField[]) => void;
+  labels?: Partial<OutputFieldsLabels>;
+  'data-testid'?: string;
+}
+
+const schemaText = (fields: OutputField[]) =>
+  fields.length ? JSON.stringify(fieldsToSchema(fields), null, 2) : '';
+
+/** "What it gives back": one row per field; lists hold fields, choices their values; JSON both ways. */
+export default function OutputFieldsEditor({
+  fields,
+  onChange,
+  labels: labelsProp,
+  'data-testid': testId = 'output-fields',
+}: OutputFieldsEditorProps): React.ReactElement {
+  const labels = { ...DEFAULT_OUTPUT_FIELDS_LABELS, ...labelsProp };
+  const [jsonOpen, setJsonOpen] = useState(false);
+  const [draft, setDraft] = useState(() => schemaText(fields));
+  const [jsonError, setJsonError] = useState<string | null>(null);
+
+  // Rows edited: the JSON follows, unless it already says the same.
+  useEffect(() => {
+    try {
+      const parsed = draft.trim() ? schemaToFields(JSON.parse(draft)) : [];
+      if (JSON.stringify(parsed) === JSON.stringify(fields)) return;
+    } catch {
+      if (jsonError) return;
+    }
+    setDraft(schemaText(fields));
+    setJsonError(null);
+    // The draft is read, not followed: typing must not reset itself.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fields]);
+
+  const editJson = (text: string) => {
+    setDraft(text);
+    if (!text.trim()) {
+      setJsonError(null);
+      onChange([]);
+      return;
+    }
+    try {
+      const next = schemaToFields(JSON.parse(text));
+      setJsonError(null);
+      onChange(next);
+    } catch (e) {
+      setJsonError((e as Error).message);
+    }
+  };
+
+  return (
+    <div className={styles.editor} data-testid={testId}>
+      <span className={styles.note}>{labels.note}</span>
+      <FieldRows
+        fields={fields}
+        onChange={onChange}
+        depth={0}
+        labels={labels}
+        testId={`${testId}-field`}
+        footer={
+          <>
+            <span className={styles.spacer} />
+            <button
+              type="button"
+              className={styles.mutedLink}
+              aria-expanded={jsonOpen}
+              onClick={() => setJsonOpen(o => !o)}
+              data-testid={`${testId}-json-toggle`}
+            >
+              {jsonOpen ? labels.hideJson : labels.editAsJson}
+            </button>
+          </>
+        }
+      />
+      {jsonOpen && (
+        <>
+          <textarea
+            className={styles.json}
+            value={draft}
+            spellCheck={false}
+            rows={Math.min(18, Math.max(6, draft.split('\n').length))}
+            onChange={e => editJson(e.target.value)}
+            aria-invalid={Boolean(jsonError)}
+            data-testid={`${testId}-json`}
+          />
+          {jsonError && (
+            <span
+              className={styles.error}
+              role="alert"
+              data-testid={`${testId}-json-error`}
+            >
+              {labels.jsonInvalid.replace('{problem}', jsonError)}
+            </span>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -219,6 +219,25 @@ export {
   setRule,
 } from './components/widgets/AgentStepsWidget/workingRules';
 export type { WorkingRule } from './components/widgets/AgentStepsWidget/workingRules';
+export {
+  default as OutputFieldsEditor,
+  DEFAULT_OUTPUT_FIELDS_LABELS,
+} from './components/widgets/AgentStepsWidget/OutputFieldsEditor';
+export type {
+  OutputFieldsEditorProps,
+  OutputFieldsLabels,
+} from './components/widgets/AgentStepsWidget/OutputFieldsEditor';
+export {
+  CREATIVITY_PRESETS,
+  creativityOf,
+  fieldsToSchema,
+  schemaToFields,
+} from './components/widgets/AgentStepsWidget/outputContract';
+export type {
+  OutputField,
+  OutputFieldType,
+  CreativityPreset,
+} from './components/widgets/AgentStepsWidget/outputContract';
 export { STEP_TOOLS } from './components/widgets/AgentStepsWidget/stepTools';
 export type { StepTool } from './components/widgets/AgentStepsWidget/stepTools';
 export {

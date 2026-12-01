@@ -7,7 +7,7 @@ import PillButton from '../../common/PillButton/PillButton';
 import Switch from '../../common/Switch/Switch';
 import { ICONS } from '../../../constants/icons';
 import type { AgentGraph, InstructionOption } from '../GraphEditorWidget/types';
-import { parseConfig } from './stepsModel';
+import { parseConfig, setStepConfig } from './stepsModel';
 import {
   callsTools,
   harnessPromptOf,
@@ -37,6 +37,13 @@ import {
   WORKING_RULES,
 } from './workingRules';
 import { EditorDockContext } from './editorDock';
+import OutputFieldsEditor from './OutputFieldsEditor';
+import {
+  creativityOf,
+  CREATIVITY_PRESETS,
+  OutputField,
+  outputFieldsOf,
+} from './outputContract';
 
 export interface LlmStepLabels {
   modelAndInstruction: string;
@@ -56,6 +63,11 @@ export interface LlmStepLabels {
   toolsCount: string;
   toolsBlockedRoutes: string;
   toolsBlockedParallel: string;
+  creativity: string;
+  creativityHint: string;
+  creativityDefault: string;
+  creativityCustom: string;
+  givesBack: string;
   searchesPerTurn: string;
   searchesPerTurnHint: string;
   searchesPerBranch: string;
@@ -107,6 +119,11 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   toolsBlockedRoutes:
     'A step that routes by a value can’t call tools. Call them in the step before, or in each route.',
   toolsBlockedParallel: 'Steps inside a Parallel branch can’t call tools yet.',
+  creativity: 'Creativity',
+  creativityHint: 'How much the wording may vary from run to run.',
+  creativityDefault: 'Vendor default',
+  creativityCustom: 'Custom ({value})',
+  givesBack: 'What it gives back',
   searchesPerTurn: 'Searches per turn',
   searchesPerTurnHint:
     'After that, each later round gets one more search, up to {cap}.',
@@ -202,6 +219,17 @@ export default function LlmStepSettings({
   const [modelOpen, setModelOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(true);
+  const [givesBackOpen, setGivesBackOpen] = useState(true);
+  const outputFields: OutputField[] = outputFieldsOf(config);
+  const creativity = creativityOf(config.temperature);
+  const setConfig = (patch: Record<string, unknown>) => {
+    const next = { ...config };
+    Object.entries(patch).forEach(([key, value]) => {
+      if (value === undefined) delete next[key];
+      else next[key] = value;
+    });
+    onChange(setStepConfig(graph, id, JSON.stringify(next)));
+  };
   const [showText, setShowText] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
 
@@ -351,6 +379,40 @@ export default function LlmStepSettings({
             </button>
           </div>
         )}
+        <label className={styles.creativity}>
+          <span className={styles.creativityText}>
+            <span className={styles.fieldLabel}>{labels.creativity}</span>
+            <span className={styles.hint}>{labels.creativityHint}</span>
+          </span>
+          <select
+            className={styles.select}
+            value={creativity}
+            onChange={e => {
+              const preset = CREATIVITY_PRESETS.find(
+                p => p.id === e.target.value
+              );
+              if (preset) setConfig({ temperature: preset.value });
+              else if (e.target.value === 'default') {
+                setConfig({ temperature: undefined });
+              }
+            }}
+            data-testid={`${testId}-creativity`}
+          >
+            <option value="default">{labels.creativityDefault}</option>
+            {CREATIVITY_PRESETS.map(p => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+            {creativity === 'custom' && (
+              <option value="custom">
+                {fill(labels.creativityCustom, {
+                  value: String(config.temperature),
+                })}
+              </option>
+            )}
+          </select>
+        </label>
       </div>
 
       <div className={styles.section}>
@@ -413,6 +475,24 @@ export default function LlmStepSettings({
               );
             })}
           </div>
+        )}
+      </div>
+
+      <div className={styles.section}>
+        {sectionHead(
+          labels.givesBack,
+          givesBackOpen,
+          () => setGivesBackOpen(o => !o),
+          'output'
+        )}
+        {givesBackOpen && (
+          <OutputFieldsEditor
+            fields={outputFields}
+            onChange={fields =>
+              setConfig({ output: fields.length ? fields : undefined })
+            }
+            data-testid={`${testId}-output`}
+          />
         )}
       </div>
 

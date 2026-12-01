@@ -361,3 +361,212 @@ describe('the editor', () => {
     expect(promptOf(saved)).toBe(RULES.replace(` ${sentence('fail')}`, ''));
   });
 });
+
+describe('What it gives back and Creativity', () => {
+  const output = (graph?: AgentGraph) => configOf(graph, 'classify').output;
+  const id = 'agent-steps-llm-classify-output';
+
+  function openClassify(latest: { graph?: AgentGraph }, initial = agent()) {
+    render(<Harness initial={initial} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+  }
+
+  test('a step with no contract shows an empty "What it gives back" with "+ Add a field"', () => {
+    openClassify({});
+    const editor = screen.getByTestId(id);
+    expect(
+      within(editor).getByText(
+        'Checked on every run. If a reply doesn’t fit, the step tries once more.'
+      )
+    ).toBeInTheDocument();
+    expect(within(editor).queryAllByLabelText('Name')).toHaveLength(0);
+    expect(screen.getByTestId(`${id}-field-add`)).toHaveTextContent(
+      '+ Add a field'
+    );
+  });
+
+  test('the "Answer + claims" contract built in the rows saves as the step\'s output', () => {
+    const latest: { graph?: AgentGraph } = {};
+    openClassify(latest);
+    const type = (key: string, value: string) =>
+      fireEvent.change(screen.getByTestId(`${key}-type`), {
+        target: { value },
+      });
+    const name = (key: string, value: string) =>
+      fireEvent.change(screen.getByTestId(`${key}-label`), {
+        target: { value },
+      });
+
+    fireEvent.click(screen.getByTestId(`${id}-field-add`));
+    name(`${id}-field-field`, 'Answer');
+    fireEvent.change(screen.getByTestId(`${id}-field-answer-description`), {
+      target: { value: 'the vendor’s full answer' },
+    });
+    fireEvent.click(screen.getByTestId(`${id}-field-add`));
+    name(`${id}-field-field`, 'Claims');
+    type(`${id}-field-claims`, 'list');
+
+    const claims = `${id}-field-claims`;
+    fireEvent.click(screen.getByTestId(`${claims}-add`));
+    name(`${claims}-field`, 'Claim');
+    fireEvent.click(screen.getByTestId(`${claims}-add`));
+    name(`${claims}-field`, 'Confidence');
+    type(`${claims}-confidence`, 'number');
+    fireEvent.click(screen.getByTestId(`${claims}-add`));
+    name(`${claims}-field`, 'Source');
+    type(`${claims}-source`, 'choice');
+    fireEvent.change(screen.getByTestId(`${claims}-source-choices`), {
+      target: { value: 'Training, Web, Unknown' },
+    });
+
+    expect(output(latest.graph)).toEqual([
+      {
+        key: 'answer',
+        label: 'Answer',
+        type: 'text',
+        description: 'the vendor’s full answer',
+      },
+      {
+        key: 'claims',
+        label: 'Claims',
+        type: 'list',
+        fields: [
+          { key: 'claim', label: 'Claim', type: 'text' },
+          { key: 'confidence', label: 'Confidence', type: 'number' },
+          {
+            key: 'source',
+            label: 'Source',
+            type: 'choice',
+            choices: ['Training', 'Web', 'Unknown'],
+          },
+        ],
+      },
+    ]);
+    expect(
+      screen.getByTestId('agent-steps-summary-classify')
+    ).toHaveTextContent('checked reply');
+
+    fireEvent.click(screen.getByTestId(`${id}-field-answer-remove`));
+    fireEvent.click(screen.getByTestId(`${id}-field-claims-remove`));
+    // No fields, no contract.
+    expect(output(latest.graph)).toBeUndefined();
+  });
+
+  test('"Edit as JSON" edits both ways; invalid JSON shows an error and keeps the last valid rows', () => {
+    const latest: { graph?: AgentGraph } = {};
+    const initial = agent();
+    initial.nodes[0] = {
+      ...initial.nodes[0],
+      config: JSON.stringify({
+        output_key: 'intent',
+        output: [
+          {
+            key: 'intent',
+            label: 'Intent',
+            type: 'choice',
+            choices: ['billing', 'other'],
+          },
+        ],
+      }),
+    };
+    openClassify(latest, initial);
+    fireEvent.click(screen.getByTestId(`${id}-json-toggle`));
+    const json = screen.getByTestId(`${id}-json`) as HTMLTextAreaElement;
+    expect(JSON.parse(json.value)).toEqual({
+      type: 'object',
+      properties: {
+        intent: { title: 'Intent', type: 'string', enum: ['billing', 'other'] },
+      },
+      required: ['intent'],
+      additionalProperties: false,
+    });
+
+    fireEvent.change(json, { target: { value: '{"type": "object", "prop' } });
+    expect(screen.getByTestId(`${id}-json-error`)).toHaveTextContent(
+      'Not applied:'
+    );
+    expect(latest.graph).toBeUndefined();
+    expect(screen.getByTestId(`${id}-field-intent-label`)).toHaveValue(
+      'Intent'
+    );
+
+    fireEvent.change(json, {
+      target: {
+        value: JSON.stringify({
+          type: 'object',
+          properties: {
+            intent: {
+              title: 'Intent',
+              type: 'string',
+              enum: ['billing', 'other'],
+            },
+            reason: { title: 'Reason', type: 'string', description: 'why' },
+          },
+        }),
+      },
+    });
+    expect(screen.queryByTestId(`${id}-json-error`)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`${id}-field-reason-description`)).toHaveValue(
+      'why'
+    );
+    expect(output(latest.graph)).toEqual([
+      {
+        key: 'intent',
+        label: 'Intent',
+        type: 'choice',
+        choices: ['billing', 'other'],
+      },
+      { key: 'reason', label: 'Reason', type: 'text', description: 'why' },
+    ]);
+
+    // A row edit shows in the JSON.
+    fireEvent.change(screen.getByTestId(`${id}-field-reason-description`), {
+      target: { value: 'why it was picked' },
+    });
+    expect(
+      JSON.parse(
+        (screen.getByTestId(`${id}-json`) as HTMLTextAreaElement).value
+      ).properties.reason.description
+    ).toBe('why it was picked');
+  });
+
+  test('each Creativity preset saves its number; a stored 0.4 shows "Custom (0.4)"', () => {
+    const latest: { graph?: AgentGraph } = {};
+    const initial = agent();
+    initial.nodes[0] = {
+      ...initial.nodes[0],
+      config: '{"output_key":"intent","temperature":0.4}',
+    };
+    openClassify(latest, initial);
+    const select = screen.getByTestId(
+      'agent-steps-llm-classify-creativity'
+    ) as HTMLSelectElement;
+    expect(select.selectedOptions[0]).toHaveTextContent('Custom (0.4)');
+    expect(
+      screen.getByTestId('agent-steps-summary-classify')
+    ).toHaveTextContent('creativity 0.4');
+
+    (
+      [
+        ['none', 0],
+        ['low', 0.2],
+        ['medium', 0.7],
+        ['high', 1],
+      ] as const
+    ).forEach(([preset, value]) => {
+      fireEvent.change(select, { target: { value: preset } });
+      expect(configOf(latest.graph, 'classify').temperature).toBe(value);
+    });
+    expect(
+      screen.getByTestId('agent-steps-summary-classify')
+    ).toHaveTextContent('high creativity');
+    expect(Array.from(select.options).map(o => o.textContent)).not.toContain(
+      'Custom (0.4)'
+    );
+
+    fireEvent.change(select, { target: { value: 'default' } });
+    expect(configOf(latest.graph, 'classify')).toEqual({
+      output_key: 'intent',
+    });
+  });
+});

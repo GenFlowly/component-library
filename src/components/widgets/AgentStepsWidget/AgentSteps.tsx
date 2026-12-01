@@ -46,6 +46,7 @@ import {
 import LlmStepSettings, { LlmStepLabels } from './LlmStepSettings';
 import { isAnsweringStep, isToolOn, STEP_TOOLS } from './stepTools';
 import { isRuleOn, WORKING_RULES } from './workingRules';
+import { creativityOf, outputFieldsOf } from './outputContract';
 
 export interface AgentStepsLabels {
   start: string;
@@ -79,6 +80,9 @@ export interface AgentStepsLabels {
   oneHelper: string;
   rules: string;
   oneRule: string;
+  creativity: Record<'none' | 'low' | 'medium' | 'high', string>;
+  customCreativity: string;
+  checkedReply: string;
   rounds: string;
   memorySummary: string;
   humanSummary: string;
@@ -122,6 +126,14 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   oneHelper: '1 helper',
   rules: '{count} rules',
   oneRule: '1 rule',
+  creativity: {
+    none: 'no creativity',
+    low: 'low creativity',
+    medium: 'medium creativity',
+    high: 'high creativity',
+  },
+  customCreativity: 'creativity {value}',
+  checkedReply: 'checked reply',
   rounds: 'up to {count} rounds',
   memorySummary: '{core} core memories · recalls up to {recall} related',
   humanSummary: 'Asks: {prompt}',
@@ -207,6 +219,15 @@ function summaryOf(
         ? count(config[key])
         : loopConfigs.reduce((sum, c) => sum + count(c[key]), 0);
     const parts = [modelOf(config) || labels.platformDefault];
+    const creativity = creativityOf(config.temperature);
+    if (creativity === 'custom') {
+      parts.push(
+        fill(labels.customCreativity, { value: String(config.temperature) })
+      );
+    } else if (creativity !== 'default') {
+      parts.push(labels.creativity[creativity]);
+    }
+    if (outputFieldsOf(config).length > 0) parts.push(labels.checkedReply);
     const tools = toolCount(
       (Array.isArray(config.tools)
         ? [config.tools]
