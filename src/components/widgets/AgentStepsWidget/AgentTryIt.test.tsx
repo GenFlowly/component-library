@@ -1,0 +1,437 @@
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import AgentTryIt, { TryItRun } from './AgentTryIt';
+import AgentSteps from './AgentSteps';
+import AgentEditor from './AgentEditor';
+import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
+import { ActivityEvent } from '../ActivityPanel/activity.models';
+import roundCap from '../ActivityPanel/fixtures/round_cap_loop.json';
+import forEach from '../ActivityPanel/fixtures/for_each_branches.json';
+
+jest.mock('../TextEditorWidget/TextEditor', () => ({
+  __esModule: true,
+  default: function MockTextEditor(props: any) {
+    return (
+      <textarea
+        data-testid={props['data-testid']}
+        value={props.value}
+        readOnly
+      />
+    );
+  },
+}));
+
+const loopEvents = roundCap.events as ActivityEvent[];
+const forEachEvents = forEach.events as ActivityEvent[];
+
+/** The agent of the round_cap_loop log: Memory, then an Agent that loops through its Tools. */
+const loopAgent = (): AgentGraph => ({
+  graphId: 'g-loop',
+  name: 'Mission finder',
+  entryPoint: 'NODMEMORY01',
+  maxIterations: 4,
+  edges: JSON.stringify({
+    edges: [
+      { from: 'NODMEMORY01', to: 'NODAGENT001' },
+      { from: 'NODTOOLS001', to: 'NODAGENT001' },
+    ],
+    conditional_edges: [
+      {
+        from: 'NODAGENT001',
+        condition_key: 'tool_route',
+        condition_type: 'tool_route',
+        routes: {
+          builtin: 'NODTOOLS001',
+          caller: END_NODE_ID,
+          none: END_NODE_ID,
+        },
+      },
+    ],
+  }),
+  nodes: [
+    {
+      nodeId: 'NODMEMORY01',
+      nodeType: 'MEMORY',
+      name: 'Memory',
+      config: '{"max_memories":20,"recall_top_k":10}',
+    },
+    {
+      nodeId: 'NODAGENT001',
+      nodeType: 'RESPONSE_GENERATOR',
+      name: 'Agent',
+      config: JSON.stringify({
+        tools: ['web_search', 'search_knowledge_base'],
+      }),
+    },
+    {
+      nodeId: 'NODTOOLS001',
+      nodeType: 'TOOL_EXECUTOR',
+      name: 'Tools',
+      config: '{}',
+    },
+  ],
+});
+
+/** The agent of the for_each_branches log: For each vendor → Report → Reviewer, routed by its verdict. */
+const comparison = (): AgentGraph => ({
+  graphId: 'g-compare',
+  name: 'Claim comparison',
+  entryPoint: 'NODFOREACH1',
+  maxIterations: 12,
+  edges: JSON.stringify({
+    edges: [
+      { from: 'NODFOREACH1', to: 'NODREPORT01' },
+      { from: 'NODREPORT01', to: 'NODREVIEW01' },
+      { from: 'NODREVISE01', to: END_NODE_ID },
+    ],
+    conditional_edges: [
+      {
+        from: 'NODREVIEW01',
+        condition_key: 'verdict',
+        condition_type: 'value',
+        routes: { approved: END_NODE_ID, fixable: 'NODREVISE01' },
+      },
+    ],
+  }),
+  nodes: [
+    {
+      nodeId: 'NODFOREACH1',
+      nodeType: 'FOR_EACH',
+      name: 'Each vendor answers',
+      config: JSON.stringify({
+        items: [
+          { vendor: 'openai', model: 'gpt-5.4-nano' },
+          { vendor: 'xai', model: 'grok-4.3' },
+        ],
+        steps: ['NODANSWER01'],
+        saves: 'answers',
+      }),
+    },
+    {
+      nodeId: 'NODANSWER01',
+      nodeType: 'QUERY_ANALYZER',
+      name: 'Answer + claims',
+      config: '{"output_key":"answer"}',
+    },
+    {
+      nodeId: 'NODREPORT01',
+      nodeType: 'RESPONSE_GENERATOR',
+      name: 'Report',
+      config: '{"output_key":"generated_response"}',
+    },
+    {
+      nodeId: 'NODREVIEW01',
+      nodeType: 'QUERY_ANALYZER',
+      name: 'Reviewer',
+      config: '{"output_key":"verdict"}',
+    },
+    {
+      nodeId: 'NODREVISE01',
+      nodeType: 'RESPONSE_GENERATOR',
+      name: 'Revise',
+      config: '{"output_key":"generated_response"}',
+    },
+  ],
+});
+
+const run = (over: Partial<TryItRun> = {}): TryItRun => ({
+  id: 'r1',
+  number: 1,
+  status: 'done',
+  startedAt: 1_000_000,
+  durationMs: 7000,
+  events: loopEvents,
+  ...over,
+});
+
+describe('AgentTryIt', () => {
+  test('runs the prompt on Enter and names each run on its chip', () => {
+    const onRun = jest.fn();
+    const onShowRun = jest.fn();
+    render(
+      <AgentTryIt
+        prompt="Compare the 2026 Mars rover missions"
+        onPromptChange={jest.fn()}
+        onRun={onRun}
+        onStop={jest.fn()}
+        runs={[
+          run({ id: 'r1', number: 1, durationMs: 6200 }),
+          run({ id: 'r2', number: 2, durationMs: 9600 }),
+          run({ id: 'r3', number: 3, status: 'stopped', durationMs: null }),
+        ]}
+        shownRunId="r2"
+        onShowRun={onShowRun}
+        now={1_000_000}
+      />
+    );
+    expect(
+      screen.getByText(/runs the saved version · not saved to chats/)
+    ).toBeVisible();
+    const chips = within(screen.getByTestId('agent-try-it-chips'))
+      .getAllByRole('button')
+      .map(b => b.textContent);
+    expect(chips).toEqual(['Run 1 · 6.2s', 'Run 2 · 9.6s', 'Run 3 · stopped']);
+    expect(screen.getByTestId('agent-try-it-chip-2')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    fireEvent.click(screen.getByTestId('agent-try-it-chip-1'));
+    expect(onShowRun).toHaveBeenCalledWith('r1');
+
+    fireEvent.keyDown(screen.getByTestId('agent-try-it-prompt'), {
+      key: 'Enter',
+    });
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Run 2 · just now')).toBeVisible();
+    expect(screen.getByText('test run · not saved')).toBeVisible();
+  });
+
+  test('shows the run in the thinking panel, round by round', () => {
+    render(
+      <AgentTryIt
+        prompt=""
+        onPromptChange={jest.fn()}
+        onRun={jest.fn()}
+        onStop={jest.fn()}
+        runs={[run()]}
+        shownRunId="r1"
+        onShowRun={jest.fn()}
+      />
+    );
+    expect(screen.getByTestId('activity-header')).toHaveTextContent(
+      'Thought for 7.0s · hit the round cap'
+    );
+    expect(screen.getAllByTestId('activity-round')).toHaveLength(4);
+    expect(screen.getByTestId('agent-try-it-run')).toBeDisabled();
+  });
+
+  test('offers Stop while a run is going, and the reply box while it waits', () => {
+    const onStop = jest.fn();
+    render(
+      <AgentTryIt
+        prompt="Hi"
+        onPromptChange={jest.fn()}
+        onRun={jest.fn()}
+        onStop={onStop}
+        runs={[run({ status: 'running', durationMs: null })]}
+        shownRunId="r1"
+        onShowRun={jest.fn()}
+        replyBox={<div data-testid="reply-box">reply here</div>}
+      />
+    );
+    expect(screen.getByTestId('agent-try-it-chip-1')).toHaveTextContent(
+      'Run 1 · running'
+    );
+    expect(screen.queryByTestId('agent-try-it-run')).toBeNull();
+    fireEvent.click(screen.getByTestId('agent-try-it-stop'));
+    expect(onStop).toHaveBeenCalled();
+    expect(screen.getByTestId('reply-box')).toBeVisible();
+  });
+
+  test('says why it cannot run', () => {
+    render(
+      <AgentTryIt
+        prompt="Hi"
+        onPromptChange={jest.fn()}
+        onRun={jest.fn()}
+        onStop={jest.fn()}
+        runs={[]}
+        shownRunId={null}
+        onShowRun={jest.fn()}
+        disabledReason="Save the agent to try it."
+      />
+    );
+    expect(screen.getByText('Save the agent to try it.')).toBeVisible();
+    expect(screen.getByTestId('agent-try-it-run')).toBeDisabled();
+  });
+});
+
+describe('a run on the Steps view', () => {
+  test('lights up the steps that ran with their time and rounds', () => {
+    render(
+      <AgentSteps
+        graph={loopAgent()}
+        onChange={jest.fn()}
+        run={{ events: loopEvents, isLive: false, answer: 'Two rovers…' }}
+      />
+    );
+    expect(screen.getByTestId('agent-steps-run-NODMEMORY01')).toHaveTextContent(
+      '0.1s'
+    );
+    expect(screen.getByTestId('agent-steps-run-NODAGENT001')).toHaveTextContent(
+      '4 of 4 rounds · 6.8s'
+    );
+    expect(
+      screen.getByTestId('agent-steps-summary-NODAGENT001')
+    ).toHaveTextContent('Wrote the answer');
+    expect(
+      screen.getByTestId('agent-steps-run-answer-NODAGENT001')
+    ).toHaveTextContent('Two rovers…');
+    expect(screen.getByTestId('agent-steps-run-end')).toHaveTextContent(
+      'Answered · 6 sources, 2 cited'
+    );
+  });
+
+  test('lists a For each step’s branches and marks the route taken', () => {
+    render(
+      <AgentSteps
+        graph={comparison()}
+        onChange={jest.fn()}
+        run={{ events: forEachEvents, isLive: false }}
+      />
+    );
+    const rows = screen
+      .getAllByTestId(/^agent-steps-branch-NODFOREACH1-/)
+      .map(r => r.textContent);
+    expect(rows).toEqual(['OpenAI · gpt-5.4-nano2.6s', 'xAI · grok-4.36.7s']);
+    expect(screen.getByTestId('agent-steps-run-NODFOREACH1')).toHaveTextContent(
+      '2 of 2 · 6.7s'
+    );
+    expect(
+      screen.getByTestId('agent-steps-summary-NODFOREACH1')
+    ).toHaveTextContent('2 branches in parallel');
+    expect(screen.queryByTestId('agent-steps-step-NODANSWER01')).toBeNull();
+    expect(
+      screen.getByTestId('agent-steps-summary-NODREVIEW01')
+    ).toHaveTextContent('verdict = approved');
+    expect(
+      screen.getByTestId('agent-steps-lane-NODREVIEW01-approved')
+    ).toHaveAttribute('data-taken', 'true');
+    expect(
+      screen.getByTestId('agent-steps-lane-NODREVIEW01-approved')
+    ).toHaveTextContent('Taken');
+    expect(
+      screen.getByTestId('agent-steps-lane-NODREVIEW01-fixable')
+    ).toHaveTextContent('Not taken');
+    expect(
+      screen.getByTestId('agent-steps-step-NODREVISE01')
+    ).not.toHaveAttribute('data-run');
+  });
+
+  test('while live, waiting steps dim and the For each counts its branches', () => {
+    render(
+      <AgentSteps
+        graph={comparison()}
+        onChange={jest.fn()}
+        run={{
+          events: forEachEvents.filter(e => (e.at ?? 0) <= 2700),
+          isLive: true,
+        }}
+      />
+    );
+    expect(screen.getByTestId('agent-steps-step-NODFOREACH1')).toHaveAttribute(
+      'data-run',
+      'running'
+    );
+    expect(screen.getByTestId('agent-steps-run-NODFOREACH1')).toHaveTextContent(
+      '1 of 2'
+    );
+    expect(
+      screen.getByTestId('agent-steps-branch-NODFOREACH1-2')
+    ).toHaveAttribute('data-status', 'running');
+    expect(screen.getByTestId('agent-steps-step-NODREPORT01')).toHaveAttribute(
+      'data-run',
+      'waiting'
+    );
+    expect(screen.getByTestId('agent-steps-end')).toHaveTextContent(
+      'Waiting for the answer'
+    );
+  });
+
+  test('the answer of a step inside a route shows above End', () => {
+    const events = [
+      ...forEachEvents
+        .filter(e => e.type !== 'turn.end')
+        .map(e =>
+          e.type === 'step.end' && e.name === 'Reviewer'
+            ? {
+                ...e,
+                route: { key: 'verdict', value: 'fixable', to: 'Revise' },
+              }
+            : e
+        ),
+      {
+        v: 2,
+        at: 11600,
+        type: 'step.start',
+        id: 'NODREVISE01:1',
+        kind: 'llm',
+        node: 'NODREVISE01',
+        name: 'Revise',
+      },
+      {
+        v: 2,
+        at: 13000,
+        type: 'step.end',
+        id: 'NODREVISE01:1',
+        kind: 'llm',
+        node: 'NODREVISE01',
+        name: 'Revise',
+        outcome: 'answer',
+        duration_ms: 1400,
+      },
+      {
+        v: 2,
+        at: 13100,
+        type: 'turn.end',
+        outcome: 'completed',
+        duration_ms: 13100,
+      },
+    ] as ActivityEvent[];
+    render(
+      <AgentSteps
+        graph={comparison()}
+        onChange={jest.fn()}
+        run={{ events, isLive: false, answer: <p>Revised.</p> }}
+      />
+    );
+    const lane = screen.getByTestId('agent-steps-lane-NODREVIEW01-fixable');
+    expect(lane).toHaveAttribute('data-taken', 'true');
+    expect(
+      within(lane).getByTestId('agent-steps-run-NODREVISE01')
+    ).toHaveTextContent('1.4s');
+    expect(
+      within(lane).queryByTestId('agent-steps-run-answer-NODREVISE01')
+    ).toBeNull();
+    expect(
+      screen.getByTestId('agent-steps-run-answer-NODREVISE01')
+    ).toHaveTextContent('Revised.');
+    expect(
+      screen.queryByTestId('agent-steps-run-answer-NODREPORT01')
+    ).toBeNull();
+  });
+
+  test('without a run the steps stay as they were', () => {
+    render(<AgentSteps graph={comparison()} onChange={jest.fn()} />);
+    expect(screen.getByTestId('agent-steps-step-NODANSWER01')).toBeVisible();
+    expect(screen.queryByTestId('agent-steps-run-end')).toBeNull();
+  });
+});
+
+describe('Try it in the editor', () => {
+  test('docks the pane beside the steps and says which run they show', () => {
+    const onHideRun = jest.fn();
+    render(
+      <AgentEditor
+        graph={loopAgent()}
+        onSave={jest.fn()}
+        tryIt={<div data-testid="try-it">pane</div>}
+        run={{ events: loopEvents, isLive: false }}
+        runName="Run 2"
+        onHideRun={onHideRun}
+      />
+    );
+    expect(
+      within(screen.getByTestId('agent-editor-dock')).getByTestId('try-it')
+    ).toBeVisible();
+    expect(screen.getByTestId('agent-editor-showing-run')).toHaveTextContent(
+      'Showing Run 2'
+    );
+    fireEvent.click(screen.getByTestId('agent-editor-hide-run'));
+    expect(onHideRun).toHaveBeenCalled();
+    expect(
+      screen.getByTestId('agent-editor-steps-run-NODAGENT001')
+    ).toBeInTheDocument();
+  });
+});

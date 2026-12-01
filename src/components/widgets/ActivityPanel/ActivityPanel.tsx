@@ -42,6 +42,13 @@ export interface ActivityPanelProps {
   defaultView?: ActivityPanelView;
   /** Start expanded. Defaults to open while the agent thinks and folded otherwise. */
   defaultOpen?: boolean;
+  /**
+   * 'run': a test run in the agent editor's Try it. The loop shows round by
+   * round, the numbers count rounds and branches, and the panel stays open
+   * once the answer streams.
+   * @default 'chat'
+   */
+  variant?: 'chat' | 'run';
   className?: string;
   'data-testid'?: string;
 }
@@ -92,6 +99,7 @@ export default function ActivityPanel({
   stopReason,
   defaultView = 'story',
   defaultOpen,
+  variant = 'chat',
   className = '',
   'data-testid': testId = 'activity-panel',
 }: ActivityPanelProps) {
@@ -107,8 +115,9 @@ export default function ActivityPanel({
         stopReason,
         citedFallback: citedSources?.map(s => s.index) ?? null,
         knowledgeSources: citedSources?.filter(isTrainingSource) ?? null,
+        rounds: variant === 'run',
       }),
-    [log, isLive, nowMs, stopReason, citedSources]
+    [log, isLive, nowMs, stopReason, citedSources, variant]
   );
 
   const isThinking = view.status === 'live' && !view.answering;
@@ -116,9 +125,10 @@ export default function ActivityPanel({
   const wasThinking = useRef(isThinking);
   useEffect(() => {
     if (isThinking && !wasThinking.current) setOpen(true);
-    if (!isThinking && wasThinking.current) setOpen(false);
+    if (!isThinking && wasThinking.current && variant === 'chat')
+      setOpen(false);
     wasThinking.current = isThinking;
-  }, [isThinking]);
+  }, [isThinking, variant]);
 
   const [mode, setMode] = useState<ActivityPanelView>(defaultView);
   const [filter, setFilter] = useState<EvidenceFilter | null>(null);
@@ -153,7 +163,7 @@ export default function ActivityPanel({
 
   if (view.isEmpty && !isLive) return null;
 
-  const { title, summary } = headerParts(t, view);
+  const { title, summary } = headerParts(t, view, variant);
   const bodyId = `${uid}-activity-body`;
   const evidenceCount = view.sources.found;
   const evidenceFilter = filter ?? defaultEvidenceFilter(view);
@@ -205,7 +215,7 @@ export default function ActivityPanel({
 
       {open && (
         <div id={bodyId} className={styles.panel} style={{ margin: 0 }}>
-          {view.hasReceipt && <ActivityReceipt view={view} />}
+          {view.hasReceipt && <ActivityReceipt view={view} variant={variant} />}
           {!view.isEmpty && (
             <>
               <div

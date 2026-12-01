@@ -918,3 +918,41 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+
+// "ROUND 6 OF 8 · told to wrap up": where a round of the tool loop starts.
+.roundDivider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 0 6px 30px;
+}
+
+.roundLabel {
+  flex-shrink: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: $color-text-muted;
+}
+
+.roundTag {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: $color-primary-subtle;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: $color-primary;
+}
+
+.roundRule {
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  background: $color-border-subtle;
+}

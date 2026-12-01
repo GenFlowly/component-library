@@ -185,10 +185,28 @@ export function beatTitle(t: TFunction, beat: ActivityBeat): string {
       );
     }
     case 'output':
+      if (beat.route)
+        return t('conversation.activity.beat.routed', {
+          name: beat.name,
+          value: beat.route.value,
+        });
       return (
         beat.summary ??
         t('conversation.activity.beat.output', { name: beat.name })
       );
+    case 'branches': {
+      const count = beat.rows.length;
+      if (beat.status !== 'running')
+        return t('conversation.activity.beat.branches', {
+          name: beat.name,
+          count,
+        });
+      return t('conversation.activity.beat.branchesRunning', {
+        name: beat.name,
+        done: beat.rows.filter(r => r.status === 'done').length,
+        count,
+      });
+    }
     case 'empty':
       return t('conversation.activity.beat.empty', { name: beat.name });
     case 'input':
@@ -228,10 +246,15 @@ export function currentLabel(
   }
 }
 
-/** The collapsed header: "Thought for 22s · 6 searches · 31 sources, 6 cited". */
+/**
+ * The collapsed header: "Thought for 22s · 6 searches · 31 sources, 6 cited".
+ * A run in the agent editor says how its loop went instead: "4 rounds of 40",
+ * "hit the round cap", "6 parallel branches".
+ */
 export function headerParts(
   t: TFunction,
-  view: ActivityView
+  view: ActivityView,
+  variant: 'chat' | 'run' = 'chat'
 ): { title: string; summary: string[] } {
   const time = formatDuration(view.totalMs);
   const summary: string[] = [];
@@ -259,6 +282,27 @@ export function headerParts(
       title = time
         ? t('conversation.activity.header.thoughtFor', { time })
         : t('conversation.activity.header.thought');
+  }
+  if (variant === 'run' && view.rounds) {
+    summary.push(
+      view.rounds.hitCap
+        ? t('conversation.activity.header.hitCap')
+        : view.rounds.max != null
+          ? t('conversation.activity.header.roundsOf', {
+              count: view.rounds.used,
+              max: view.rounds.max,
+            })
+          : t('conversation.activity.header.rounds', {
+              count: view.rounds.used,
+            })
+    );
+    return { title, summary };
+  }
+  if (variant === 'run' && view.branches > 0) {
+    summary.push(
+      t('conversation.activity.header.branches', { count: view.branches })
+    );
+    return { title, summary };
   }
   if (view.searches.used > 0)
     summary.push(

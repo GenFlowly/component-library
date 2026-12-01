@@ -509,3 +509,207 @@
 .capInput {
   width: 4rem;
 }
+
+// ----- a test run shown on the steps -------------------------------------------
+
+.cardRunning {
+  border-color: $color-primary;
+  box-shadow: 0 0 0 1px $color-primary;
+}
+
+.cardWaiting {
+  opacity: 0.55;
+}
+
+.runChip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: $color-success-subtle;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: $color-success;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.runChip-running {
+  background-color: $color-primary-subtle;
+  color: $color-primary;
+}
+
+.runChip-stopped,
+.runChip-failed {
+  background-color: $color-surface-inset;
+  color: $color-text-muted;
+}
+
+.runSpinner {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: runSpin 0.8s linear infinite;
+}
+
+@keyframes runSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.runBranches {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 14px;
+  border-left: 2px dashed $color-border;
+}
+
+.runBranch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface;
+  font-size: 0.8125rem;
+  color: $color-success;
+}
+
+.runBranchRunning {
+  border-color: $color-primary;
+  color: $color-primary;
+}
+
+.runBranchLabel {
+  @include ellipsis;
+  flex: 1;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.runBranchMeta {
+  flex: none;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.runAnswer {
+  margin: 0 16px 14px;
+  max-height: 420px;
+  overflow: auto;
+  border-radius: 10px;
+}
+
+.runRounds {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 16px 14px;
+}
+
+.runRoundRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.runRoundArrow {
+  flex: none;
+  font-size: 0.8125rem;
+  color: $color-text-muted;
+}
+
+.runRound {
+  flex: 1 1 120px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface;
+}
+
+.runRoundWrapUp {
+  border-color: $color-accent-amber;
+  box-shadow: inset 0 0 0 1px $color-accent-amber;
+}
+
+.runRoundLast {
+  border-color: $color-success;
+  box-shadow: inset 0 0 0 1px $color-success;
+}
+
+.runRoundRunning {
+  border-color: $color-primary;
+}
+
+.runRoundHead {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.runRoundOf {
+  flex: none;
+  font-size: 0.72rem;
+  color: $color-text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.runRoundTitle {
+  @include ellipsis;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.runRoundDetail {
+  @include ellipsis;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
+
+.runRoundNote {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background-color: $color-surface-inset;
+  font-size: 0.8125rem;
+  color: $color-text-primary;
+}
+
+.laneTaken {
+  box-shadow: inset 0 0 0 2px $color-primary;
+}
+
+.laneNotTaken {
+  opacity: 0.55;
+}
+
+.laneRun {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: $color-primary-subtle;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: $color-primary;
+
+  .laneNotTaken & {
+    background: none;
+    color: $color-text-muted;
+  }
+}

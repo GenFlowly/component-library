@@ -3,10 +3,12 @@ import {
   ActivityCallMode,
   ActivityEvent,
   ActivityLlmOutcome,
+  ActivityRoute,
   ActivitySource,
   ActivityStepKind,
   ActivityToolCall,
   ActivityToolRequest,
+  StepBranchEvent,
   StepEndEvent,
   TodoItem,
 } from './activity.models';
@@ -67,6 +69,27 @@ interface BeatBase {
   id: string;
   status: ActivityStepStatus;
   durationMs: number | null;
+  /** The round of the turn's tool loop this beat belongs to (see ActivityView.rounds). */
+  inRound?: number;
+}
+
+/** One branch of a For each step: its item, how it ended and how long it ran. */
+export interface ActivityBranchRow {
+  branch: number;
+  label: string;
+  status: ActivityStepStatus;
+  durationMs: number | null;
+  error?: string;
+}
+
+export type ActivityRoundTag = 'betterQuery' | 'wrapUp' | 'lastRound';
+
+/** What a round's divider says: "Round 6 of 8 · told to wrap up". */
+export interface ActivityRoundMark {
+  round: number;
+  tags: ActivityRoundTag[];
+  /** The round wrote the answer. */
+  answer: boolean;
 }
 
 export type ActivityBeat =
@@ -99,7 +122,19 @@ export type ActivityBeat =
       citedSources: ActivitySourceView[];
     })
   | (BeatBase & { type: 'thinking'; writing: boolean; name: string })
-  | (BeatBase & { type: 'output'; name: string; summary?: string })
+  | (BeatBase & {
+      type: 'output';
+      name: string;
+      summary?: string;
+      route?: ActivityRoute;
+    })
+  | (BeatBase & {
+      type: 'branches';
+      /** The For each step. */
+      node: string;
+      name: string;
+      rows: ActivityBranchRow[];
+    })
   | (BeatBase & { type: 'empty'; name: string })
   | (BeatBase & { type: 'input'; interrupted: boolean });
 
@@ -154,6 +189,19 @@ export interface ActivityView {
   current?: ActivityCurrent;
   /** The answer is streaming, so the agent is done thinking (live only). */
   answering: boolean;
+  /**
+   * The turn's tool loop, round by round: when asked for (ReduceOptions.rounds)
+   * and one step ran every model call of the turn in two or more rounds.
+   */
+  rounds?: {
+    used: number;
+    max: number | null;
+    /** The loop reached its cap, so its last round ran without tools. */
+    hitCap: boolean;
+    marks: ActivityRoundMark[];
+  };
+  /** Branches the turn's For each steps ran. */
+  branches: number;
 }
 
 export interface ReduceOptions {
@@ -169,7 +217,15 @@ export interface ReduceOptions {
    * them, so they come from the message's source list, not the log.
    */
   knowledgeSources?: ActivitySource[] | null;
+  /** Group the turn's tool loop into rounds (the agent editor's Try it). */
+  rounds?: boolean;
 }
+
+/**
+ * Rounds before the last that tell the model to wrap up, as the retrieval
+ * server's llm node does (_WRAP_UP_ROUNDS): with a cap of 8, from round 6.
+ */
+const WRAP_UP_ROUNDS = 2;
 
 interface StepRecord {
   id: string;
@@ -184,6 +240,11 @@ interface StepRecord {
   writing?: boolean;
   end?: StepEndEvent;
   liveCalls: Map<string, ActivityToolCall>;
+  /** The For each or Parallel step that ran this one, and in which branch. */
+  forEach?: string;
+  parallel?: string;
+  branch?: number;
+  label?: string;
 }
 
 const KNOWN_TYPES = new Set([
@@ -194,6 +255,8 @@ const KNOWN_TYPES = new Set([
   'step.writing',
   'step.call',
   'step.end',
+  'step.branch',
+  'step.sources',
   'turn.end',
 ]);
 
@@ -271,6 +334,9 @@ export function reduceActivity(
   const steps: StepRecord[] = [];
   const byId = new Map<string, StepRecord>();
   let turnEnd: Extract<ActivityEvent, { type: 'turn.end' }> | undefined;
+  const branchEnds: StepBranchEvent[] = [];
+  /** "<For each>#<branch>" -> the run's index for each index the branch reported. */
+  const renumbers = new Map<string, Record<string, number>>();
   let lastAt = 0;
 
   const stepFor = (
@@ -288,12 +354,24 @@ export function reduceActivity(
     }
     return step;
   };
+  const place = (
+    step: StepRecord,
+    event: Extract<ActivityEvent, { type: 'step.start' | 'step.end' }>
+  ) => {
+    step.forEach = step.forEach ?? event.forEach;
+    step.parallel = step.parallel ?? event.parallel;
+    step.branch = step.branch ?? event.branch;
+    step.label = step.label ?? event.label;
+  };
 
   for (const event of log) {
     if (typeof event.at === 'number') lastAt = Math.max(lastAt, event.at);
     switch (event.type) {
       case 'step.start':
-        stepFor(event.id, event.kind, event.node, event.name, event.at);
+        place(
+          stepFor(event.id, event.kind, event.node, event.name, event.at),
+          event
+        );
         break;
       case 'step.progress': {
         const step = byId.get(event.id);
@@ -332,10 +410,17 @@ export function reduceActivity(
           startAt
         );
         step.end = event;
+        place(step, event);
         if (event.first_token_ms != null)
           step.firstTokenMs = event.first_token_ms;
         break;
       }
+      case 'step.branch':
+        branchEnds.push(event);
+        break;
+      case 'step.sources':
+        renumbers.set(`${event.node}#${event.branch}`, event.renumber ?? {});
+        break;
       case 'turn.end':
         turnEnd = event;
         break;
@@ -376,19 +461,26 @@ export function reduceActivity(
     citedIndices ? citedIndices.has(index) : null;
 
   // Pair each tools step with the requests of the llm step that asked for it.
+  // Branches run side by side, so each pairs within its own branch.
   const requestsFor = new Map<string, ActivityToolRequest[]>();
-  let pending: ActivityToolRequest[] = [];
+  const pending = new Map<string, ActivityToolRequest[]>();
+  const branchKey = (step: StepRecord) =>
+    `${step.forEach ?? step.parallel ?? ''}#${step.branch ?? ''}`;
   for (const step of steps) {
     if (step.kind === 'llm' && step.end?.outcome === 'tool_calls') {
-      pending = step.end.tool_calls ?? [];
+      pending.set(branchKey(step), step.end.tool_calls ?? []);
     } else if (step.kind === 'tools') {
-      requestsFor.set(step.id, pending);
-      pending = [];
+      requestsFor.set(step.id, pending.get(branchKey(step)) ?? []);
+      pending.delete(branchKey(step));
     }
   }
 
   const callsOf = (step: StepRecord): ActivityCallView[] => {
     const status = stepStatus(step);
+    const renumber = step.forEach
+      ? renumbers.get(`${step.forEach}#${step.branch}`)
+      : undefined;
+    const indexOf = (index: number) => renumber?.[String(index)] ?? index;
     const requests = requestsFor.get(step.id) ?? [];
     const purposeOf = (id?: string) =>
       str(requests.find(r => r.id === id)?.args?.purpose);
@@ -410,8 +502,9 @@ export function reduceActivity(
           error: str(call.error),
           sources: (call.sources ?? []).map(source => ({
             ...source,
+            index: indexOf(source.index),
             domain: domainOf(source.url),
-            cited: isCited(source.index),
+            cited: isCited(indexOf(source.index)),
             stepId: step.id,
             callSeq: seq,
             query,
@@ -452,8 +545,43 @@ export function reduceActivity(
     .find(
       s =>
         s.kind === 'llm' &&
+        !s.forEach &&
         (s.end?.outcome === 'answer' || s.end?.outcome === 'structured')
     );
+
+  // The tool loop shown round by round: one step made every model call.
+  const topLlm = steps.filter(
+    s => s.kind === 'llm' && !s.forEach && !s.parallel
+  );
+  const loopNode =
+    options.rounds &&
+    topLlm.length > 0 &&
+    topLlm.every(s => s.node === topLlm[0].node) &&
+    topLlm.some(
+      s =>
+        s.end?.round != null &&
+        (s.end.round >= 2 || s.end.outcome === 'tool_calls')
+    )
+      ? topLlm[0].node
+      : undefined;
+  const roundOfStep = new Map<string, number>();
+  let maxRounds: number | null = null;
+  if (loopNode) {
+    let last = 0;
+    let pendingRound: number | null = null;
+    for (const step of steps) {
+      if (step.forEach || step.parallel) continue;
+      if (step.kind === 'llm' && step.node === loopNode) {
+        last = step.end?.round ?? last + 1;
+        if (step.end?.maxRounds != null) maxRounds = step.end.maxRounds;
+        roundOfStep.set(step.id, last);
+        pendingRound = step.end?.outcome === 'tool_calls' ? last : null;
+      } else if (step.kind === 'tools' && pendingRound != null) {
+        roundOfStep.set(step.id, pendingRound);
+        pendingRound = null;
+      }
+    }
+  }
 
   // ----- beats, evidence, totals ---------------------------------------------
   const beats: ActivityBeat[] = [];
@@ -466,6 +594,8 @@ export function reduceActivity(
   let searchMax: number | null = null;
   let toolRounds = 0;
   let sawTools = false;
+  /** Each For each step's one beat, in place of its branches' steps. */
+  const flows = new Map<string, Extract<ActivityBeat, { type: 'branches' }>>();
 
   for (const step of steps) {
     const st = stepStatus(step);
@@ -482,6 +612,20 @@ export function reduceActivity(
         response: end.developer.response_excerpt,
       });
     }
+    if (step.forEach && !flows.has(step.forEach)) {
+      const beat = {
+        type: 'branches' as const,
+        id: step.forEach,
+        status: st,
+        durationMs: null,
+        node: step.forEach,
+        name: step.name,
+        rows: [],
+      };
+      flows.set(step.forEach, beat);
+      beats.push(beat);
+    }
+    if (step.forEach && step.kind !== 'tools') continue;
 
     if (step.kind === 'memory') {
       const counts = end?.counts ?? { core: 0, recalled: 0 };
@@ -544,21 +688,9 @@ export function reduceActivity(
         ? sources.filter(s => s.cited).length
         : null;
       const family = toolFamily(calls.map(c => c.name));
-      beats.push({
-        type: 'tools',
-        id: step.id,
-        status: st,
-        durationMs,
-        family,
-        calls,
-        found: sources.length,
-        cited: citedCount,
-        budget: end?.budget,
-        todos: end?.todos,
-      });
       evidence.push({
         stepId: step.id,
-        beatId: step.id,
+        beatId: step.forEach ?? step.id,
         family,
         status: st,
         durationMs,
@@ -572,6 +704,19 @@ export function reduceActivity(
         ),
         found: sources.length,
         cited: citedCount,
+      });
+      if (step.forEach) continue;
+      beats.push({
+        type: 'tools',
+        id: step.id,
+        status: st,
+        durationMs,
+        family,
+        calls,
+        found: sources.length,
+        cited: citedCount,
+        budget: end?.budget,
+        todos: end?.todos,
       });
       continue;
     }
@@ -633,7 +778,8 @@ export function reduceActivity(
         status: st,
         durationMs,
         name: step.name,
-        summary: str(end.summary),
+        summary: end.route ? undefined : str(end.summary),
+        route: end.route,
       });
       continue;
     }
@@ -644,6 +790,7 @@ export function reduceActivity(
         status: st,
         durationMs,
         name: step.name,
+        route: end.route,
       });
       continue;
     }
@@ -654,6 +801,120 @@ export function reduceActivity(
       durationMs,
       name: step.name,
     });
+  }
+
+  const until = status === 'live' ? nowMs! : (totalMs ?? lastAt);
+  let branchCount = 0;
+  flows.forEach((beat, node) => {
+    const inner = steps.filter(s => s.forEach === node);
+    const ends = branchEnds.filter(e => e.node === node);
+    const rows = new Map<
+      number,
+      ActivityBranchRow & { start: number | null; endAt?: number | null }
+    >();
+    inner.forEach(s => {
+      const n = s.branch ?? 0;
+      const row = rows.get(n) ?? {
+        branch: n,
+        label: s.label ?? '',
+        status: openStatus,
+        durationMs: null,
+        start: s.startAt,
+      };
+      if (s.startAt != null && (row.start == null || s.startAt < row.start))
+        row.start = s.startAt;
+      row.label = row.label || s.label || '';
+      rows.set(n, row);
+    });
+    ends.forEach(e => {
+      const row = rows.get(e.branch) ?? {
+        branch: e.branch,
+        label: e.label,
+        status: openStatus,
+        durationMs: null,
+        start: e.at != null ? e.at - e.duration_ms : null,
+      };
+      row.label = e.label || row.label;
+      row.status = e.status === 'ok' ? 'done' : 'failed';
+      row.durationMs = e.duration_ms;
+      row.error = str(e.error);
+      row.endAt = e.at;
+      rows.set(e.branch, row);
+    });
+    const list = Array.from(rows.values()).sort((a, b) => a.branch - b.branch);
+    list.forEach(row => {
+      if (row.endAt === undefined && row.start != null)
+        row.durationMs = Math.max(0, until - row.start);
+    });
+    const allEnded = list.length > 0 && list.every(r => r.endAt !== undefined);
+    const lastInner = Math.max(...inner.map(s => steps.indexOf(s)));
+    const later = steps.slice(lastInner + 1).some(s => !s.forEach);
+    beat.name = ends[0]?.name ?? beat.name;
+    beat.status =
+      allEnded && (status !== 'live' || later)
+        ? list.every(r => r.status === 'failed')
+          ? 'failed'
+          : 'done'
+        : openStatus;
+    const starts = list.flatMap(r => (r.start != null ? [r.start] : []));
+    const endAts = list.flatMap(r => (r.endAt != null ? [r.endAt] : []));
+    const finish =
+      beat.status === 'running' || endAts.length === 0
+        ? until
+        : Math.max(...endAts);
+    beat.durationMs =
+      starts.length > 0 ? Math.max(0, finish - Math.min(...starts)) : null;
+    beat.rows = list.map(({ start: _s, endAt: _e, ...row }) => row);
+    branchCount += list.length;
+  });
+
+  let rounds: ActivityView['rounds'];
+  if (loopNode) {
+    beats.forEach(beat => {
+      const round = roundOfStep.get(beat.id.replace(/#read$/, ''));
+      if (round != null) beat.inRound = round;
+    });
+    const numbers = Array.from(new Set(beats.flatMap(b => b.inRound ?? [])));
+    const used = Math.max(0, ...numbers);
+    const queriesOf = (round: number) =>
+      beats.flatMap(b =>
+        b.type === 'tools' && b.inRound === round
+          ? b.calls.flatMap(c =>
+              c.query && (b.family === 'search' || b.family === 'knowledge')
+                ? [{ name: c.name, query: c.query }]
+                : []
+            )
+          : []
+      );
+    const firstWrapUp = numbers.find(
+      r => maxRounds != null && r >= maxRounds - WRAP_UP_ROUNDS && r < maxRounds
+    );
+    const answerRound = finalAnswer
+      ? roundOfStep.get(finalAnswer.id)
+      : undefined;
+    rounds = {
+      used,
+      max: maxRounds,
+      hitCap: maxRounds != null && used >= maxRounds,
+      marks: numbers.map(round => {
+        const tags: ActivityRoundTag[] = [];
+        const earlier = numbers
+          .filter(r => r < round)
+          .flatMap(r => queriesOf(r));
+        const before = queriesOf(round - 1);
+        if (
+          queriesOf(round).some(
+            q =>
+              before.some(p => p.name === q.name) &&
+              !earlier.some(p => p.name === q.name && p.query === q.query)
+          )
+        )
+          tags.push('betterQuery');
+        if (round === firstWrapUp) tags.push('wrapUp');
+        if (maxRounds != null && round >= maxRounds) tags.push('lastRound');
+        return { round, tags, answer: round === answerRound };
+      }),
+    };
   }
 
   const cited = citedIndices
@@ -713,6 +974,8 @@ export function reduceActivity(
     current:
       status === 'live' ? currentOf(steps, stepStatus, callsOf) : undefined,
     answering: status === 'live' && isAnswering(steps, finalAnswer),
+    rounds,
+    branches: branchCount,
   };
 }
 

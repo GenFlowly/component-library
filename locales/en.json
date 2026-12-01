@@ -280,7 +280,14 @@
         "sourcesCited_one": "{{count}} source, {{cited}} cited",
         "sourcesCited_other": "{{count}} sources, {{cited}} cited",
         "show": "Show agent activity",
-        "hide": "Hide agent activity"
+        "hide": "Hide agent activity",
+        "roundsOf_one": "{{count}} round of {{max}}",
+        "roundsOf_other": "{{count}} rounds of {{max}}",
+        "rounds_one": "{{count}} round",
+        "rounds_other": "{{count}} rounds",
+        "hitCap": "hit the round cap",
+        "branches_one": "{{count}} branch",
+        "branches_other": "{{count}} parallel branches"
       },
       "current": {
         "memory": "recalling what it knows about you",
@@ -299,7 +306,10 @@
         "sourcesCited": "{{count}} cited",
         "sourcesPending": "cited when answered",
         "memories": "Memories",
-        "memoriesSplit": "{{recalled}} recalled · {{core}} core"
+        "memoriesSplit": "{{recalled}} recalled · {{core}} core",
+        "rounds": "Rounds",
+        "roundsOf": "{{used}} of {{max}}",
+        "branches": "Branches"
       },
       "phase": {
         "setup": "Setup",
@@ -361,7 +371,11 @@
         "stoppedWriting": "Stopped while writing",
         "stoppedThinking": "Stopped while thinking",
         "failedWriting": "Failed while writing",
-        "failedThinking": "Failed while thinking"
+        "failedThinking": "Failed while thinking",
+        "routed": "{{name}} · {{value}}",
+        "branches_one": "{{name}} · {{count}} branch",
+        "branches_other": "{{name}} · {{count}} branches",
+        "branchesRunning": "{{name}} · {{done}} of {{count}} done"
       },
       "call": {
         "results_one": "{{count}} result",
@@ -418,6 +432,18 @@
         "fileWrite": "file write",
         "fileList": "file list",
         "pdf": "PDF creation"
+      },
+      "round": {
+        "label": "Round {{round}} of {{max}}",
+        "labelNoMax": "Round {{round}}",
+        "answer": "Answer",
+        "betterQuery": "searched again with a better query",
+        "wrapUp": "told to wrap up",
+        "lastRound": "last round · no tools"
+      },
+      "branch": {
+        "running": "running",
+        "failed": "failed"
       }
     },
     "learnedMemory": {

@@ -42,6 +42,7 @@ import {
   uniqueStepName,
 } from './stepChoices';
 import { EditorDockContext } from './editorDock';
+import type { AgentRun } from './stepRuns';
 import { newFlow } from './flowModel';
 import type { LlmStepLabels } from './LlmStepSettings';
 import type { ReadableKeys } from './variables';
@@ -84,6 +85,8 @@ export interface AgentEditorLabels {
   issuesTitle: string;
   collapseRail: string;
   expandRail: string;
+  showingRun: string;
+  hideRun: string;
 }
 
 export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
@@ -120,6 +123,8 @@ export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
   issuesTitle: 'Fix these to save',
   collapseRail: 'Collapse sidebar',
   expandRail: 'Expand sidebar',
+  showingRun: 'Showing {run}',
+  hideRun: 'Hide {run}',
 };
 
 export interface AgentEditorProps {
@@ -164,6 +169,14 @@ export interface AgentEditorProps {
   /** The account's helper library, for the cards under an LLM step's Helpers switch. */
   helperLibrary?: HelperLibrary;
   graphLabels?: Partial<GraphEditorLabels>;
+  /** The Try it pane, at the top of the Steps view's right dock. */
+  tryIt?: ReactNode;
+  /** A test run the Steps view shows on its steps. */
+  run?: AgentRun | null;
+  /** The shown run's name ("Run 2"), for the bar's "Showing Run 2". */
+  runName?: string;
+  /** Stops showing the run on the steps. */
+  onHideRun?: () => void;
   'data-testid'?: string;
 }
 
@@ -212,6 +225,10 @@ export default function AgentEditor({
   codeLabels,
   defaultView = 'steps',
   banner,
+  tryIt,
+  run,
+  runName,
+  onHideRun,
   labels: labelsProp,
   stepsLabels,
   llmStepLabels,
@@ -554,6 +571,26 @@ export default function AgentEditor({
               />
             ))}
           </div>
+          {run && runName && view === 'steps' && (
+            <span
+              className={styles.showingRun}
+              data-testid={`${testId}-showing-run`}
+            >
+              {labels.showingRun.replace('{run}', runName)}
+              {onHideRun && (
+                <button
+                  type="button"
+                  className={styles.hideRun}
+                  aria-label={labels.hideRun.replace('{run}', runName)}
+                  title={labels.hideRun.replace('{run}', runName)}
+                  onClick={onHideRun}
+                  data-testid={`${testId}-hide-run`}
+                >
+                  <Icon src={ICONS.CLOSE} size={10} />
+                </button>
+              )}
+            </span>
+          )}
           <span className={styles.spacer} />
           <div className={styles.actions}>
             {!readOnly && (
@@ -673,6 +710,7 @@ export default function AgentEditor({
                 llmStepLabels={llmStepLabels}
                 readableKeys={readableKeys}
                 helperLibrary={helperLibrary}
+                run={run}
                 data-testid={`${testId}-steps`}
               />
             </EditorDockContext.Provider>
@@ -746,7 +784,9 @@ export default function AgentEditor({
           ref={setDock}
           className={view === 'code' ? styles.codeDock : styles.dock}
           data-testid={`${testId}-dock`}
-        />
+        >
+          {view === 'steps' && tryIt}
+        </aside>
       )}
     </div>
   );

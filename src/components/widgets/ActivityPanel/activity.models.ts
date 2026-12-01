@@ -75,7 +75,26 @@ export interface TurnStartEvent extends ActivityEventBase {
   type: 'turn.start';
 }
 
-export interface StepStartEvent extends ActivityEventBase {
+/** Where a step ran when a flow step ran it: a For each or a Parallel branch. */
+export interface ActivityStepPlace {
+  /** The For each step whose branch ran this step. */
+  forEach?: string;
+  /** The Parallel step whose branch ran this step. */
+  parallel?: string;
+  /** 1-based branch index. */
+  branch?: number;
+  /** The For each item's label, e.g. "OpenAI · gpt-5.4-nano". */
+  label?: string;
+}
+
+/** The value a step routed by, and the step (or "End") the run went on to. */
+export interface ActivityRoute {
+  key: string;
+  value: string;
+  to: string;
+}
+
+export interface StepStartEvent extends ActivityEventBase, ActivityStepPlace {
   type: 'step.start';
   id: string;
   kind: ActivityStepKind;
@@ -113,7 +132,7 @@ export interface StepCallEvent extends ActivityEventBase {
   call: ActivityToolCall;
 }
 
-export interface StepEndEvent extends ActivityEventBase {
+export interface StepEndEvent extends ActivityEventBase, ActivityStepPlace {
   type: 'step.end';
   id: string;
   kind: ActivityStepKind;
@@ -134,10 +153,43 @@ export interface StepEndEvent extends ActivityEventBase {
   summary?: string;
   /** llm; present only for the turn's author */
   developer?: { prompt_excerpt?: string; response_excerpt?: string };
+  /** llm, a step that calls tools: its 1-based round and the round cap. */
+  round?: number;
+  maxRounds?: number | null;
+  /** llm, a step that routes by a value. */
+  route?: ActivityRoute;
+  error?: string;
   /** tools */
   calls?: ActivityToolCall[];
   budget?: { used: number; max: number };
   todos?: TodoItem[];
+}
+
+/** One finished branch of a For each step. */
+export interface StepBranchEvent extends ActivityEventBase {
+  type: 'step.branch';
+  /** The For each step. */
+  node: string;
+  name: string;
+  /** 1-based branch index. */
+  branch: number;
+  label: string;
+  status: 'ok' | 'failed';
+  duration_ms: number;
+  error?: string;
+}
+
+/**
+ * Once every branch is done, a For each step numbers each branch's sources
+ * after the earlier branches'. `renumber` maps the indices one branch's
+ * steps reported to the run's.
+ */
+export interface StepSourcesEvent extends ActivityEventBase {
+  type: 'step.sources';
+  node: string;
+  name: string;
+  branch: number;
+  renumber: Record<string, number>;
 }
 
 export interface TurnEndEvent extends ActivityEventBase {
@@ -156,4 +208,6 @@ export type ActivityEvent =
   | StepWritingEvent
   | StepCallEvent
   | StepEndEvent
+  | StepBranchEvent
+  | StepSourcesEvent
   | TurnEndEvent;

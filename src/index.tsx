@@ -269,6 +269,22 @@ export type {
   AgentCodeViewProps,
 } from './components/widgets/AgentStepsWidget/AgentCodeView';
 export { graphFromSpec } from './components/widgets/AgentStepsWidget/agentSpec';
+export {
+  default as AgentTryIt,
+  DEFAULT_TRY_IT_LABELS,
+} from './components/widgets/AgentStepsWidget/AgentTryIt';
+export type {
+  AgentTryItProps,
+  TryItLabels,
+  TryItRun,
+  TryItRunStatus,
+} from './components/widgets/AgentStepsWidget/AgentTryIt';
+export { stepRunsOf } from './components/widgets/AgentStepsWidget/stepRuns';
+export type {
+  AgentRun,
+  StepRun,
+  StepRuns,
+} from './components/widgets/AgentStepsWidget/stepRuns';
 export type {
   AgentSpecApi,
   SpecCheck,
@@ -477,8 +493,15 @@ export type {
   ActivityEvidenceGroup,
   ActivitySourceView,
   ActivityCallView,
+  ActivityBranchRow,
+  ActivityRoundMark,
+  ActivityRoundTag,
   ReduceOptions,
   ActivityEvent,
+  ActivityStepPlace,
+  ActivityRoute,
+  StepBranchEvent,
+  StepSourcesEvent,
   ActivityStepKind,
   ActivityLlmOutcome,
   ActivityCallMode,

@@ -17,6 +17,9 @@ export type {
   ActivityEvidenceGroup,
   ActivitySourceView,
   ActivityCallView,
+  ActivityBranchRow,
+  ActivityRoundMark,
+  ActivityRoundTag,
   ReduceOptions,
 } from './activity.reduce';
 export { formatDuration, formatSourceDate, domainOf } from './activity.format';

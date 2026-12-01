@@ -69,6 +69,10 @@ import {
   variableLabel,
 } from './variables';
 import type { HelperLibrary } from './helperLibrary';
+import { Check } from 'lucide-react';
+import { formatDuration } from '../ActivityPanel/activity.format';
+import type { ActivityBranchRow } from '../ActivityPanel/activity.reduce';
+import { AgentRun, RoundSpan, StepRun, stepRunsOf } from './stepRuns';
 
 export interface AgentStepsLabels {
   start: string;
@@ -140,6 +144,34 @@ export interface AgentStepsLabels {
   forEachSummary: string;
   loopSummary: string;
   unknownType: string;
+  runRunning: string;
+  runStopped: string;
+  runFailed: string;
+  runRounds: string;
+  runBranches: string;
+  runBranchesRunning: string;
+  runBranchesSummary: string;
+  runRouted: string;
+  runWroteAnswer: string;
+  runTaken: string;
+  runNotTaken: string;
+  runAnswered: string;
+  runAnsweredSources: string;
+  runWaiting: string;
+  runWaitingAnswer: string;
+  runRound: string;
+  runRoundSpan: string;
+  runKind: Record<RoundSpan['kind'], string>;
+  runWrapUp: string;
+  runLastRound: string;
+  runCalls: string;
+  runCallCount: string;
+  runOneCall: string;
+  runResults: string;
+  runAnswerSources: string;
+  runAnswerNoSources: string;
+  runBetterQuery: string;
+  runHitCap: string;
 }
 
 export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
@@ -218,6 +250,44 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   forEachSummary: 'Once per item · {count} steps inside',
   loopSummary: 'Up to {count} passes',
   unknownType: 'Unknown step type: {type}',
+  runRunning: 'running',
+  runStopped: 'stopped',
+  runFailed: 'failed',
+  runRounds: '{used} of {max} rounds',
+  runBranches: '{done} of {count}',
+  runBranchesRunning: '{done} of {count} done',
+  runBranchesSummary: '{count} branches in parallel',
+  runRouted: '{key} = {value}',
+  runWroteAnswer: 'Wrote the answer',
+  runTaken: 'Taken',
+  runNotTaken: 'Not taken',
+  runAnswered: 'Answered',
+  runAnsweredSources: 'Answered · {count} sources, {cited} cited',
+  runWaiting: 'Waiting',
+  runWaitingAnswer: 'Waiting for the answer',
+  runRound: '{round} of {max}',
+  runRoundSpan: '{first}–{last} of {max}',
+  runKind: {
+    search: 'Web search',
+    knowledge: 'Knowledge',
+    subagent: 'Helpers',
+    plan: 'Plan',
+    files: 'Files',
+    other: 'Tools',
+    answer: 'Answer',
+    thinking: 'Thinking',
+  },
+  runWrapUp: 'Told to wrap up',
+  runLastRound: 'Last round · no tools',
+  runCalls: '{count} calls · {results} results',
+  runCallCount: '{count} calls',
+  runOneCall: '1 call',
+  runResults: '{count} results',
+  runAnswerSources: '{count} sources, {cited} cited',
+  runAnswerNoSources: 'answered',
+  runBetterQuery: 'Round {round} searched again with a better query.',
+  runHitCap:
+    'Reached the round cap. The last round ran without tools and answered with what it had.',
 };
 
 export interface AgentStepsProps {
@@ -243,6 +313,12 @@ export interface AgentStepsProps {
   readableKeys?: ReadableKeys;
   /** The account's helper library, for the cards under an LLM step's Helpers switch. */
   helperLibrary?: HelperLibrary;
+  /**
+   * A test run to show on the steps: the steps that ran light up with their
+   * time, a For each lists its branches, a route marks the way taken, and the
+   * step that wrote the answer shows it.
+   */
+  run?: AgentRun | null;
   'data-testid'?: string;
 }
 
@@ -505,6 +581,7 @@ export default function AgentSteps({
   llmStepLabels,
   readableKeys,
   helperLibrary,
+  run,
   'data-testid': testId = 'agent-steps',
 }: AgentStepsProps): React.ReactElement {
   const labels = useMemo(
@@ -517,6 +594,10 @@ export default function AgentSteps({
     return (nodeType: string) => byType.get(nodeType);
   }, [typeInfos]);
   const layout = useMemo(() => buildSteps(graph), [graph]);
+  const runs = useMemo(
+    () => (run ? stepRunsOf(run, layout.toolsOf) : null),
+    [run, layout.toolsOf]
+  );
   const nodeById = useMemo(
     () => new Map(graph.nodes.map(n => [n.nodeId, n])),
     [graph.nodes]
@@ -678,19 +759,21 @@ export default function AgentSteps({
     const info = infoOf(node.nodeType);
     const color = colorForNodeType(node.nodeType, info);
     const open = expandedId === id && !readOnly;
-    const summary = summaryOf(
-      node,
-      info,
-      (layout.toolsOf[id] ?? []).flatMap(t => nodeById.get(t) ?? []),
-      graph.maxIterations,
-      isAnsweringStep(graph, id),
-      labels
-    );
+    const ran = runs?.steps[id];
+    const waiting = !!runs && !ran && runs.status === 'live';
+    const summary = ran
+      ? (runSummary(ran) ?? configSummary(node, info, id))
+      : waiting
+        ? labels.runWaiting
+        : configSummary(node, info, id);
     return (
       <section
-        className={`${styles.card} ${info ? '' : styles.cardUnknown}`}
+        className={`${styles.card} ${info ? '' : styles.cardUnknown} ${
+          ran?.status === 'running' ? styles.cardRunning : ''
+        } ${waiting ? styles.cardWaiting : ''}`}
         style={{ '--step-color': color } as React.CSSProperties}
         data-testid={`${testId}-step-${id}`}
+        data-run={ran?.status ?? (waiting ? 'waiting' : undefined)}
       >
         <div className={styles.cardHeader}>
           <button
@@ -714,6 +797,7 @@ export default function AgentSteps({
                 {withTags(summary)}
               </span>
             </span>
+            {ran && runChip(ran, id)}
             {!readOnly && (
               <Icon
                 src={ICONS.ALT_ARROW_RIGHT}
@@ -782,6 +866,8 @@ export default function AgentSteps({
           </div>
         ))}
         {FLOW_NODE_TYPES.includes(node.nodeType) && flowBody(node)}
+        {ran?.roundSpans && roundStrip(id, ran.roundSpans, ran.rounds?.max)}
+        {ran?.answered && topLevel && answerBox(id)}
         {open && (
           <div className={styles.cardBody}>
             {info?.kind === 'llm' ? (
@@ -807,6 +893,218 @@ export default function AgentSteps({
       </section>
     );
   };
+
+  const configSummary = (
+    node: AgentGraphNode,
+    info: NodeTypeInfo | undefined,
+    id: string
+  ) =>
+    summaryOf(
+      node,
+      info,
+      (layout.toolsOf[id] ?? []).flatMap(t => nodeById.get(t) ?? []),
+      graph.maxIterations,
+      isAnsweringStep(graph, id),
+      labels
+    );
+
+  /** What a step that ran did, in place of its settings' summary. */
+  const runSummary = (ran: StepRun): string | undefined => {
+    if (ran.branches) {
+      const done = ran.branches.filter(b => b.status === 'done').length;
+      return ran.status === 'running'
+        ? fill(labels.runBranchesRunning, {
+            done,
+            count: ran.branches.length,
+          })
+        : fill(labels.runBranchesSummary, { count: ran.branches.length });
+    }
+    if (ran.route)
+      return fill(labels.runRouted, {
+        key: ran.route.key,
+        value: ran.route.value,
+      });
+    if (ran.answered) return labels.runWroteAnswer;
+    return undefined;
+  };
+
+  /** "✓ 4 of 40 rounds · 9.6s", "✓ 2 of 2 · 6.7s", or the step running. */
+  const runChip = (ran: StepRun, id: string) => {
+    const parts: string[] = [];
+    if (ran.branches)
+      parts.push(
+        fill(labels.runBranches, {
+          done: ran.branches.filter(b => b.status === 'done').length,
+          count: ran.branches.length,
+        })
+      );
+    else if (ran.rounds && ran.rounds.used >= 2 && ran.rounds.max != null)
+      parts.push(
+        fill(labels.runRounds, {
+          used: ran.rounds.used,
+          max: ran.rounds.max,
+        })
+      );
+    if (ran.status === 'running' && !ran.branches)
+      parts.push(labels.runRunning);
+    if (ran.status === 'stopped') parts.push(labels.runStopped);
+    if (ran.status === 'failed') parts.push(labels.runFailed);
+    const time = formatDuration(ran.durationMs);
+    if (time) parts.push(time);
+    return (
+      <span
+        className={`${styles.runChip} ${styles[`runChip-${ran.status}`] ?? ''}`}
+        data-testid={`${testId}-run-${id}`}
+      >
+        {ran.status === 'running' ? (
+          <span className={styles.runSpinner} aria-hidden="true" />
+        ) : ran.status === 'done' ? (
+          <Check size={12} strokeWidth={3} aria-hidden="true" />
+        ) : null}
+        {parts.join(' · ')}
+      </span>
+    );
+  };
+
+  /** The run's answer, under the step that wrote it. */
+  const answerBox = (id: string) =>
+    run?.answer ? (
+      <div
+        className={styles.runAnswer}
+        data-testid={`${testId}-run-answer-${id}`}
+      >
+        {run.answer}
+      </div>
+    ) : null;
+
+  /** A loop's rounds in a run, box by box: "1 of 40 · Knowledge · 2 results → …". */
+  const roundStrip = (
+    id: string,
+    spans: RoundSpan[],
+    max: number | null | undefined
+  ) => {
+    const of = (span: RoundSpan) =>
+      span.first === span.last
+        ? fill(labels.runRound, { round: span.first, max: max ?? '?' })
+        : fill(labels.runRoundSpan, {
+            first: span.first,
+            last: span.last,
+            max: max ?? '?',
+          });
+    const title = (span: RoundSpan) =>
+      span.tags.includes('lastRound')
+        ? labels.runLastRound
+        : span.tags.includes('wrapUp')
+          ? labels.runWrapUp
+          : span.calls > 1 && span.first === span.last
+            ? `${labels.runKind[span.kind]} ×${span.calls}`
+            : labels.runKind[span.kind];
+    const detail = (span: RoundSpan) => {
+      if (span.kind === 'answer')
+        return span.results > 0 && span.cited != null
+          ? fill(labels.runAnswerSources, {
+              count: span.results,
+              cited: span.cited,
+            })
+          : labels.runAnswerNoSources;
+      if (span.kind === 'thinking') return '';
+      const found = span.kind === 'search' || span.kind === 'knowledge';
+      const what = found
+        ? span.first !== span.last
+          ? fill(labels.runCalls, { count: span.calls, results: span.results })
+          : fill(labels.runResults, { count: span.results })
+        : span.calls === 1
+          ? labels.runOneCall
+          : fill(labels.runCallCount, { count: span.calls });
+      // A tagged box names the tag; its line says what the round did.
+      return span.tags.includes('wrapUp') || span.tags.includes('lastRound')
+        ? `${labels.runKind[span.kind]} · ${what}`
+        : what;
+    };
+    const better = spans.find(span => span.tags.includes('betterQuery'));
+    const capped = spans.some(span => span.tags.includes('lastRound'));
+    return (
+      <div className={styles.runRounds} data-testid={`${testId}-rounds-${id}`}>
+        <div className={styles.runRoundRow}>
+          {spans.map((span, i) => (
+            <React.Fragment key={span.first}>
+              {i > 0 && (
+                <span className={styles.runRoundArrow} aria-hidden="true">
+                  →
+                </span>
+              )}
+              <div
+                className={`${styles.runRound} ${
+                  span.tags.includes('lastRound')
+                    ? styles.runRoundLast
+                    : span.tags.includes('wrapUp')
+                      ? styles.runRoundWrapUp
+                      : ''
+                } ${span.status === 'running' ? styles.runRoundRunning : ''}`}
+                data-testid={`${testId}-round-${id}-${span.first}`}
+              >
+                <span className={styles.runRoundHead}>
+                  <span className={styles.runRoundOf}>{of(span)}</span>
+                  <span className={styles.runRoundTitle}>{title(span)}</span>
+                </span>
+                <span className={styles.runRoundDetail}>{detail(span)}</span>
+              </div>
+            </React.Fragment>
+          ))}
+        </div>
+        {(better || capped) && (
+          <div className={styles.runRoundNote}>
+            {[
+              better && fill(labels.runBetterQuery, { round: better.first }),
+              capped && labels.runHitCap,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  /** A For each step's branches in a run: one row per item, with its time. */
+  const branchRows = (id: string, rows: ActivityBranchRow[]) => (
+    <div
+      className={styles.runBranches}
+      data-testid={`${testId}-branches-${id}`}
+    >
+      {rows.map(row => (
+        <div
+          key={row.branch}
+          className={`${styles.runBranch} ${
+            row.status === 'running' ? styles.runBranchRunning : ''
+          }`}
+          data-testid={`${testId}-branch-${id}-${row.branch}`}
+          data-status={row.status}
+        >
+          {row.status === 'running' ? (
+            <span className={styles.runSpinner} aria-hidden="true" />
+          ) : row.status === 'done' ? (
+            <Check size={12} strokeWidth={3} aria-hidden="true" />
+          ) : (
+            <Icon src={ICONS.CLOSE} size={12} />
+          )}
+          <span className={styles.runBranchLabel}>{row.label}</span>
+          {row.status !== 'done' && (
+            <span className={styles.runBranchMeta}>
+              {row.status === 'running'
+                ? labels.runRunning
+                : row.status === 'failed'
+                  ? labels.runFailed
+                  : labels.runStopped}
+            </span>
+          )}
+          <span className={styles.runBranchMeta}>
+            {formatDuration(row.durationMs)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
 
   const stepSettings = (
     id: string,
@@ -888,6 +1186,7 @@ export default function AgentSteps({
       v => v.sourceType !== BUILTIN_SOURCE && v.key !== 'item'
     );
     const adding = addingItem?.flowId === id ? addingItem : null;
+    const flowRun = runs?.steps[id];
     const addItem = () => {
       if (!adding) return;
       const item = adding.vendor
@@ -902,6 +1201,23 @@ export default function AgentSteps({
       );
       setAddingItem(null);
     };
+    const joinLine = (
+      <div className={styles.joinLine}>
+        <span>
+          {from
+            ? labels.forEachJoinList
+            : fill(labels.forEachJoin, { count: (items ?? []).length })}
+        </span>
+        {saves && variableTag(saves, `${testId}-saves-${id}`)}
+      </div>
+    );
+    if (flowRun?.branches)
+      return (
+        <>
+          {branchRows(id, flowRun.branches)}
+          {joinLine}
+        </>
+      );
     return (
       <>
         <div className={styles.flowLine} data-testid={`${testId}-items-${id}`}>
@@ -1097,14 +1413,7 @@ export default function AgentSteps({
           </form>
         )}
         {innerList(id, chainsOf(node)[0] ?? [])}
-        <div className={styles.joinLine}>
-          <span>
-            {from
-              ? labels.forEachJoinList
-              : fill(labels.forEachJoin, { count: (items ?? []).length })}
-          </span>
-          {saves && variableTag(saves, `${testId}-saves-${id}`)}
-        </div>
+        {joinLine}
       </>
     );
   };
@@ -1251,82 +1560,115 @@ export default function AgentSteps({
       </>
     );
 
-  const routeBlock = (row: RouteRow) => (
-    <div className={styles.route} data-testid={`${testId}-route-${row.fromId}`}>
-      <div className={styles.routeHeader}>
-        <span>{labels.routeBy}</span>
-        {variableTag(row.conditionKey, `${testId}-route-key-${row.fromId}`)}
-      </div>
-      <div className={styles.lanes}>
-        {row.lanes.map(lane => (
-          <div
-            key={lane.label}
-            className={styles.lane}
-            data-testid={`${testId}-lane-${row.fromId}-${lane.label}`}
-          >
-            <div className={styles.laneLabel}>{laneLabel(row, lane.label)}</div>
-            {!lane.jumpsTo &&
-              addStep(
-                { at: 'lane', fromId: row.fromId, label: lane.label },
-                `lane-${row.fromId}-${lane.label}`
-              )}
-            {rowList(lane.rows, false)}
-            <div className={styles.laneEnd}>
-              {lane.jumpsTo
-                ? fill(labels.laneGoesTo, {
-                    name: nodeById.get(lane.jumpsTo)?.name ?? lane.jumpsTo,
-                  })
-                : lane.endsRun
-                  ? labels.laneEnds
-                  : labels.laneContinues}
-            </div>
-          </div>
-        ))}
-      </div>
-      {!readOnly && row.conditionType === 'value' && (
-        <div className={styles.routeFooter}>
-          {newRouteFor === row.fromId ? (
-            <form
-              className={styles.newRoute}
-              onSubmit={e => {
-                e.preventDefault();
-                onChange(addRoute(graph, row.fromId, newRouteName));
-                setNewRouteFor(null);
-                setNewRouteName('');
-              }}
-            >
-              <input
-                autoFocus
-                className={styles.newRouteInput}
-                value={newRouteName}
-                placeholder={labels.newRoutePlaceholder}
-                onChange={e => setNewRouteName(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Escape') setNewRouteFor(null);
-                }}
-                data-testid={`${testId}-new-route-${row.fromId}`}
-              />
-              <PillButton
-                label={labels.addRoute}
-                size="sm"
-                type="submit"
-                className={styles.compactButton}
-              />
-            </form>
-          ) : (
-            <PillButton
-              label={`+ ${labels.addRoute}`}
-              className={styles.compactButton}
-              variant="secondary"
-              size="sm"
-              onClick={() => setNewRouteFor(row.fromId)}
-              data-testid={`${testId}-add-route-${row.fromId}`}
-            />
-          )}
+  /** The lane a step's route took in the run, by its value (else Default). */
+  const takenLane = (row: RouteRow): string | undefined => {
+    const route = runs?.steps[row.fromId]?.route;
+    if (!route) return undefined;
+    return row.lanes.some(lane => lane.label === route.value)
+      ? route.value
+      : DEFAULT_ROUTE_LABEL;
+  };
+
+  const routeBlock = (row: RouteRow) => {
+    const taken = takenLane(row);
+    return (
+      <div
+        className={styles.route}
+        data-testid={`${testId}-route-${row.fromId}`}
+      >
+        <div className={styles.routeHeader}>
+          <span>{labels.routeBy}</span>
+          {variableTag(row.conditionKey, `${testId}-route-key-${row.fromId}`)}
         </div>
-      )}
-    </div>
-  );
+        <div className={styles.lanes}>
+          {row.lanes.map(lane => (
+            <div
+              key={lane.label}
+              className={`${styles.lane} ${
+                taken === undefined
+                  ? ''
+                  : taken === lane.label
+                    ? styles.laneTaken
+                    : styles.laneNotTaken
+              }`}
+              data-testid={`${testId}-lane-${row.fromId}-${lane.label}`}
+              data-taken={
+                taken === undefined ? undefined : String(taken === lane.label)
+              }
+            >
+              <div className={styles.laneLabel}>
+                {laneLabel(row, lane.label)}
+                {taken !== undefined && (
+                  <span className={styles.laneRun}>
+                    {taken === lane.label
+                      ? labels.runTaken
+                      : labels.runNotTaken}
+                  </span>
+                )}
+              </div>
+              {!lane.jumpsTo &&
+                addStep(
+                  { at: 'lane', fromId: row.fromId, label: lane.label },
+                  `lane-${row.fromId}-${lane.label}`
+                )}
+              {rowList(lane.rows, false)}
+              <div className={styles.laneEnd}>
+                {lane.jumpsTo
+                  ? fill(labels.laneGoesTo, {
+                      name: nodeById.get(lane.jumpsTo)?.name ?? lane.jumpsTo,
+                    })
+                  : lane.endsRun
+                    ? labels.laneEnds
+                    : labels.laneContinues}
+              </div>
+            </div>
+          ))}
+        </div>
+        {!readOnly && row.conditionType === 'value' && (
+          <div className={styles.routeFooter}>
+            {newRouteFor === row.fromId ? (
+              <form
+                className={styles.newRoute}
+                onSubmit={e => {
+                  e.preventDefault();
+                  onChange(addRoute(graph, row.fromId, newRouteName));
+                  setNewRouteFor(null);
+                  setNewRouteName('');
+                }}
+              >
+                <input
+                  autoFocus
+                  className={styles.newRouteInput}
+                  value={newRouteName}
+                  placeholder={labels.newRoutePlaceholder}
+                  onChange={e => setNewRouteName(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Escape') setNewRouteFor(null);
+                  }}
+                  data-testid={`${testId}-new-route-${row.fromId}`}
+                />
+                <PillButton
+                  label={labels.addRoute}
+                  size="sm"
+                  type="submit"
+                  className={styles.compactButton}
+                />
+              </form>
+            ) : (
+              <PillButton
+                label={`+ ${labels.addRoute}`}
+                className={styles.compactButton}
+                variant="secondary"
+                size="sm"
+                onClick={() => setNewRouteFor(row.fromId)}
+                data-testid={`${testId}-add-route-${row.fromId}`}
+              />
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const rowList = (rows: StepRow[], topLevel: boolean): React.ReactNode =>
     rows.map((row, index) => {
@@ -1355,6 +1697,13 @@ export default function AgentSteps({
       );
     });
 
+  // A step inside a route's lane is too narrow for the answer: it shows above End.
+  const answeredBy = Object.keys(runs?.steps ?? {}).find(
+    id => runs?.steps[id].answered
+  );
+  const answerAtEnd =
+    answeredBy !== undefined &&
+    !layout.rows.some(row => row.kind === 'step' && row.nodeId === answeredBy);
   const lastRow = layout.rows[layout.rows.length - 1];
   const endsAfterRoute = lastRow?.kind === 'route';
 
@@ -1374,9 +1723,32 @@ export default function AgentSteps({
           <span className={styles.line} aria-hidden="true" />
         </div>
       )}
-      <div className={styles.endRow}>
+      {answerAtEnd && answerBox(answeredBy!)}
+      <div className={styles.endRow} data-testid={`${testId}-end`}>
         <span className={styles.endBadge}>{labels.end}</span>
-        <span className={styles.rowText}>{labels.endText}</span>
+        <span className={styles.rowText}>
+          {runs?.status === 'live' ? labels.runWaitingAnswer : labels.endText}
+        </span>
+        {runs && runs.status !== 'live' && (
+          <span
+            className={`${styles.runChip} ${styles[`runChip-${runs.status}`] ?? ''}`}
+            data-testid={`${testId}-run-end`}
+          >
+            {runs.status === 'done' && (
+              <Check size={12} strokeWidth={3} aria-hidden="true" />
+            )}
+            {runs.status === 'done'
+              ? runs.sources.found > 0 && runs.sources.cited != null
+                ? fill(labels.runAnsweredSources, {
+                    count: runs.sources.found,
+                    cited: runs.sources.cited,
+                  })
+                : labels.runAnswered
+              : runs.status === 'failed'
+                ? labels.runFailed
+                : labels.runStopped}
+          </span>
+        )}
       </div>
       {layout.unplaced.length > 0 && (
         <div className={styles.unplaced} data-testid={`${testId}-unplaced`}>

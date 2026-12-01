@@ -15,8 +15,10 @@ import { ICONS } from '../../../constants/icons';
 import Chevron from '../../common/SidebarListPanel/Chevron';
 import {
   ActivityBeat,
+  ActivityBranchRow,
   ActivityCallView,
   ActivityPhaseId,
+  ActivityRoundMark,
   ActivityToolFamily,
   ActivityView,
 } from './activity.reduce';
@@ -61,6 +63,7 @@ function beatPhase(
     case 'tools':
       return 'search';
     case 'answer':
+    case 'branches':
       return 'answer';
     case 'plan':
       return beats.slice(0, index).some(b => b.type === 'tools')
@@ -100,24 +103,79 @@ export default function ActivityStory({
   const showPendingAnswer =
     isLive && !view.beats.some(b => b.type === 'answer');
 
+  const marks = new Map(
+    (view.rounds?.marks ?? []).map(mark => [mark.round, mark])
+  );
+
   return (
     <ol className={styles.timeline} data-testid="activity-story">
-      {view.beats.map((beat, i) => (
-        <BeatRow
-          key={beat.id}
-          beat={beat}
-          index={i}
-          view={view}
-          isLast={i === view.beats.length - 1 && !showPendingAnswer}
-          compact={!isLive}
-          barWidth={Math.round(((beat.durationMs ?? 0) / longest) * 60)}
-          elementId={`${idPrefix}-beat-${beat.id}`}
-          onShowEvidence={onShowEvidence}
-          focused={focusedBeatId === beat.id}
-        />
-      ))}
+      {view.beats.map((beat, i) => {
+        const mark =
+          beat.inRound != null && beat.inRound !== view.beats[i - 1]?.inRound
+            ? marks.get(beat.inRound)
+            : undefined;
+        return (
+          <React.Fragment key={beat.id}>
+            {mark && <RoundDivider mark={mark} max={view.rounds!.max} />}
+            <BeatRow
+              beat={beat}
+              index={i}
+              view={view}
+              isLast={i === view.beats.length - 1 && !showPendingAnswer}
+              compact={!isLive}
+              barWidth={Math.round(((beat.durationMs ?? 0) / longest) * 60)}
+              elementId={`${idPrefix}-beat-${beat.id}`}
+              onShowEvidence={onShowEvidence}
+              focused={focusedBeatId === beat.id}
+            />
+          </React.Fragment>
+        );
+      })}
       {showPendingAnswer && <PendingAnswer />}
     </ol>
+  );
+}
+
+const ROUND_TAGS = ['betterQuery', 'wrapUp', 'lastRound'] as const;
+
+/** "Round 6 of 8 · told to wrap up": where each round of the tool loop starts. */
+function RoundDivider({
+  mark,
+  max,
+}: {
+  mark: ActivityRoundMark;
+  max: number | null;
+}) {
+  const { t } = useTranslation();
+  const label =
+    max != null
+      ? t('conversation.activity.round.label', { round: mark.round, max })
+      : t('conversation.activity.round.labelNoMax', { round: mark.round });
+  const tags = ROUND_TAGS.filter(tag => mark.tags.includes(tag));
+  return (
+    <li
+      className={styles.roundDivider}
+      data-testid="activity-round"
+      data-round={mark.round}
+    >
+      <span className={styles.roundLabel}>
+        {label}
+        {mark.answer && !mark.tags.includes('lastRound')
+          ? ` · ${t('conversation.activity.round.answer')}`
+          : ''}
+      </span>
+      {tags.map(tag => (
+        <span
+          key={tag}
+          className={styles.roundTag}
+          data-testid={`activity-round-tag-${tag}`}
+        >
+          <Icon src={ICONS.REFRESH_ICON} size={11} />
+          {t(`conversation.activity.round.${tag}`)}
+        </span>
+      ))}
+      <span className={styles.roundRule} aria-hidden="true" />
+    </li>
   );
 }
 
@@ -181,6 +239,8 @@ function hasDetail(beat: ActivityBeat): boolean {
       return beat.calls.length > 0 || !!beat.todos?.length;
     case 'answer':
       return beat.citedSources.length > 0;
+    case 'branches':
+      return beat.rows.length > 0;
     default:
       return false;
   }
@@ -214,7 +274,9 @@ function BeatRow({
   const expandable = onDemand && hasDetail(beat);
   // Done turns collapse to one line per beat, except the answer, whose cited
   // sources tie the research to the reply.
-  const [open, setOpen] = useState(beat.type === 'answer');
+  const [open, setOpen] = useState(
+    beat.type === 'answer' || beat.type === 'branches'
+  );
   const showDetail = !onDemand || open || focused;
   const KindIcon = beatIcon(beat);
   const title = beatTitle(t, beat);
@@ -232,7 +294,11 @@ function BeatRow({
 
   const head = (
     <>
-      <KindIcon className={styles.beatIcon} size={14} aria-hidden="true" />
+      {beat.type === 'branches' ? (
+        <Icon src={ICONS.GIT_FORK} size={14} className={styles.beatIcon} />
+      ) : (
+        <KindIcon className={styles.beatIcon} size={14} aria-hidden="true" />
+      )}
       <span
         className={`${styles.beatTitle} ${compact ? styles.beatTitleCompact : ''}`}
       >
@@ -313,6 +379,14 @@ function BeatDetail({
       ) : null;
     case 'tools':
       return <ToolsDetail beat={beat} onShowEvidence={onShowEvidence} />;
+    case 'branches':
+      return (
+        <div className={styles.well} data-testid="activity-branches">
+          {beat.rows.map(row => (
+            <BranchRow key={row.branch} row={row} />
+          ))}
+        </div>
+      );
     case 'answer':
       return beat.citedSources.length > 0 ? (
         <div className={styles.chips} data-testid="activity-answer-sources">
@@ -456,6 +530,47 @@ function ToolsDetail({
         </div>
       )}
     </>
+  );
+}
+
+/** One branch of a For each step: its item, how it ended and its time. */
+function BranchRow({ row }: { row: ActivityBranchRow }) {
+  const { t } = useTranslation();
+  const meta = [
+    row.status === 'running'
+      ? t('conversation.activity.branch.running')
+      : row.status === 'failed'
+        ? t('conversation.activity.branch.failed')
+        : null,
+    formatDuration(row.durationMs) || null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <div
+      className={styles.callRow}
+      data-testid="activity-branch"
+      data-branch-status={row.status}
+    >
+      <div className={styles.callHead}>
+        {row.status === 'running' ? (
+          <span className={styles.callDot} aria-hidden="true" />
+        ) : row.status === 'done' ? (
+          <Check
+            size={13}
+            className={`${styles.callIcon} ${styles.statusDone}`}
+            aria-hidden="true"
+          />
+        ) : (
+          <Icon src={ICONS.CLOSE} size={13} className={styles.callIcon} />
+        )}
+        <span className={styles.callText}>
+          <span className={styles.callQuery}>{row.label}</span>
+          {row.error && <span className={styles.callError}>{row.error}</span>}
+        </span>
+        {meta && <span className={styles.callMeta}>{meta}</span>}
+      </div>
+    </div>
   );
 }
 

@@ -5,6 +5,8 @@ import errorTurn from './fixtures/error_turn.json';
 import subagent from './fixtures/subagent_call.json';
 import memoryOnly from './fixtures/memory_only.json';
 import stopped from './fixtures/stopped_turn.json';
+import roundCap from './fixtures/round_cap_loop.json';
+import forEach from './fixtures/for_each_branches.json';
 import { ActivityEvent } from './activity.models';
 import {
   ActivityView,
@@ -444,5 +446,212 @@ describe('reduceActivity — robustness', () => {
     expect(appendActivity(null, start)).toEqual([start]);
     expect(appendActivity([], { t: 'ks' })).toEqual([]);
     expect(isActivityEvent({ v: 1, type: 'turn.start' })).toBe(false);
+  });
+});
+
+describe('reduceActivity — a test run, round by round', () => {
+  const runView = (events: unknown[], isLive = false, nowMs?: number) =>
+    reduceActivity(events as ActivityEvent[], {
+      isLive,
+      nowMs,
+      rounds: true,
+    });
+
+  it('marks the four rounds of a loop that reaches its cap', () => {
+    const view = runView(roundCap.events);
+    expect(view.rounds).toEqual({
+      used: 4,
+      max: 4,
+      hitCap: true,
+      marks: [
+        { round: 1, tags: [], answer: false },
+        { round: 2, tags: ['betterQuery', 'wrapUp'], answer: false },
+        { round: 3, tags: [], answer: false },
+        { round: 4, tags: ['lastRound'], answer: true },
+      ],
+    });
+    expect(
+      view.beats.map(b => [b.type, b.inRound ?? null]).slice(0, 4)
+    ).toEqual([
+      ['memory', null],
+      ['plan', 1],
+      ['tools', 1],
+      ['plan', 2],
+    ]);
+  });
+
+  it('marks the answer round when the loop ends before its cap', () => {
+    const events = roundCap.events.map(e =>
+      'maxRounds' in e ? { ...e, maxRounds: 40 } : e
+    );
+    const view = runView(events);
+    expect(view.rounds?.hitCap).toBe(false);
+    expect(view.rounds?.marks.map(m => m.tags)).toEqual([
+      [],
+      ['betterQuery'],
+      [],
+      [],
+    ]);
+    expect(view.rounds?.marks[3].answer).toBe(true);
+  });
+
+  it('numbers the open round while the model still thinks', () => {
+    const upTo = roundCap.events.filter(e => e.at <= 2500);
+    const view = runView(upTo, true, 2600);
+    expect(view.rounds?.marks.map(m => m.round)).toEqual([1, 2, 3]);
+  });
+
+  it('leaves rounds out of the chat and out of multi-step agents', () => {
+    const chat = reduceActivity(roundCap.events as ActivityEvent[], {
+      isLive: false,
+    });
+    expect(chat.rounds).toBeUndefined();
+    expect(chat.beats.every(b => b.inRound == null)).toBe(true);
+    expect(runView(forEach.events).rounds).toBeUndefined();
+  });
+
+  it('shows a For each step as one beat with a row per branch', () => {
+    const view = runView(forEach.events);
+    const flow = view.beats[0];
+    expect(flow).toMatchObject({
+      type: 'branches',
+      id: 'NODFOREACH1',
+      name: 'Each vendor answers',
+      status: 'done',
+      durationMs: 6650,
+    });
+    expect(flow.type === 'branches' && flow.rows).toEqual([
+      {
+        branch: 1,
+        label: 'OpenAI · gpt-5.4-nano',
+        status: 'done',
+        durationMs: 2650,
+      },
+      { branch: 2, label: 'xAI · grok-4.3', status: 'done', durationMs: 6650 },
+    ]);
+    expect(view.branches).toBe(2);
+    expect(view.beats.map(b => b.type)).toEqual([
+      'branches',
+      'answer',
+      'output',
+    ]);
+  });
+
+  it('keeps a branch running until its branch event arrives', () => {
+    const upTo = forEach.events.filter(e => e.at <= 2700);
+    const view = runView(upTo, true, 4000);
+    const flow = view.beats[0];
+    expect(flow.status).toBe('running');
+    expect(flow.type === 'branches' && flow.rows).toEqual([
+      {
+        branch: 1,
+        label: 'OpenAI · gpt-5.4-nano',
+        status: 'done',
+        durationMs: 2650,
+      },
+      {
+        branch: 2,
+        label: 'xAI · grok-4.3',
+        status: 'running',
+        durationMs: 3950,
+      },
+    ]);
+  });
+
+  it('carries the route a step took', () => {
+    const view = runView(forEach.events);
+    expect(view.beats[2]).toMatchObject({
+      type: 'output',
+      name: 'Reviewer',
+      route: { key: 'verdict', value: 'approved', to: 'End' },
+    });
+  });
+});
+
+describe('reduceActivity — For each branches that searched', () => {
+  const search = (branch: number, at: number) => [
+    {
+      v: 2,
+      at,
+      type: 'step.start',
+      id: `T:${branch}`,
+      kind: 'tools',
+      node: 'FE__tools__Check',
+      name: 'Tools',
+      forEach: 'FE',
+      branch,
+      label: `Claim ${branch}`,
+    },
+    {
+      v: 2,
+      at: at + 500,
+      type: 'step.end',
+      id: `T:${branch}`,
+      kind: 'tools',
+      node: 'FE__tools__Check',
+      name: 'Tools',
+      forEach: 'FE',
+      branch,
+      label: `Claim ${branch}`,
+      duration_ms: 500,
+      calls: [
+        {
+          name: 'web_search',
+          args: { query: `claim ${branch}` },
+          mode: 'run',
+          result_count: 1,
+          sources: [
+            {
+              index: 1,
+              title: `Source ${branch}`,
+              url: `https://s${branch}.example`,
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const events = [
+    { v: 2, at: 0, type: 'turn.start' },
+    ...search(1, 10),
+    ...search(2, 20),
+    {
+      v: 2,
+      at: 900,
+      type: 'step.sources',
+      node: 'FE',
+      name: 'Each claim',
+      branch: 2,
+      renumber: { '1': 2 },
+    },
+    {
+      v: 2,
+      at: 1000,
+      type: 'turn.end',
+      outcome: 'completed',
+      duration_ms: 1000,
+      cited: [2],
+    },
+  ] as ActivityEvent[];
+
+  it('numbers each branch’s sources the way the run did', () => {
+    const view = reduceActivity(events, { isLive: false });
+    expect(view.sources).toEqual({ found: 2, cited: 1 });
+    expect(
+      view.evidence.flatMap(g =>
+        g.sources.map(s => [s.index, s.title, s.cited])
+      )
+    ).toEqual([
+      [1, 'Source 1', false],
+      [2, 'Source 2', true],
+    ]);
+  });
+
+  it('keeps a branch’s own numbers until the For each renumbers them', () => {
+    const view = reduceActivity(
+      events.filter(e => e.type !== 'step.sources' && e.type !== 'turn.end'),
+      { isLive: true, nowMs: 800 }
+    );
+    expect(view.sources.found).toBe(1);
   });
 });

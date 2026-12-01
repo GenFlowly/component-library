@@ -7,6 +7,8 @@ import completed from './fixtures/completed_six_searches.json';
 import live from './fixtures/live_mid_turn.json';
 import denied from './fixtures/denied_searches.json';
 import stopped from './fixtures/stopped_turn.json';
+import roundCap from './fixtures/round_cap_loop.json';
+import forEach from './fixtures/for_each_branches.json';
 
 const completedEvents = completed.events as ActivityEvent[];
 const liveEvents = live.events as ActivityEvent[];
@@ -413,5 +415,99 @@ describe('ActivityPanel', () => {
       now.mockRestore();
       jest.useRealTimers();
     }
+  });
+
+  describe('a test run in the agent editor', () => {
+    it('renders a divider for each of the 4 rounds, with the cap tags', () => {
+      render(
+        <ActivityPanel
+          events={roundCap.events as ActivityEvent[]}
+          isLive={false}
+          variant="run"
+          defaultOpen
+        />
+      );
+      expect(header()).toHaveTextContent(
+        'Thought for 7.0s · hit the round cap'
+      );
+      const rounds = screen.getAllByTestId('activity-round');
+      expect(rounds.map(r => r.textContent)).toEqual([
+        'Round 1 of 4',
+        'Round 2 of 4searched again with a better querytold to wrap up',
+        'Round 3 of 4',
+        'Round 4 of 4last round · no tools',
+      ]);
+      expect(screen.getByTestId('activity-tile-rounds')).toHaveTextContent(
+        '4 of 4'
+      );
+    });
+
+    it('says how many rounds of the cap a loop used', () => {
+      const events = roundCap.events.map(e =>
+        'maxRounds' in e ? { ...e, maxRounds: 40 } : e
+      );
+      render(
+        <ActivityPanel
+          events={events as ActivityEvent[]}
+          isLive={false}
+          variant="run"
+          defaultOpen
+        />
+      );
+      expect(header()).toHaveTextContent('4 rounds of 40');
+      expect(
+        screen.getAllByTestId('activity-round').map(r => r.textContent)
+      ).toContain('Round 4 of 40 · Answer');
+    });
+
+    it('renders one row per branch with its label and time', () => {
+      render(
+        <ActivityPanel
+          events={forEach.events as ActivityEvent[]}
+          isLive={false}
+          variant="run"
+          defaultOpen
+        />
+      );
+      expect(header()).toHaveTextContent('2 parallel branches');
+      const rows = screen.getAllByTestId('activity-branch');
+      expect(rows.map(r => r.textContent)).toEqual([
+        'OpenAI · gpt-5.4-nano2.6s',
+        'xAI · grok-4.36.7s',
+      ]);
+      expect(
+        screen.getByText('Each vendor answers · 2 branches')
+      ).toBeVisible();
+      expect(screen.getByText('Reviewer · approved')).toBeVisible();
+      expect(screen.getByTestId('activity-tile-branches')).toHaveTextContent(
+        '2'
+      );
+    });
+
+    it('stays open once the answer streams', () => {
+      const events = roundCap.events as ActivityEvent[];
+      const { rerender } = render(
+        <ActivityPanel
+          events={events.filter(e => (e.at ?? 0) <= 4900)}
+          isLive
+          variant="run"
+        />
+      );
+      expect(header()).toHaveAttribute('aria-expanded', 'true');
+      rerender(<ActivityPanel events={events} isLive={false} variant="run" />);
+      expect(header()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('keeps the chat panel as it was', () => {
+      render(
+        <ActivityPanel
+          events={roundCap.events as ActivityEvent[]}
+          isLive={false}
+          defaultOpen
+        />
+      );
+      expect(screen.queryByTestId('activity-round')).toBeNull();
+      expect(screen.getByTestId('activity-tile-searches')).toBeVisible();
+    });
   });
 });

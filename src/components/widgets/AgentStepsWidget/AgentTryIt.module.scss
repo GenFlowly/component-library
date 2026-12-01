@@ -1,0 +1,143 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/mixins.scss';
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px 14px 14px;
+  border: 1px solid $color-border;
+  border-radius: 10px;
+  background-color: $color-surface;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 -14px;
+  padding: 0 14px 10px;
+  border-bottom: 1px solid $color-border-subtle;
+}
+
+.headIcon {
+  flex: none;
+  color: $color-text-muted;
+}
+
+.headTitle {
+  @include ellipsis;
+  flex: 1;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.headNote {
+  flex: none;
+  font-size: 0.72rem;
+  color: $color-text-muted;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.prompt {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 12px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: $color-text-primary;
+  resize: vertical;
+
+  &:focus {
+    outline: none;
+    border-color: $color-primary;
+  }
+}
+
+.runRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.note {
+  flex: 1;
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: $color-text-muted;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  padding: 3px 10px;
+  border: 1px solid $color-border;
+  border-radius: 999px;
+  background-color: $color-surface-inset;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 1px;
+  }
+}
+
+.chipOn {
+  border-color: $color-primary;
+  background-color: $color-primary-subtle;
+  color: $color-primary;
+}
+
+.error {
+  padding: 8px 12px;
+  border-radius: 8px;
+  background-color: $color-danger-subtle;
+  font-size: 0.8125rem;
+  color: $color-danger;
+}
+
+.activity {
+  min-width: 0;
+}
+
+.reply {
+  min-width: 0;
+}
+
+.runButton {
+  flex: none;
+  min-width: 0;
+  width: auto;
+  padding: 0 16px;
+}

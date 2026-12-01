@@ -6,8 +6,18 @@ import { ActivityView } from './activity.reduce';
 import { formatDuration, phaseLabel } from './activity.format';
 import styles from './ActivityPanel.module.scss';
 
-/** The turn's numbers at a glance and where its time went; ticks while live. */
-export default function ActivityReceipt({ view }: { view: ActivityView }) {
+/**
+ * The turn's numbers at a glance and where its time went; ticks while live.
+ * A run in the agent editor counts its loop's rounds or its branches in
+ * place of searches and memories.
+ */
+export default function ActivityReceipt({
+  view,
+  variant = 'chat',
+}: {
+  view: ActivityView;
+  variant?: 'chat' | 'run';
+}) {
   const { t } = useTranslation();
   const { searches, sources, memories } = view;
   const totalPhaseMs = view.phases.reduce((sum, p) => sum + p.ms, 0);
@@ -32,6 +42,75 @@ export default function ActivityReceipt({ view }: { view: ActivityView }) {
       ? t('conversation.activity.tile.memoriesSplit', memories)
       : undefined;
 
+  const time = (
+    <StatTile
+      className={styles.tile}
+      label={t('conversation.activity.tile.time')}
+      value={formatDuration(view.totalMs) || '–'}
+      data-testid="activity-tile-time"
+    />
+  );
+  const searchesTile = (
+    <StatTile
+      className={styles.tile}
+      label={t('conversation.activity.tile.searches')}
+      value={searchesValue}
+      data-testid="activity-tile-searches"
+    />
+  );
+  const sourcesTile = (
+    <StatTile
+      className={styles.tile}
+      label={t('conversation.activity.tile.sources')}
+      value={String(sources.found)}
+      sub={sourcesSub}
+      data-testid="activity-tile-sources"
+    />
+  );
+  const memoriesTile = (
+    <StatTile
+      className={styles.tile}
+      label={t('conversation.activity.tile.memories')}
+      value={String(memories.core + memories.recalled)}
+      sub={memoriesSub}
+      data-testid="activity-tile-memories"
+    />
+  );
+  const rounds = variant === 'run' ? view.rounds : undefined;
+  const branches = variant === 'run' && !rounds ? view.branches : 0;
+  const tiles = rounds
+    ? [
+        time,
+        <StatTile
+          className={styles.tile}
+          label={t('conversation.activity.tile.rounds')}
+          value={
+            rounds.max != null
+              ? t('conversation.activity.tile.roundsOf', {
+                  used: rounds.used,
+                  max: rounds.max,
+                })
+              : String(rounds.used)
+          }
+          data-testid="activity-tile-rounds"
+        />,
+        sourcesTile,
+        memoriesTile,
+      ]
+    : branches > 0
+      ? [
+          time,
+          <StatTile
+            className={styles.tile}
+            label={t('conversation.activity.tile.branches')}
+            value={String(branches)}
+            data-testid="activity-tile-branches"
+          />,
+          sourcesTile,
+          searchesTile,
+        ]
+      : [time, searchesTile, sourcesTile, memoriesTile];
+
   const barLabel = t('conversation.activity.phase.barLabel', {
     parts: view.phases
       .map(p => `${phaseLabel(t, p.id, view)} ${formatDuration(p.ms)}`)
@@ -41,40 +120,12 @@ export default function ActivityReceipt({ view }: { view: ActivityView }) {
   return (
     <div className={styles.receipt} data-testid="activity-receipt">
       <Grid gap="sm">
-        <GridCol span={6} md={3}>
-          <StatTile
-            className={styles.tile}
-            label={t('conversation.activity.tile.time')}
-            value={formatDuration(view.totalMs) || '–'}
-            data-testid="activity-tile-time"
-          />
-        </GridCol>
-        <GridCol span={6} md={3}>
-          <StatTile
-            className={styles.tile}
-            label={t('conversation.activity.tile.searches')}
-            value={searchesValue}
-            data-testid="activity-tile-searches"
-          />
-        </GridCol>
-        <GridCol span={6} md={3}>
-          <StatTile
-            className={styles.tile}
-            label={t('conversation.activity.tile.sources')}
-            value={String(sources.found)}
-            sub={sourcesSub}
-            data-testid="activity-tile-sources"
-          />
-        </GridCol>
-        <GridCol span={6} md={3}>
-          <StatTile
-            className={styles.tile}
-            label={t('conversation.activity.tile.memories')}
-            value={String(memories.core + memories.recalled)}
-            sub={memoriesSub}
-            data-testid="activity-tile-memories"
-          />
-        </GridCol>
+        {tiles.map((tile, i) => (
+          // eslint-disable-next-line react/no-array-index-key
+          <GridCol key={i} span={6} md={3}>
+            {tile}
+          </GridCol>
+        ))}
       </Grid>
       {view.phases.length > 0 && totalPhaseMs > 0 && (
         <>
