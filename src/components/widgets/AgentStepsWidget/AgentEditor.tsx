@@ -45,6 +45,7 @@ import { EditorDockContext } from './editorDock';
 import { newFlow } from './flowModel';
 import type { LlmStepLabels } from './LlmStepSettings';
 import type { ReadableKeys } from './variables';
+import type { HelperLibrary } from './helperLibrary';
 
 export type AgentEditorView = 'steps' | 'graph' | 'code';
 
@@ -155,6 +156,8 @@ export interface AgentEditorProps {
   llmStepLabels?: Partial<LlmStepLabels>;
   /** The saved agent's check: the values each step can read, for the variable tags. */
   readableKeys?: ReadableKeys;
+  /** The account's helper library, for the cards under an LLM step's Helpers switch. */
+  helperLibrary?: HelperLibrary;
   graphLabels?: Partial<GraphEditorLabels>;
   'data-testid'?: string;
 }
@@ -206,6 +209,7 @@ export default function AgentEditor({
   stepsLabels,
   llmStepLabels,
   readableKeys,
+  helperLibrary,
   graphLabels,
   'data-testid': testId = 'agent-editor',
 }: AgentEditorProps): React.ReactElement {
@@ -619,6 +623,7 @@ export default function AgentEditor({
                 labels={stepsLabels}
                 llmStepLabels={llmStepLabels}
                 readableKeys={readableKeys}
+                helperLibrary={helperLibrary}
                 data-testid={`${testId}-steps`}
               />
             </EditorDockContext.Provider>

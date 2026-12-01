@@ -39,6 +39,11 @@ import {
 } from './workingRules';
 import { EditorDockContext } from './editorDock';
 import OutputFieldsEditor from './OutputFieldsEditor';
+import HelperCards, {
+  DEFAULT_HELPER_LABELS,
+  HelperLabels,
+} from './HelperCards';
+import { HelperLibrary, setHelperIds } from './helperLibrary';
 import TemplateField from './TemplateField';
 import { laterValues, ReadableKeys } from './variables';
 import {
@@ -48,7 +53,7 @@ import {
   outputFieldsOf,
 } from './outputContract';
 
-export interface LlmStepLabels {
+export interface LlmStepLabels extends HelperLabels {
   modelAndInstruction: string;
   noInstruction: string;
   platformDefault: string;
@@ -106,6 +111,7 @@ export interface LlmStepLabels {
 }
 
 export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
+  ...DEFAULT_HELPER_LABELS,
   modelAndInstruction: 'Model & instruction',
   noInstruction: 'No instruction',
   platformDefault: 'Platform default',
@@ -198,6 +204,8 @@ export interface LlmStepSettingsProps {
   settings: ReactNode;
   /** The agent check's values per step; undefined until the agent is saved. */
   readableKeys?: ReadableKeys;
+  /** The account's helpers; without it the Helpers switch has no cards. */
+  helperLibrary?: HelperLibrary;
   stepName?: (stepId: string) => string;
   colorOfType?: (nodeType: string) => string | undefined;
   labels?: Partial<LlmStepLabels>;
@@ -219,6 +227,7 @@ export default function LlmStepSettings({
   instructions = [],
   settings,
   readableKeys,
+  helperLibrary,
   stepName = stepId => stepId,
   colorOfType = () => undefined,
   labels: labelsProp,
@@ -281,6 +290,8 @@ export default function LlmStepSettings({
     if (!on && answering) {
       next = setHarnessPrompt(next, id, dropRulesOf(prompt, tool.id));
     }
+    // Without the Helpers tool the step calls none of its helpers.
+    if (!on && tool.id === 'helpers') next = setHelperIds(next, id, []);
     onChange(next);
   };
   const setPrompt = (text: string) =>
@@ -550,6 +561,17 @@ export default function LlmStepSettings({
                     />
                   </div>
                   {tool.id === 'web' && on && searchesRow}
+                  {tool.id === 'helpers' && on && helperLibrary && (
+                    <HelperCards
+                      graph={graph}
+                      id={id}
+                      onChange={onChange}
+                      library={helperLibrary}
+                      instructions={instructions}
+                      labels={labels}
+                      data-testid={`${testId}-helpers`}
+                    />
+                  )}
                 </div>
               );
             })}

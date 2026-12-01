@@ -259,6 +259,26 @@ export type {
   TemplatePart,
 } from './components/widgets/AgentStepsWidget/variables';
 export { STEP_TOOLS } from './components/widgets/AgentStepsWidget/stepTools';
+export {
+  default as HelperCards,
+  DEFAULT_HELPER_LABELS,
+} from './components/widgets/AgentStepsWidget/HelperCards';
+export type {
+  HelperCardsProps,
+  HelperLabels,
+} from './components/widgets/AgentStepsWidget/HelperCards';
+export {
+  HELPER_TOOLS,
+  helperIdsOf,
+  setHelperIds,
+} from './components/widgets/AgentStepsWidget/helperLibrary';
+export type {
+  HelperDeleteResult,
+  HelperDraft,
+  HelperLibrary,
+  HelperUsage,
+  LibraryHelper,
+} from './components/widgets/AgentStepsWidget/helperLibrary';
 export type { StepTool } from './components/widgets/AgentStepsWidget/stepTools';
 export {
   buildSteps,

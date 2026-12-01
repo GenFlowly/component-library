@@ -68,6 +68,7 @@ import {
   sourceOf,
   variableLabel,
 } from './variables';
+import type { HelperLibrary } from './helperLibrary';
 
 export interface AgentStepsLabels {
   start: string;
@@ -240,6 +241,8 @@ export interface AgentStepsProps {
   llmStepLabels?: Partial<LlmStepLabels>;
   /** The agent check's values per step (names and sources of the variables). */
   readableKeys?: ReadableKeys;
+  /** The account's helper library, for the cards under an LLM step's Helpers switch. */
+  helperLibrary?: HelperLibrary;
   'data-testid'?: string;
 }
 
@@ -501,6 +504,7 @@ export default function AgentSteps({
   labels: labelsProp,
   llmStepLabels,
   readableKeys,
+  helperLibrary,
   'data-testid': testId = 'agent-steps',
 }: AgentStepsProps): React.ReactElement {
   const labels = useMemo(
@@ -789,6 +793,7 @@ export default function AgentSteps({
                 instructions={instructions}
                 settings={stepSettings(id, node, info)}
                 readableKeys={readableKeys}
+                helperLibrary={helperLibrary}
                 stepName={stepName}
                 colorOfType={colorOfType}
                 labels={llmStepLabels}

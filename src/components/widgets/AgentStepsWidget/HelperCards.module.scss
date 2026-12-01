@@ -1,0 +1,338 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/mixins.scss';
+
+.helpers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 10px;
+}
+
+.hint {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: $color-text-muted;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-background;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cardName {
+  @include ellipsis;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.badge {
+  flex: none;
+  padding: 1px 7px;
+  border: 1px solid $color-border;
+  border-radius: 999px;
+  background-color: $color-surface-inset;
+  font-size: 0.6875rem;
+  color: $color-text-muted;
+}
+
+.badgeYours {
+  border-color: $color-primary;
+  background-color: $color-primary-subtle;
+  color: $color-primary;
+}
+
+.link,
+.linkMuted {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.link {
+  color: $color-primary;
+}
+
+.linkMuted {
+  color: $color-text-muted;
+}
+
+.cardText {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: $color-text-primary;
+}
+
+.cardMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.metaLabel,
+.metaText {
+  font-size: 0.6875rem;
+  color: $color-text-muted;
+}
+
+.toolChip {
+  padding: 1px 8px;
+  border: 1px solid $color-border;
+  border-radius: 999px;
+  background-color: $color-surface-inset;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: $color-text-primary;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pickerAnchor {
+  position: relative;
+}
+
+.picker {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, 80vw);
+  max-height: 24rem;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+}
+
+.pickerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px 8px;
+}
+
+.pickerTitle {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 14px 8px;
+  padding: 0 10px;
+  height: 32px;
+  border: 1px solid $color-border;
+  border-radius: 999px;
+  background-color: $color-background;
+  color: $color-text-muted;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: none;
+  font-size: 0.78rem;
+  color: $color-text-primary;
+}
+
+.pickerList {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.pickerRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 14px;
+  border-top: 1px solid $color-border-subtle;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $color-overlay-hover;
+  }
+}
+
+.checkbox {
+  flex: none;
+  margin: 2px 0 0;
+  width: 15px;
+  height: 15px;
+  accent-color: $color-primary;
+}
+
+.pickerText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pickerFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid $color-border-subtle;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid $color-primary;
+  border-radius: 8px;
+  background-color: $color-surface;
+}
+
+.formTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.formRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fieldLabel {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.input,
+.textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background-color: $color-surface;
+  color: $color-text-primary;
+  font-size: 0.8125rem;
+
+  &:disabled {
+    background-color: $color-background;
+    color: $color-text-muted;
+  }
+}
+
+.input {
+  height: 32px;
+  padding: 0 10px;
+}
+
+.textarea {
+  padding: 8px 10px;
+  font-family: inherit;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.toolRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.toolLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  border-bottom: 1px solid $color-border-subtle;
+}
+
+.toolLabel {
+  font-size: 0.8125rem;
+  color: $color-text-primary;
+}
+
+.toolCode {
+  @include ellipsis;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: $color-surface-inset;
+  border: 1px solid $color-border-subtle;
+  font-family: monospace;
+  font-size: 0.72rem;
+  color: $color-text-primary;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background-color: $color-surface-inset;
+  font-size: 0.75rem;
+  color: $color-text-primary;
+}
+
+.error {
+  padding: 7px 10px;
+  border-radius: 6px;
+  background-color: $color-danger-subtle;
+  font-size: 0.75rem;
+  color: $color-danger;
+}
+
+.formButtons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid $color-border-subtle;
+}
