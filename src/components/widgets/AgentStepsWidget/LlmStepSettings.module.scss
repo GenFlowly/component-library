@@ -1,0 +1,374 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/mixins.scss';
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 4px 0 0;
+  border: none;
+  background: none;
+  color: $color-text-primary;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chevron,
+.chevronOpen {
+  flex: none;
+  color: $color-text-muted;
+  transition: transform 0.15s ease;
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+.sectionTitle {
+  flex: 1;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.sectionAside {
+  flex: none;
+  font-size: 0.6875rem;
+  color: $color-text-muted;
+}
+
+.hint {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: $color-text-muted;
+}
+
+.link {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: $color-primary;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.summaryBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-background;
+}
+
+.summaryText {
+  @include ellipsis;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.78rem;
+  color: $color-text-primary;
+}
+
+.modelBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.toolRows {
+  display: flex;
+  flex-direction: column;
+}
+
+.toolRow {
+  display: flex;
+  flex-direction: column;
+  border-bottom: 1px solid $color-border-subtle;
+}
+
+.toolLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 0;
+}
+
+.toolText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toolHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.toolLabel {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: $color-text-primary;
+}
+
+.toolCode {
+  @include ellipsis;
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: $color-surface-inset;
+  border: 1px solid $color-border-subtle;
+  font-family: monospace;
+  font-size: 0.72rem;
+  color: $color-text-primary;
+}
+
+.searches {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 4px 0 8px;
+}
+
+.searchesLabel {
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
+
+.searchesInput {
+  width: 64px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background-color: $color-surface;
+  color: $color-text-primary;
+  font-size: 0.8125rem;
+  box-sizing: border-box;
+}
+
+.ruleGroups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+
+  @container (max-width: 560px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ruleColumn,
+.ruleGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.groupTitle {
+  padding: 10px 0 2px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: $color-text-muted;
+}
+
+.ruleRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 4px 0;
+  border-bottom: 1px solid $color-border-subtle;
+  box-sizing: border-box;
+}
+
+.ruleRowHovered .ruleLabel {
+  color: $color-primary;
+}
+
+.ruleText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.ruleLabel {
+  font-size: 0.8125rem;
+  color: $color-text-primary;
+}
+
+.ruleHint {
+  font-size: 0.6875rem;
+  color: $color-text-muted;
+}
+
+.rulesFooter {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.loopBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background-color: $color-background;
+  border: 1px dashed $color-border;
+}
+
+.loopLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: $color-text-primary;
+}
+
+.loopIcon {
+  flex: none;
+  color: $color-danger;
+}
+
+.loopExplain {
+  padding-left: 21px;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: $color-text-muted;
+}
+
+.textPanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid $color-border;
+  border-radius: 10px;
+  background-color: $color-surface;
+  overflow: hidden;
+}
+
+.textHeader {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-bottom: 1px solid $color-border-subtle;
+}
+
+.textTitle {
+  @include ellipsis;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: $color-text-primary;
+}
+
+.textBody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rulesText {
+  padding: 12px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-background;
+  font-family: monospace;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  color: $color-text-primary;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ghostLine {
+  display: block;
+  // A blank line after, like the line breaks before it.
+  margin: 0 0 1.55em;
+  color: $color-text-muted;
+}
+
+.offRule {
+  text-decoration: line-through;
+}
+
+.hoveredRule {
+  border-radius: 4px;
+  background-color: $color-primary-subtle;
+  box-shadow: 0 0 0 3px $color-primary-subtle;
+}
+
+.customRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customInput {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background-color: $color-surface;
+  color: $color-text-primary;
+  font-size: 0.8125rem;
+  box-sizing: border-box;
+}
+
+.textActions {
+  display: flex;
+  gap: 8px;
+}
+
+.textActions .compactButton,
+.customRow .compactButton {
+  min-width: 0;
+}

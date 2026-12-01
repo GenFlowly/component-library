@@ -37,6 +37,8 @@ import {
   StepChoice,
   uniqueStepName,
 } from './stepChoices';
+import { EditorDockContext } from './editorDock';
+import type { LlmStepLabels } from './LlmStepSettings';
 
 export type AgentEditorView = 'steps' | 'graph' | 'code';
 
@@ -144,6 +146,7 @@ export interface AgentEditorProps {
   banner?: ReactNode;
   labels?: Partial<AgentEditorLabels>;
   stepsLabels?: Partial<AgentStepsLabels>;
+  llmStepLabels?: Partial<LlmStepLabels>;
   graphLabels?: Partial<GraphEditorLabels>;
   'data-testid'?: string;
 }
@@ -193,6 +196,7 @@ export default function AgentEditor({
   banner,
   labels: labelsProp,
   stepsLabels,
+  llmStepLabels,
   graphLabels,
   'data-testid': testId = 'agent-editor',
 }: AgentEditorProps): React.ReactElement {
@@ -216,6 +220,7 @@ export default function AgentEditor({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [showIssues, setShowIssues] = useState(false);
   const [search, setSearch] = useState('');
+  const [dock, setDock] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     setDraft(initial);
@@ -582,23 +587,26 @@ export default function AgentEditor({
 
         {view === 'steps' && (
           <div className={styles.stepsBody}>
-            <AgentSteps
-              graph={draft}
-              onChange={editSteps}
-              nodeTypes={nodeTypes}
-              nodeCatalog={nodeCatalog}
-              instructions={instructions}
-              conditionOptions={conditionOptions}
-              vendors={vendors}
-              getModelsForVendor={getModelsForVendor}
-              stepChoices={stepChoices}
-              readOnly={readOnly}
-              onRequestCreateInstruction={onRequestCreateInstruction}
-              expandedId={expandedId}
-              onExpandedChange={setExpandedId}
-              labels={stepsLabels}
-              data-testid={`${testId}-steps`}
-            />
+            <EditorDockContext.Provider value={dock}>
+              <AgentSteps
+                graph={draft}
+                onChange={editSteps}
+                nodeTypes={nodeTypes}
+                nodeCatalog={nodeCatalog}
+                instructions={instructions}
+                conditionOptions={conditionOptions}
+                vendors={vendors}
+                getModelsForVendor={getModelsForVendor}
+                stepChoices={stepChoices}
+                readOnly={readOnly}
+                onRequestCreateInstruction={onRequestCreateInstruction}
+                expandedId={expandedId}
+                onExpandedChange={setExpandedId}
+                labels={stepsLabels}
+                llmStepLabels={llmStepLabels}
+                data-testid={`${testId}-steps`}
+              />
+            </EditorDockContext.Provider>
           </div>
         )}
         {view === 'graph' && (
@@ -639,6 +647,13 @@ export default function AgentEditor({
           </div>
         )}
       </main>
+      {view === 'steps' && (
+        <aside
+          ref={setDock}
+          className={styles.dock}
+          data-testid={`${testId}-dock`}
+        />
+      )}
     </div>
   );
 }

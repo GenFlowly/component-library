@@ -205,6 +205,23 @@ export type {
 export { DEFAULT_STEP_CHOICES } from './components/widgets/AgentStepsWidget/stepChoices';
 export type { StepChoice } from './components/widgets/AgentStepsWidget/stepChoices';
 export {
+  default as LlmStepSettings,
+  DEFAULT_LLM_STEP_LABELS,
+} from './components/widgets/AgentStepsWidget/LlmStepSettings';
+export type {
+  LlmStepSettingsProps,
+  LlmStepLabels,
+} from './components/widgets/AgentStepsWidget/LlmStepSettings';
+export {
+  WORKING_RULES,
+  HARNESS_OPENING,
+  isRuleOn,
+  setRule,
+} from './components/widgets/AgentStepsWidget/workingRules';
+export type { WorkingRule } from './components/widgets/AgentStepsWidget/workingRules';
+export { STEP_TOOLS } from './components/widgets/AgentStepsWidget/stepTools';
+export type { StepTool } from './components/widgets/AgentStepsWidget/stepTools';
+export {
   buildSteps,
   canonicalGraph,
 } from './components/widgets/AgentStepsWidget/stepsModel';

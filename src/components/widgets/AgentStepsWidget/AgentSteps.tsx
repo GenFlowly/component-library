@@ -43,6 +43,9 @@ import {
   StepChoice,
   uniqueStepName,
 } from './stepChoices';
+import LlmStepSettings, { LlmStepLabels } from './LlmStepSettings';
+import { isAnsweringStep, isToolOn, STEP_TOOLS } from './stepTools';
+import { isRuleOn, WORKING_RULES } from './workingRules';
 
 export interface AgentStepsLabels {
   start: string;
@@ -74,6 +77,8 @@ export interface AgentStepsLabels {
   toolsOn: string;
   helpers: string;
   oneHelper: string;
+  rules: string;
+  oneRule: string;
   rounds: string;
   memorySummary: string;
   humanSummary: string;
@@ -115,6 +120,8 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   toolsOn: 'Tools on',
   helpers: '{count} helpers',
   oneHelper: '1 helper',
+  rules: '{count} rules',
+  oneRule: '1 rule',
   rounds: 'up to {count} rounds',
   memorySummary: '{core} core memories · recalls up to {recall} related',
   humanSummary: 'Asks: {prompt}',
@@ -143,6 +150,7 @@ export interface AgentStepsProps {
   expandedId?: string | null;
   onExpandedChange?: (id: string | null) => void;
   labels?: Partial<AgentStepsLabels>;
+  llmStepLabels?: Partial<LlmStepLabels>;
   'data-testid'?: string;
 }
 
@@ -160,6 +168,23 @@ function count(value: unknown): number {
   return Array.isArray(value) ? value.length : 0;
 }
 
+/** Tools as their switches count them: the scratch-file tools are one. */
+function toolCount(names: string[]): number {
+  const known = STEP_TOOLS.flatMap(t => t.names);
+  return (
+    STEP_TOOLS.filter(t => isToolOn(names, t)).length +
+    names.filter(n => !known.includes(n)).length
+  );
+}
+
+function modelOf(config: Record<string, unknown>): string {
+  const preference = config.model_preference as { model?: unknown } | null;
+  const model = [preference?.model, config.model_override, config.model].find(
+    m => typeof m === 'string' && m
+  );
+  return typeof model === 'string' ? model : '';
+}
+
 /**
  * The step's one-line summary. An LLM step's tools and helpers are its own
  * lists, else those of the Tools step its tool loop runs (`loop`).
@@ -169,6 +194,7 @@ function summaryOf(
   info: NodeTypeInfo | undefined,
   loop: AgentGraphNode[],
   maxIterations: number,
+  answering: boolean,
   labels: AgentStepsLabels
 ): string {
   const config = parseConfig(node);
@@ -180,9 +206,17 @@ function summaryOf(
       Array.isArray(config[key])
         ? count(config[key])
         : loopConfigs.reduce((sum, c) => sum + count(c[key]), 0);
-    const model = typeof config.model === 'string' ? config.model : '';
-    const parts = [model || labels.platformDefault];
-    const tools = listed('tools');
+    const parts = [modelOf(config) || labels.platformDefault];
+    const tools = toolCount(
+      (Array.isArray(config.tools)
+        ? [config.tools]
+        : loopConfigs.map(c => c.tools)
+      ).flatMap(list =>
+        Array.isArray(list)
+          ? list.filter((n): n is string => typeof n === 'string')
+          : []
+      )
+    );
     if (tools > 0) {
       parts.push(
         tools === 1 ? labels.oneTool : fill(labels.tools, { count: tools })
@@ -196,7 +230,23 @@ function summaryOf(
           : fill(labels.helpers, { count: helpers })
       );
     }
-    if (hasToolLoop) parts.push(fill(labels.rounds, { count: maxIterations }));
+    const prompt =
+      typeof config.harness_prompt === 'string' ? config.harness_prompt : '';
+    const rules = answering
+      ? WORKING_RULES.filter(r => isRuleOn(prompt, r.id)).length
+      : 0;
+    if (rules > 0) {
+      parts.push(
+        rules === 1 ? labels.oneRule : fill(labels.rules, { count: rules })
+      );
+    }
+    const rounds = Number(config.max_rounds) || maxIterations;
+    if (
+      hasToolLoop ||
+      (Array.isArray(config.tools) && count(config.tools) > 0)
+    ) {
+      parts.push(fill(labels.rounds, { count: rounds }));
+    }
     return parts.join(' · ');
   }
   switch (node.nodeType) {
@@ -326,6 +376,7 @@ export default function AgentSteps({
   expandedId: expandedProp,
   onExpandedChange,
   labels: labelsProp,
+  llmStepLabels,
   'data-testid': testId = 'agent-steps',
 }: AgentStepsProps): React.ReactElement {
   const labels = useMemo(
@@ -397,6 +448,7 @@ export default function AgentSteps({
       info,
       (layout.toolsOf[id] ?? []).flatMap(t => nodeById.get(t) ?? []),
       graph.maxIterations,
+      isAnsweringStep(graph, id),
       labels
     );
     return (
@@ -486,51 +538,62 @@ export default function AgentSteps({
         </div>
         {open && (
           <div className={styles.cardBody}>
-            <AgentMaker
-              key={id}
-              data-testid={`${testId}-settings`}
-              node={{
-                id,
-                name: node.name,
-                nodeType: node.nodeType,
-                config: node.config,
-                conditional: conditionalOf(graph, id),
-                isEntry: graph.entryPoint === id,
-              }}
-              configFields={settingsConfigFields(
-                node.nodeType,
-                nodeCatalog,
-                info
-              )}
-              catalogEntry={settingsCatalogEntry(
-                node.nodeType,
-                nodeCatalog,
-                info
-              )}
-              instructions={instructions.map(option => ({
-                id: option.instructionId,
-                name: option.name,
-                version: option.latestVersion ?? 1,
-                preview: option.preview,
-              }))}
-              vendors={vendors}
-              getModelsForVendor={getModelsForVendor}
-              conditionOptions={conditionOptions}
-              onRename={name => onChange(renameStep(graph, id, name))}
-              onConfigChange={config =>
-                onChange(setStepConfig(graph, id, config))
-              }
-              onConditionalChange={(conditional, renames) =>
-                onChange(applyConditional(graph, id, conditional, renames))
-              }
-              onDeleteNode={() => remove(id)}
-              onRequestCreateInstruction={onRequestCreateInstruction}
-            />
+            {info?.kind === 'llm' ? (
+              <LlmStepSettings
+                key={id}
+                graph={graph}
+                id={id}
+                onChange={onChange}
+                instructions={instructions}
+                settings={stepSettings(id, node, info)}
+                labels={llmStepLabels}
+                data-testid={`${testId}-llm-${id}`}
+              />
+            ) : (
+              stepSettings(id, node, info)
+            )}
           </div>
         )}
       </section>
     );
   };
+
+  const stepSettings = (
+    id: string,
+    node: AgentGraphNode,
+    info: NodeTypeInfo | undefined
+  ) => (
+    <AgentMaker
+      key={id}
+      data-testid={`${testId}-settings`}
+      node={{
+        id,
+        name: node.name,
+        nodeType: node.nodeType,
+        config: node.config,
+        conditional: conditionalOf(graph, id),
+        isEntry: graph.entryPoint === id,
+      }}
+      configFields={settingsConfigFields(node.nodeType, nodeCatalog, info)}
+      catalogEntry={settingsCatalogEntry(node.nodeType, nodeCatalog, info)}
+      instructions={instructions.map(option => ({
+        id: option.instructionId,
+        name: option.name,
+        version: option.latestVersion ?? 1,
+        preview: option.preview,
+      }))}
+      vendors={vendors}
+      getModelsForVendor={getModelsForVendor}
+      conditionOptions={conditionOptions}
+      onRename={name => onChange(renameStep(graph, id, name))}
+      onConfigChange={config => onChange(setStepConfig(graph, id, config))}
+      onConditionalChange={(conditional, renames) =>
+        onChange(applyConditional(graph, id, conditional, renames))
+      }
+      onDeleteNode={() => remove(id)}
+      onRequestCreateInstruction={onRequestCreateInstruction}
+    />
+  );
 
   const laneLabel = (label: string) =>
     label === DEFAULT_ROUTE_LABEL ? labels.defaultRoute : label;

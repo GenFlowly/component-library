@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react';
 import { fn } from '@storybook/test';
 import AgentEditor from './AgentEditor';
 import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
+import { HARNESS_OPENING, WORKING_RULES } from './workingRules';
 
 const simpleAgent: AgentGraph = {
   graphId: 'g1',
@@ -35,15 +36,29 @@ const simpleAgent: AgentGraph = {
       nodeType: 'RESPONSE_GENERATOR',
       name: 'Agent',
       config: JSON.stringify({
-        tools: ['web_search', 'fetch_url', 'calculator', 'pdf', 'similarity'],
-        subagents: [
-          { name: 'researcher' },
-          { name: 'critic' },
-          { name: 'writer' },
+        output_key: 'generated_response',
+        harness_prompt: [
+          HARNESS_OPENING,
+          ...WORKING_RULES.filter(r => r.id !== 'helpers').map(r => r.sentence),
+        ].join('\n\n'),
+      }),
+    },
+    {
+      nodeId: 'tools',
+      nodeType: 'TOOL_EXECUTOR',
+      name: 'Tools',
+      config: JSON.stringify({
+        tools: [
+          'search_knowledge_base',
+          'web_search',
+          'generate_pdf',
+          'write_todos',
+          'fs_write',
+          'fs_read',
+          'fs_list',
         ],
       }),
     },
-    { nodeId: 'tools', nodeType: 'TOOL_EXECUTOR', name: 'Tools', config: '{}' },
   ],
 };
 

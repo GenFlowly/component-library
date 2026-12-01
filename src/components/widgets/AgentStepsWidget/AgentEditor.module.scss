@@ -343,3 +343,18 @@ select.fieldInput {
   font-size: 0.8125rem;
   color: $color-text-muted;
 }
+
+// A step's side panel (its working rules as text) docks here; empty, it takes no room.
+.dock {
+  flex: none;
+  width: 420px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+
+  &:empty {
+    display: none;
+  }
+}
