@@ -1,4 +1,4 @@
-import React, { ReactNode, useMemo } from 'react';
+import React, { ReactNode, useEffect, useMemo, useRef } from 'react';
 import { Icon } from '../../common/Icon/Icon';
 import PillButton from '../../common/PillButton/PillButton';
 import { ICONS } from '../../../constants/icons';
@@ -75,6 +75,8 @@ export interface AgentTryItProps {
   disabledReason?: string | null;
   /** For "just now"; defaults to the time of rendering. */
   now?: number;
+  /** Puts the cursor in the question when the pane first shows. */
+  autoFocus?: boolean;
   labels?: Partial<TryItLabels>;
   'data-testid'?: string;
 }
@@ -103,9 +105,16 @@ export default function AgentTryIt({
   replyBox,
   disabledReason,
   now,
+  autoFocus,
   labels: labelsProp,
   'data-testid': testId = 'agent-try-it',
 }: AgentTryItProps) {
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (autoFocus) promptRef.current?.focus();
+    // Only when the pane first shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const labels = useMemo(
     () => ({ ...DEFAULT_TRY_IT_LABELS, ...labelsProp }),
     [labelsProp]
@@ -145,6 +154,7 @@ export default function AgentTryIt({
           }}
         >
           <textarea
+            ref={promptRef}
             className={styles.prompt}
             value={prompt}
             rows={2}

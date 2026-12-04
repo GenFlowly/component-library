@@ -171,6 +171,8 @@ export interface AgentEditorProps {
   graphLabels?: Partial<GraphEditorLabels>;
   /** The Try it pane, at the top of the Steps view's right dock. */
   tryIt?: ReactNode;
+  /** A step to open, scrolled into view, when the editor first shows. */
+  initialStepId?: string | null;
   /** A test run the Steps view shows on its steps. */
   run?: AgentRun | null;
   /** The shown run's name ("Run 2"), for the bar's "Showing Run 2". */
@@ -226,6 +228,7 @@ export default function AgentEditor({
   defaultView = 'steps',
   banner,
   tryIt,
+  initialStepId,
   run,
   runName,
   onHideRun,
@@ -255,6 +258,17 @@ export default function AgentEditor({
   const [canvasGraph, setCanvasGraph] = useState(initial);
   const [view, setView] = useState<AgentEditorView>(defaultView);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  // initialStepId opens once, in the first graph that has it.
+  const pendingStep = useRef(initialStepId ?? null);
+  const [scrollTo, setScrollTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (!scrollTo) return;
+    setScrollTo(null);
+    editorRef.current
+      ?.querySelector(`[data-step-id="${scrollTo}"]`)
+      ?.scrollIntoView?.({ block: 'start' });
+  }, [scrollTo]);
   const [showIssues, setShowIssues] = useState(false);
   const [search, setSearch] = useState('');
   const [dock, setDock] = useState<HTMLElement | null>(null);
@@ -268,7 +282,14 @@ export default function AgentEditor({
   useEffect(() => {
     setDraft(initial);
     setCanvasGraph(initial);
-    setExpandedId(null);
+    const step = pendingStep.current;
+    if (step && initial.nodes.some(n => n.nodeId === step)) {
+      pendingStep.current = null;
+      setExpandedId(step);
+      setScrollTo(step);
+    } else {
+      setExpandedId(null);
+    }
   }, [initial]);
 
   const dirty = useMemo(
@@ -446,7 +467,7 @@ export default function AgentEditor({
   );
 
   return (
-    <div className={styles.editor} data-testid={testId}>
+    <div ref={editorRef} className={styles.editor} data-testid={testId}>
       <ResizableSidebar
         storageKey={RAIL_WIDTH_STORAGE_KEY}
         minWidth={RAIL_MIN_WIDTH}

@@ -229,6 +229,23 @@ describe('AgentTryIt', () => {
     expect(screen.getByTestId('reply-box')).toBeVisible();
   });
 
+  test('puts the cursor in the question when asked to', () => {
+    const props = {
+      prompt: '',
+      onPromptChange: jest.fn(),
+      onRun: jest.fn(),
+      onStop: jest.fn(),
+      runs: [],
+      shownRunId: null,
+      onShowRun: jest.fn(),
+    };
+    const { unmount } = render(<AgentTryIt {...props} />);
+    expect(screen.getByTestId('agent-try-it-prompt')).not.toHaveFocus();
+    unmount();
+    render(<AgentTryIt {...props} autoFocus />);
+    expect(screen.getByTestId('agent-try-it-prompt')).toHaveFocus();
+  });
+
   test('says why it cannot run', () => {
     render(
       <AgentTryIt

@@ -127,6 +127,28 @@ describe('AgentEditor', () => {
     expect(screen.getByTestId('agent-editor-palette-LOOP')).toBeEnabled();
   });
 
+  test('opens at a given step, expanded and scrolled into view', () => {
+    const scrolled: HTMLElement[] = [];
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = function (this: HTMLElement) {
+      scrolled.push(this);
+    };
+    try {
+      renderEditor({ initialStepId: 'agent' });
+      expect(
+        screen.getByTestId('agent-editor-steps-toggle-agent')
+      ).toHaveAttribute('aria-expanded', 'true');
+      expect(
+        screen.getByTestId('agent-editor-steps-toggle-mem')
+      ).toHaveAttribute('aria-expanded', 'false');
+      expect(scrolled.map(el => el.getAttribute('data-step-id'))).toEqual([
+        'agent',
+      ]);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+
   test('Graph shows the canvas and Code says it is coming', () => {
     renderEditor();
     fireEvent.click(screen.getByTestId('agent-editor-view-graph'));

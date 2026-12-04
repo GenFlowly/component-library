@@ -773,6 +773,7 @@ export default function AgentSteps({
         } ${waiting ? styles.cardWaiting : ''}`}
         style={{ '--step-color': color } as React.CSSProperties}
         data-testid={`${testId}-step-${id}`}
+        data-step-id={id}
         data-run={ran?.status ?? (waiting ? 'waiting' : undefined)}
       >
         <div className={styles.cardHeader}>
