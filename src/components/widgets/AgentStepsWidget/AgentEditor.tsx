@@ -364,7 +364,9 @@ export default function AgentEditor({
     label: string,
     description: string,
     config: string,
-    disabled: boolean
+    disabled: boolean,
+    // A flow step needs its inner steps, which only a click builds (newFlow).
+    canDrag = true
   ) => (
     <button
       key={key}
@@ -383,7 +385,7 @@ export default function AgentEditor({
             ? labels.addStepTitle
             : labels.addInsideRoute
       }
-      draggable={!disabled && view === 'graph'}
+      draggable={canDrag && !disabled && view === 'graph'}
       onDragStart={e => {
         e.dataTransfer.setData(
           PALETTE_DRAG_MIME,
@@ -429,7 +431,8 @@ export default function AgentEditor({
             c.label,
             c.description,
             infoOf(c.nodeType)?.defaultConfig ?? '{}',
-            Boolean(c.disabled)
+            Boolean(c.disabled),
+            false
           )
         ),
     ],

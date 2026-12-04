@@ -194,6 +194,18 @@ describe('TemplateField', () => {
     expect(latest.value).toBe('Answer as .');
   });
 
+  test('Remove takes out the tag clicked, even after a placeholder typed before it', () => {
+    const latest: { value?: string } = {};
+    render(<Field initial="Answer as {item.model}." latest={latest} />);
+    editor().firstChild!.textContent = 'Ask {original_query}. Answer as ';
+    fireEvent.input(editor());
+    expect(latest.value).toBe('Ask {original_query}. Answer as {item.model}.');
+
+    fireEvent.click(tags()[0]);
+    fireEvent.click(screen.getByTestId('template-field-tag-remove'));
+    expect(latest.value).toBe('Ask {original_query}. Answer as .');
+  });
+
   test('a placeholder the step can’t read shows the error tag', () => {
     render(<Field initial="Use {agreement} and {query}." latest={{}} />);
     const [unreadable, runValue] = tags();

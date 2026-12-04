@@ -150,6 +150,21 @@ describe('AgentSteps', () => {
     );
   });
 
+  test("an LLM step's library helpers count in its summary", () => {
+    const graph = agent();
+    graph.nodes[1] = {
+      ...graph.nodes[1],
+      config: JSON.stringify({
+        model: 'gpt-5.4-nano',
+        helperIds: ['HLP_GENERAL', 'HLP1', 'HLP1'],
+      }),
+    };
+    render(<AgentSteps graph={graph} onChange={jest.fn()} />);
+    expect(screen.getByTestId('agent-steps-summary-agent')).toHaveTextContent(
+      '2 helpers'
+    );
+  });
+
   test('a step takes its type accent; an unknown type reads as an error', () => {
     const graph = agent();
     graph.nodes[0] = { ...graph.nodes[0], nodeType: 'RETRIEVAL' };

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import OutputFieldsEditor from './OutputFieldsEditor';
-import { OutputField } from './outputContract';
+import { OutputField, outputFieldsOf } from './outputContract';
 
 const claims: OutputField = {
   key: 'claims',
@@ -88,5 +88,35 @@ describe('OutputFieldsEditor', () => {
       target: { value: 'list' },
     });
     expect(latest.fields![1].audit).toBe(true);
+  });
+
+  test('a valid edit in the JSON keeps the text as typed, ids and audit included', () => {
+    const latest: { fields?: OutputField[] } = {};
+    // As the step settings do: the rows are stored as the step's output and read back.
+    function StepOutput() {
+      const [config, setConfig] = useState<Record<string, unknown>>({
+        output: JSON.parse(JSON.stringify([claims])),
+      });
+      return (
+        <OutputFieldsEditor
+          fields={outputFieldsOf(config)}
+          onChange={next => {
+            latest.fields = next;
+            setConfig({ output: JSON.parse(JSON.stringify(next)) });
+          }}
+        />
+      );
+    }
+    render(<StepOutput />);
+    fireEvent.click(screen.getByTestId('output-fields-json-toggle'));
+    const box = screen.getByTestId('output-fields-json') as HTMLTextAreaElement;
+    // Valid JSON, laid out as typed rather than as the editor prints it.
+    const typed = box.value
+      .replace('"Claim"', '"Claim made"')
+      .replace(/\n\s*/g, ' ');
+    fireEvent.change(box, { target: { value: typed } });
+
+    expect(latest.fields![0].fields![1].label).toBe('Claim made');
+    expect(box.value).toBe(typed);
   });
 });

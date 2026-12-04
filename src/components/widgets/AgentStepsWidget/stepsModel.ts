@@ -594,14 +594,19 @@ export function blankGraph(name: string): AgentGraph {
 /**
  * The graph exactly as the Graph view serializes it, so a save from either
  * view sends the same payload. Steps with no stored position (added in the
- * Steps view) get one from the auto-layout, which then places every step.
+ * Steps view) get one from the auto-layout; steps someone placed keep theirs.
  */
 export function canonicalGraph(graph: AgentGraph): AgentGraph {
   const { state } = graphToEditorState(graph);
   const positions = parseLayoutJson(graph.layout).positions;
-  const placed = graph.nodes.every(n => positions[n.nodeId]);
-  const nodes = placed
-    ? state.nodes
-    : applyAutoLayout(state.nodes, state.edges);
+  if (graph.nodes.every(n => positions[n.nodeId])) {
+    return editorStateToGraph(state);
+  }
+  const laidOut = new Map(
+    applyAutoLayout(state.nodes, state.edges).map(n => [n.id, n])
+  );
+  const nodes = state.nodes.map(n =>
+    positions[n.id] ? n : (laidOut.get(n.id) ?? n)
+  );
   return editorStateToGraph({ ...state, nodes });
 }

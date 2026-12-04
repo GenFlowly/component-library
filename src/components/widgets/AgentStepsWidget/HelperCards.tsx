@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './HelperCards.module.scss';
 import { Icon } from '../../common/Icon/Icon';
 import PillButton from '../../common/PillButton/PillButton';
@@ -176,6 +176,16 @@ export default function HelperCards({
   );
   const [form, setForm] = useState<Form | null>(null);
   const [picking, setPicking] = useState(false);
+  // A save or delete resolves after the request: by then the agent may have
+  // other edits, so its result applies to the agent as it is then.
+  const latest = useRef({ graph, onChange });
+  useEffect(() => {
+    latest.current = { graph, onChange };
+  }, [graph, onChange]);
+  const updateIds = (change: (current: string[]) => string[]) => {
+    const { graph: current, onChange: apply } = latest.current;
+    apply(setHelperIds(current, id, change(helperIdsOf(current, id))));
+  };
 
   const setIds = (next: string[]) => onChange(setHelperIds(graph, id, next));
   const remove = (helperId: string) => {
@@ -218,12 +228,12 @@ export default function HelperCards({
       badge={helper ? badge(helper) : undefined}
       onCancel={() => setForm(null)}
       onSaved={saved => {
-        if (!helper) setIds([...ids, saved.id]);
+        if (!helper) updateIds(current => [...current, saved.id]);
         setForm(null);
       }}
       onRemove={helper ? () => remove(helper.id) : undefined}
       onDeleted={() => {
-        if (helper) setIds(ids.filter(h => h !== helper.id));
+        if (helper) updateIds(current => current.filter(h => h !== helper.id));
         setForm(null);
       }}
       data-testid={`${testId}-form`}

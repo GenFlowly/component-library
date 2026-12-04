@@ -132,6 +132,9 @@ export function stepRunsOf(
       status: 'done',
       durationMs: null,
     });
+    // A step the run paused in (a Human check, Ask the person) or that Stop
+    // ended is stopped, not done; its next end after a reply says done.
+    step.status = event.interrupted ? 'stopped' : 'done';
     if (event.kind === 'llm' && event.round != null && !event.forEach) {
       step.rounds = {
         used: Math.max(step.rounds?.used ?? 0, event.round),

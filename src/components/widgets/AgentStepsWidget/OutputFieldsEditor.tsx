@@ -277,6 +277,19 @@ export interface OutputFieldsEditorProps {
   'data-testid'?: string;
 }
 
+/** JSON with object keys sorted, so two field lists compare by content alone. */
+function sortedJson(value: unknown): string {
+  return JSON.stringify(value, (_, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map(k => [k, v[k]])
+        )
+      : v
+  );
+}
+
 const schemaText = (fields: OutputField[]) =>
   fields.length ? JSON.stringify(fieldsToSchema(fields), null, 2) : '';
 
@@ -296,7 +309,7 @@ export default function OutputFieldsEditor({
   useEffect(() => {
     try {
       const parsed = draft.trim() ? schemaToFields(JSON.parse(draft)) : [];
-      if (JSON.stringify(parsed) === JSON.stringify(fields)) return;
+      if (sortedJson(parsed) === sortedJson(fields)) return;
     } catch {
       if (jsonError) return;
     }

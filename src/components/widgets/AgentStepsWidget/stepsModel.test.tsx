@@ -517,4 +517,32 @@ describe('canonicalGraph', () => {
       })
     );
   });
+
+  test('adding a step keeps the positions someone arranged', () => {
+    const arranged = {
+      ...simple(),
+      layout: JSON.stringify({
+        positions: {
+          mem: { x: 11, y: 22 },
+          agent: { x: 333, y: 44 },
+          tools: { x: 555, y: 666 },
+          [END_NODE_ID]: { x: 777, y: 88 },
+        },
+      }),
+    };
+    const next = canonicalGraph(
+      insertStep(arranged, newStep(arranged, 'GENERATION', 'Check'), {
+        at: 'after',
+        nodeId: 'mem',
+      })
+    );
+    const positions = JSON.parse(next.layout!).positions;
+    expect(positions.mem).toEqual({ x: 11, y: 22 });
+    expect(positions.agent).toEqual({ x: 333, y: 44 });
+    expect(positions.tools).toEqual({ x: 555, y: 666 });
+    expect(positions['new-1']).toEqual({
+      x: expect.any(Number),
+      y: expect.any(Number),
+    });
+  });
 });

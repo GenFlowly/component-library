@@ -297,6 +297,40 @@ describe('HelperCards', () => {
     ]);
   });
 
+  it('a save that resolves after another edit keeps that edit', async () => {
+    const lib = library();
+    let resolve: (h: LibraryHelper) => void = () => {};
+    (lib.onSave as jest.Mock).mockReturnValue(
+      new Promise<LibraryHelper>(r => (resolve = r))
+    );
+    const seen: AgentGraph[] = [];
+    render(
+      <Harness
+        start={graph(['HLP_GENERAL', 'HLP1'])}
+        lib={lib}
+        onGraph={g => seen.push(g)}
+      />
+    );
+    fireEvent.click(screen.getByTestId('helpers-new'));
+    fireEvent.change(screen.getByTestId('helpers-form-name'), {
+      target: { value: 'Translator' },
+    });
+    fireEvent.change(screen.getByTestId('helpers-form-description'), {
+      target: { value: 'Translates text.' },
+    });
+    fireEvent.click(screen.getByTestId('helpers-form-save'));
+    // While the save is in flight, another helper comes off the step.
+    fireEvent.click(screen.getByTestId('helpers-remove-HLP1'));
+    await act(async () => {
+      resolve({ ...summarizer, id: 'HLPNEW', name: 'Translator', usedBy: [] });
+    });
+
+    expect(helperIdsOf(seen[seen.length - 1], 'agent')).toEqual([
+      'HLP_GENERAL',
+      'HLPNEW',
+    ]);
+  });
+
   it('the Model list offers keyed vendors and disables vendors without a key', async () => {
     const lib = library({
       getModelsForVendor: jest.fn(async (v: string) =>

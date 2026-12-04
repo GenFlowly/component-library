@@ -149,6 +149,19 @@ describe('AgentEditor', () => {
     }
   });
 
+  test('in Graph view a step drags onto the canvas, a flow step is click-only', () => {
+    renderEditor();
+    fireEvent.click(screen.getByTestId('agent-editor-view-graph'));
+    expect(
+      screen.getByTestId('agent-editor-palette-GENERATION')
+    ).toHaveAttribute('draggable', 'true');
+    ['FOR_EACH', 'PARALLEL', 'LOOP'].forEach(type =>
+      expect(
+        screen.getByTestId(`agent-editor-palette-${type}`)
+      ).toHaveAttribute('draggable', 'false')
+    );
+  });
+
   test('Graph shows the canvas and Code says it is coming', () => {
     renderEditor();
     fireEvent.click(screen.getByTestId('agent-editor-view-graph'));

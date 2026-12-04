@@ -132,6 +132,19 @@ function serializeNodes(nodes: ArrayLike<Node>): string {
   return out;
 }
 
+/**
+ * How many placeholders the text holds before `tag`. Typed ones count too:
+ * they stay plain text until the field is left, and replaceVariable counts
+ * every `{key}` in the text.
+ */
+function placeholdersBefore(editor: HTMLElement, tag: HTMLElement): number {
+  const range = document.createRange();
+  range.setStart(editor, 0);
+  range.setEndBefore(tag);
+  const text = serializeNodes(range.cloneContents().childNodes);
+  return parseTemplate(text).filter(part => part.kind === 'variable').length;
+}
+
 export interface TemplateFieldProps {
   value: string;
   onChange: (value: string) => void;
@@ -416,9 +429,7 @@ export default function TemplateField({
     const editor = editorRef.current;
     const box = boxRef.current;
     if (!tag || !editor || !box) return;
-    const index = Array.from(editor.querySelectorAll('[data-key]')).indexOf(
-      tag
-    );
+    const index = placeholdersBefore(editor, tag);
     const tagRect = tag.getBoundingClientRect();
     const boxRect = box.getBoundingClientRect();
     setPickerOpen(false);

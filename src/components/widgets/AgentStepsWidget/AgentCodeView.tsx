@@ -212,6 +212,35 @@ export default function AgentCodeView({
   draftRef.current = draft;
   const onIssuesRef = useRef(onIssues);
   onIssuesRef.current = onIssues;
+  const onGraphRef = useRef(onGraph);
+  onGraphRef.current = onGraph;
+  // An edit still waiting for its check when the view closes (a switch to
+  // Steps or Graph) is checked then, and a valid one still becomes the agent.
+  const pending = useRef<{
+    text: string;
+    format: SpecFormat;
+    stepIds: Record<string, string>;
+  } | null>(null);
+  useEffect(
+    () => () => {
+      const edit = pending.current;
+      if (!edit) return;
+      pending.current = null;
+      api
+        .check(edit.text, edit.format, edit.stepIds)
+        .then(res => {
+          if (res.valid && res.graph) {
+            onGraphRef.current(
+              graphFromSpec(draftRef.current, res.graph),
+              res.graph.category ?? undefined
+            );
+          }
+        })
+        .catch(() => {});
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
 
   // The text comes from the agent as it is when the view opens, and on a format change.
   useEffect(() => {
@@ -251,7 +280,9 @@ export default function AgentCodeView({
       return;
     }
     setChecking(true);
+    pending.current = { text, format, stepIds };
     const timer = setTimeout(() => {
+      pending.current = null;
       api
         .check(text, format, stepIds)
         .then(res => {

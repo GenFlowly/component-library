@@ -158,6 +158,21 @@ describe('AgentCodeView in the editor', () => {
     expect(screen.getByTestId('agent-editor-save')).not.toBeDisabled();
   });
 
+  it('an edit made just before switching views still becomes the agent', async () => {
+    const spec = api();
+    await openCode(spec);
+    edit(YAML.replace('    name: Agent\n', '    name: Answerer\n'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('agent-editor-view-steps'));
+    });
+    expect(spec.check).toHaveBeenCalledWith(
+      expect.stringContaining('name: Answerer'),
+      'yaml',
+      { agent: 'n1' }
+    );
+    expect(await screen.findByText('Answerer')).toBeInTheDocument();
+  });
+
   it('an invalid edit shows the issue on its line and disables Save', async () => {
     const spec = api();
     await openCode(spec);

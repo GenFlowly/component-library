@@ -399,7 +399,11 @@ function summaryOf(
         tools === 1 ? labels.oneTool : fill(labels.tools, { count: tools })
       );
     } else if (hasToolLoop) parts.push(labels.toolsOn);
-    const helpers = listed('subagents');
+    // Library helpers on the step, plus legacy inline ones on its loop.
+    const helperIds = Array.isArray(config.helperIds)
+      ? new Set(config.helperIds.filter(id => typeof id === 'string')).size
+      : 0;
+    const helpers = helperIds + listed('subagents');
     if (helpers > 0) {
       parts.push(
         helpers === 1
