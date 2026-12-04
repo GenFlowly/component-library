@@ -509,6 +509,83 @@ describe('AgentMaker', () => {
       expect(onConfigChange).not.toHaveBeenCalled();
     });
 
+    test('Apply keeps a key another editor set after the raw config opened', () => {
+      const { rerender } = renderNode();
+      const raw = () =>
+        screen.getByTestId('agent-maker-raw') as HTMLTextAreaElement;
+      fireEvent.change(raw(), {
+        target: { value: raw().value.replace('"kept"', '"edited"') },
+      });
+      // Creativity, say, sets temperature while the edit is unapplied.
+      const withTemperature = {
+        ...generationNode,
+        config: JSON.stringify({
+          ...JSON.parse(generationNode.config),
+          temperature: 1.2,
+        }),
+      };
+      rerender(
+        <AgentMaker
+          node={withTemperature}
+          catalogEntry={{
+            nodeType: 'GENERATION',
+            label: 'Generation Node',
+            defaultConfig: '{}',
+            hasPrompt: true,
+          }}
+          instructions={nodeInstructions}
+          onConfigChange={onConfigChange}
+        />
+      );
+      expect(raw().value).toContain('"edited"');
+
+      fireEvent.click(screen.getByTestId('agent-maker-raw-apply'));
+      const config = JSON.parse(onConfigChange.mock.calls[0][0]);
+      expect(config).toMatchObject({
+        custom_key: 'edited',
+        temperature: 1.2,
+        instruction_id: 'inst-a',
+        output_key: 'analysis',
+      });
+    });
+
+    test('an untouched raw config follows the step, and removing a key there removes it', () => {
+      const { rerender } = renderNode();
+      const withTemperature = {
+        ...generationNode,
+        config: JSON.stringify({
+          ...JSON.parse(generationNode.config),
+          temperature: 0.4,
+        }),
+      };
+      rerender(
+        <AgentMaker
+          node={withTemperature}
+          catalogEntry={{
+            nodeType: 'GENERATION',
+            label: 'Generation Node',
+            defaultConfig: '{}',
+            hasPrompt: true,
+          }}
+          instructions={nodeInstructions}
+          onConfigChange={onConfigChange}
+        />
+      );
+      const raw = screen.getByTestId('agent-maker-raw') as HTMLTextAreaElement;
+      expect(JSON.parse(raw.value)).toEqual({
+        custom_key: 'kept',
+        temperature: 0.4,
+      });
+
+      fireEvent.change(raw, {
+        target: { value: JSON.stringify({ temperature: 0.4 }) },
+      });
+      fireEvent.click(screen.getByTestId('agent-maker-raw-apply'));
+      const config = JSON.parse(onConfigChange.mock.calls[0][0]);
+      expect(config.custom_key).toBeUndefined();
+      expect(config.temperature).toBe(0.4);
+    });
+
     test('delete button fires onDeleteNode', () => {
       renderNode();
       fireEvent.click(screen.getByTestId('agent-maker-delete'));

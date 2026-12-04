@@ -183,6 +183,62 @@ describe('flow blocks in the Steps view', () => {
     );
   });
 
+  test("a Loop's exit takes several values as a list, and keeps its route type", () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('LOOP');
+    const id = flowOf(latest.graph, 'LOOP').nodeId;
+    const input = screen.getByTestId(`agent-steps-loop-value-${id}`);
+    const exit = () =>
+      parseConfig(flowOf(latest.graph, 'LOOP')).exit as Record<string, unknown>;
+
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'approved,' } });
+    expect(input).toHaveValue('approved,');
+    expect(exit().value).toBe('approved');
+    fireEvent.change(input, { target: { value: 'approved, done' } });
+    expect(exit()).toMatchObject({
+      type: 'value',
+      value: ['approved', 'done'],
+    });
+    fireEvent.blur(input);
+    expect(input).toHaveValue('approved, done');
+  });
+
+  test('typing in the exit value of a bool exit leaves it a bool exit', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('LOOP');
+    const loop = flowOf(latest.graph, 'LOOP');
+    const id = loop.nodeId;
+    const config = parseConfig(loop);
+    const boolGraph: AgentGraph = {
+      ...latest.graph!,
+      nodes: latest.graph!.nodes.map(n =>
+        n.nodeId === id
+          ? {
+              ...n,
+              config: JSON.stringify({
+                ...config,
+                exit: { key: 'done', type: 'bool' },
+              }),
+            }
+          : n
+      ),
+    };
+    render(<Harness initial={boolGraph} latest={latest} />);
+    const inputs = screen.getAllByTestId(`agent-steps-loop-value-${id}`);
+    fireEvent.change(inputs[inputs.length - 1], { target: { value: 'yes' } });
+    expect(
+      (
+        parseConfig(flowOf(latest.graph, 'LOOP')).exit as Record<
+          string,
+          unknown
+        >
+      ).type
+    ).toBe('bool');
+  });
+
   test('a Parallel shows its branches side by side; a new branch joins', () => {
     const latest: { graph?: AgentGraph } = {};
     render(<Harness initial={twoSteps()} latest={latest} />);

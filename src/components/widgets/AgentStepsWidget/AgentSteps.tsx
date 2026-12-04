@@ -557,6 +557,56 @@ function AddStep({ position, choices, labels, onAdd, testId }: AddStepProps) {
   );
 }
 
+const exitText = (value: unknown) =>
+  Array.isArray(value) ? value.join(', ') : String(value ?? '');
+
+/**
+ * A Loop's exit value: one value, or several separated by commas, written
+ * back as a list (the runtime matches any of them). It keeps the text as
+ * typed while it has focus, so a trailing comma isn't lost.
+ */
+function ExitValueInput({
+  value,
+  readOnly,
+  onChange,
+  testId,
+}: {
+  value: unknown;
+  readOnly: boolean;
+  onChange: (value: string | string[]) => void;
+  testId: string;
+}) {
+  const external = exitText(value);
+  const [text, setText] = useState(external);
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!focused.current) setText(external);
+  }, [external]);
+  return (
+    <input
+      className={styles.inlineInput}
+      value={text}
+      readOnly={readOnly}
+      onFocus={() => {
+        focused.current = true;
+      }}
+      onBlur={() => {
+        focused.current = false;
+        setText(external);
+      }}
+      onChange={e => {
+        setText(e.target.value);
+        const parts = e.target.value
+          .split(',')
+          .map(part => part.trim())
+          .filter(Boolean);
+        onChange(parts.length > 1 ? parts : (parts[0] ?? ''));
+      }}
+      data-testid={testId}
+    />
+  );
+}
+
 /**
  * An agent as a list of steps, top to bottom: Start, one card per step (a
  * title, its type's accent and a one-line summary; open it to edit), routes
@@ -1460,16 +1510,11 @@ export default function AgentSteps({
             </select>
           )}
           <span className={styles.flowLabel}>{labels.loopIs}</span>
-          <input
-            className={styles.inlineInput}
-            value={
-              Array.isArray(exit.value)
-                ? exit.value.join(', ')
-                : String(exit.value ?? '')
-            }
+          <ExitValueInput
+            value={exit.value}
             readOnly={readOnly}
-            onChange={e => setExit({ type: 'value', value: e.target.value })}
-            data-testid={`${testId}-loop-value-${id}`}
+            onChange={value => setExit({ value })}
+            testId={`${testId}-loop-value-${id}`}
           />
           <span className={styles.flowLabel}>{labels.loopUpTo}</span>
           <input

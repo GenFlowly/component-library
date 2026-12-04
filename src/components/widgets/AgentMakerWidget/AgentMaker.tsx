@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import styles from './AgentMaker.module.scss';
 import PillButton from '../../common/PillButton/PillButton';
 import { InputTextWithHint } from '../../common/InputTextWithHint/InputTextWithHint';
@@ -516,8 +522,20 @@ function NodeFlavor({
     [node.config, configFields]
   );
 
-  const [rawDraft, setRawDraft] = useState(() => JSON.stringify(rest, null, 2));
+  // The raw config sits next to editors that change other keys of the same
+  // config (tools, rules, creativity, output fields, helpers). An untouched
+  // draft follows the config; Apply writes only what the draft changed since
+  // the text it started from, so a key set elsewhere meanwhile stays.
+  const restJson = JSON.stringify(rest, null, 2);
+  const [rawDraft, setRawDraft] = useState(restJson);
+  const [rawEdited, setRawEdited] = useState(false);
+  const rawBase = useRef(restJson);
   const [rawError, setRawError] = useState(false);
+  useEffect(() => {
+    if (rawEdited) return;
+    rawBase.current = restJson;
+    setRawDraft(restJson);
+  }, [restJson, rawEdited]);
 
   const { vendorModels, loadModelsForVendor } =
     useVendorModels(getModelsForVendor);
@@ -629,9 +647,18 @@ function NodeFlavor({
     [...KNOWN_CONFIG_KEYS, ...configFields.map(f => f.key)].forEach(key => {
       if (key in parsed) known[key] = parsed[key];
     });
-    onConfigChange?.(
-      JSON.stringify({ ...known, ...(parsedRaw as Record<string, unknown>) })
-    );
+    const base = JSON.parse(rawBase.current) as Record<string, unknown>;
+    const edited = parsedRaw as Record<string, unknown>;
+    const next: Record<string, unknown> = { ...rest };
+    Object.keys(base).forEach(key => {
+      if (!(key in edited)) delete next[key];
+    });
+    Object.keys(edited).forEach(key => {
+      if (JSON.stringify(edited[key]) !== JSON.stringify(base[key]))
+        next[key] = edited[key];
+    });
+    setRawEdited(false);
+    onConfigChange?.(JSON.stringify({ ...known, ...next }));
   };
 
   const conditional = node.conditional;
@@ -975,7 +1002,10 @@ function NodeFlavor({
           className={styles.rawTextarea}
           value={rawDraft}
           rows={6}
-          onChange={e => setRawDraft(e.target.value)}
+          onChange={e => {
+            setRawDraft(e.target.value);
+            setRawEdited(true);
+          }}
           data-testid={`${testId}-raw`}
         />
         {rawError && (

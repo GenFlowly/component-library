@@ -1,0 +1,92 @@
+import React, { useState } from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import OutputFieldsEditor from './OutputFieldsEditor';
+import { OutputField } from './outputContract';
+
+const claims: OutputField = {
+  key: 'claims',
+  label: 'Claims',
+  type: 'list',
+  audit: true,
+  ids: ['answer', 'claim'],
+  fields: [
+    { key: 'answer', label: 'Answer', type: 'text' },
+    { key: 'claim', label: 'Claim', type: 'text' },
+  ],
+};
+
+function Harness({
+  initial,
+  latest,
+}: {
+  initial: OutputField[];
+  latest: { fields?: OutputField[] };
+}) {
+  const [fields, setFields] = useState(initial);
+  return (
+    <OutputFieldsEditor
+      fields={fields}
+      onChange={next => {
+        latest.fields = next;
+        setFields(next);
+      }}
+    />
+  );
+}
+
+describe('OutputFieldsEditor', () => {
+  test("renaming a list's item field renames it in the list's claim ids", () => {
+    const latest: { fields?: OutputField[] } = {};
+    render(<Harness initial={[claims]} latest={latest} />);
+
+    fireEvent.change(
+      screen.getByTestId('output-fields-field-claims-claim-label'),
+      {
+        target: { value: 'Claim text' },
+      }
+    );
+
+    const list = latest.fields![0];
+    expect(list.fields!.map(f => f.key)).toEqual(['answer', 'claim_text']);
+    expect(list.ids).toEqual(['answer', 'claim_text']);
+  });
+
+  test('removing an item field drops it from the claim ids, and the last one removes them', () => {
+    const latest: { fields?: OutputField[] } = {};
+    render(<Harness initial={[claims]} latest={latest} />);
+
+    fireEvent.click(
+      screen.getByTestId('output-fields-field-claims-claim-remove')
+    );
+    expect(latest.fields![0].ids).toEqual(['answer']);
+    fireEvent.click(
+      screen.getByTestId('output-fields-field-claims-answer-remove')
+    );
+    expect(latest.fields![0].ids).toBeUndefined();
+  });
+
+  test('changing a field type keeps its audit mark, and a list keeps its ids', () => {
+    const latest: { fields?: OutputField[] } = {};
+    const verdict: OutputField = {
+      key: 'verdict',
+      label: 'Verdict',
+      type: 'text',
+      audit: true,
+    };
+    render(<Harness initial={[verdict, claims]} latest={latest} />);
+
+    fireEvent.change(screen.getByTestId('output-fields-field-verdict-type'), {
+      target: { value: 'choice' },
+    });
+    expect(latest.fields![0]).toMatchObject({ type: 'choice', audit: true });
+
+    fireEvent.change(screen.getByTestId('output-fields-field-claims-type'), {
+      target: { value: 'text' },
+    });
+    fireEvent.change(screen.getByTestId('output-fields-field-claims-type'), {
+      target: { value: 'list' },
+    });
+    expect(latest.fields![1].audit).toBe(true);
+  });
+});

@@ -54,6 +54,26 @@ function omit<K extends keyof OutputField>(
   return copy;
 }
 
+/**
+ * A list's claim ids after its item fields changed: a renamed field's key
+ * follows it, a removed one drops out. None left removes `ids`.
+ */
+function idsAfter(
+  field: OutputField,
+  inner: OutputField[]
+): string[] | undefined {
+  if (!field.ids) return undefined;
+  const before = field.fields ?? [];
+  const renamed = new Map(
+    before.length === inner.length
+      ? before.map((f, i) => [f.key, inner[i].key] as const)
+      : []
+  );
+  const keys = new Set(inner.map(f => f.key));
+  const ids = field.ids.map(k => renamed.get(k) ?? k).filter(k => keys.has(k));
+  return ids.length ? ids : undefined;
+}
+
 function splitChoices(text: string): string[] {
   return text
     .split(',')
@@ -141,9 +161,11 @@ function FieldRows({
             label: field.label,
             type,
             ...(field.description ? { description: field.description } : {}),
+            ...(field.audit ? { audit: true } : {}),
           };
           if (type === 'choice') next.choices = field.choices ?? [];
           if (type === 'list' && field.fields) next.fields = field.fields;
+          if (type === 'list' && field.ids) next.ids = field.ids;
           update(index, next);
         };
         return (
@@ -217,14 +239,13 @@ function FieldRows({
             {field.type === 'list' && (
               <FieldRows
                 fields={field.fields ?? []}
-                onChange={inner =>
-                  update(
-                    index,
-                    inner.length
-                      ? { ...field, fields: inner }
-                      : omit(field, 'fields')
-                  )
-                }
+                onChange={inner => {
+                  const ids = idsAfter(field, inner);
+                  const next = inner.length
+                    ? { ...field, fields: inner }
+                    : omit(field, 'fields');
+                  update(index, ids ? { ...next, ids } : omit(next, 'ids'));
+                }}
                 depth={depth + 1}
                 labels={labels}
                 testId={id}
