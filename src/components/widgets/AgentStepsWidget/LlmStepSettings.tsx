@@ -199,6 +199,8 @@ export interface LlmStepSettingsProps {
   graph: AgentGraph;
   id: string;
   onChange: (graph: AgentGraph) => void;
+  /** A change applied to the agent as it is when it lands (see HelperCards). */
+  onUpdate?: (change: (graph: AgentGraph) => AgentGraph) => void;
   instructions?: InstructionOption[];
   /** The step's full settings form, under "Model & instruction". */
   settings: ReactNode;
@@ -224,6 +226,7 @@ export default function LlmStepSettings({
   graph,
   id,
   onChange,
+  onUpdate,
   instructions = [],
   settings,
   readableKeys,
@@ -566,6 +569,7 @@ export default function LlmStepSettings({
                       graph={graph}
                       id={id}
                       onChange={onChange}
+                      onUpdate={onUpdate}
                       library={helperLibrary}
                       instructions={instructions}
                       labels={labels}

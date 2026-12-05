@@ -173,6 +173,125 @@ describe('AgentCodeView in the editor', () => {
     expect(await screen.findByText('Answerer')).toBeInTheDocument();
   });
 
+  it('an edit made just before switching to Graph shows on the canvas', async () => {
+    const spec = api();
+    await openCode(spec);
+    edit(YAML.replace('    name: Agent\n', '    name: Answerer\n'));
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('agent-editor-view-graph'));
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('graph-editor-node-n1')).toHaveTextContent(
+        'Answerer'
+      )
+    );
+  });
+
+  it("a category set in the side panel isn't set back by the next edit in Code", async () => {
+    const spec = api();
+    const onCategoryChange = jest.fn();
+    const editor = (category: string) => (
+      <AgentEditor
+        graph={graph}
+        category={category}
+        categoryOptions={[
+          { value: 'CONVERSATION', label: 'Conversation' },
+          { value: 'MEMORY', label: 'Memory' },
+        ]}
+        onCategoryChange={onCategoryChange}
+        onSave={jest.fn()}
+        specApi={spec}
+      />
+    );
+    const { rerender } = render(editor('CONVERSATION'));
+    fireEvent.click(screen.getByTestId('agent-editor-view-code'));
+    await screen.findByTestId('agent-editor-code-text');
+    edit(YAML.replace('    name: Agent\n', '    name: Answerer\n'));
+    // Set in the side panel while the text holds an edit: the text keeps its own.
+    rerender(editor('MEMORY'));
+    edit(YAML.replace('    name: Agent\n', '    name: Answerer 2\n'));
+    await act(async () => {
+      jest.advanceTimersByTime(600);
+    });
+
+    expect(spec.check).toHaveBeenCalled();
+    expect(onCategoryChange).not.toHaveBeenCalled();
+  });
+
+  it('an untouched text shows a category set elsewhere, and a saved agent again', async () => {
+    const spec = api();
+    const editor = (g: AgentGraph, category: string) => (
+      <AgentEditor
+        graph={g}
+        category={category}
+        onSave={jest.fn()}
+        specApi={spec}
+      />
+    );
+    const { rerender } = render(editor(graph, 'CONVERSATION'));
+    fireEvent.click(screen.getByTestId('agent-editor-view-code'));
+    await screen.findByTestId('agent-editor-code-text');
+
+    await act(async () => {
+      rerender(editor(graph, 'MEMORY'));
+    });
+    expect(spec.render).toHaveBeenLastCalledWith(
+      expect.anything(),
+      'MEMORY',
+      'yaml'
+    );
+
+    // Saved: a step added in Code now has its stored id.
+    const saved = {
+      ...graph,
+      nodes: [
+        ...graph.nodes,
+        {
+          nodeId: 'NODsaved',
+          nodeType: 'MEMORY',
+          name: 'Memory',
+          config: '{}',
+        },
+      ],
+    };
+    await act(async () => {
+      rerender(editor(saved, 'MEMORY'));
+    });
+    expect(spec.render).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        nodes: expect.arrayContaining([
+          expect.objectContaining({ nodeId: 'NODsaved' }),
+        ]),
+      }),
+      'MEMORY',
+      'yaml'
+    );
+  });
+
+  it('a check that lands after the editor is gone changes nothing', async () => {
+    const spec = api();
+    const onCategoryChange = jest.fn();
+    const { unmount } = render(
+      <AgentEditor
+        graph={graph}
+        category="MEMORY"
+        onCategoryChange={onCategoryChange}
+        onSave={jest.fn()}
+        specApi={spec}
+      />
+    );
+    fireEvent.click(screen.getByTestId('agent-editor-view-code'));
+    await screen.findByTestId('agent-editor-code-text');
+    edit(YAML.replace('    name: Agent\n', '    name: Answerer\n'));
+
+    await act(async () => {
+      unmount();
+    });
+
+    expect(spec.check).toHaveBeenCalled();
+    expect(onCategoryChange).not.toHaveBeenCalled();
+  });
+
   it('an invalid edit shows the issue on its line and disables Save', async () => {
     const spec = api();
     await openCode(spec);

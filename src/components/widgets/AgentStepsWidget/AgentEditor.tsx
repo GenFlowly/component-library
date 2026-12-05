@@ -278,6 +278,15 @@ export default function AgentEditor({
     issues: SpecIssue[];
   } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // A Code view check can land after the editor is gone (a confirmed leave):
+  // the person chose to drop their changes, so it changes nothing.
+  const open = useRef(true);
+  useEffect(
+    () => () => {
+      open.current = false;
+    },
+    []
+  );
 
   useEffect(() => {
     setDraft(initial);
@@ -719,6 +728,7 @@ export default function AgentEditor({
               <AgentSteps
                 graph={draft}
                 onChange={editSteps}
+                onUpdate={change => setDraft(d => canonicalGraph(change(d)))}
                 nodeTypes={nodeTypes}
                 nodeCatalog={nodeCatalog}
                 instructions={instructions}
@@ -773,10 +783,15 @@ export default function AgentEditor({
               <AgentCodeView
                 draft={draft}
                 category={category}
+                source={initial}
                 api={specApi}
                 readOnly={readOnly}
                 onGraph={(next, nextCategory) => {
-                  setDraft(canonicalGraph(next));
+                  if (!open.current) return;
+                  const graph = canonicalGraph(next);
+                  setDraft(graph);
+                  // A check can land after the switch to Graph: the canvas shows it.
+                  setCanvasGraph(graph);
                   if (nextCategory && category && nextCategory !== category) {
                     onCategoryChange?.(nextCategory);
                   }

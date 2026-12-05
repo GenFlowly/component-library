@@ -153,6 +153,12 @@ export interface HelperCardsProps {
   graph: AgentGraph;
   id: string;
   onChange: (graph: AgentGraph) => void;
+  /**
+   * Applies a change to the agent as it is when the change lands. A helper
+   * save or delete resolves after the request, when the agent may have other
+   * edits, or this card may be closed.
+   */
+  onUpdate?: (change: (graph: AgentGraph) => AgentGraph) => void;
   library: HelperLibrary;
   instructions?: InstructionOption[];
   labels: HelperLabels;
@@ -164,6 +170,7 @@ export default function HelperCards({
   graph,
   id,
   onChange,
+  onUpdate,
   library,
   instructions = [],
   labels,
@@ -183,8 +190,11 @@ export default function HelperCards({
     latest.current = { graph, onChange };
   }, [graph, onChange]);
   const updateIds = (change: (current: string[]) => string[]) => {
+    const update = (g: AgentGraph) =>
+      setHelperIds(g, id, change(helperIdsOf(g, id)));
+    if (onUpdate) return onUpdate(update);
     const { graph: current, onChange: apply } = latest.current;
-    apply(setHelperIds(current, id, change(helperIdsOf(current, id))));
+    apply(update(current));
   };
 
   const setIds = (next: string[]) => onChange(setHelperIds(graph, id, next));

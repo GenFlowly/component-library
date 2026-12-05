@@ -73,6 +73,11 @@ const CHECK_DELAY_MS = 500;
 export interface AgentCodeViewProps {
   draft: AgentGraph;
   category?: string;
+  /**
+   * The agent as last loaded or saved. When it changes (a save) the text is
+   * rendered again, so new steps get their saved ids.
+   */
+  source?: AgentGraph;
   api: AgentSpecApi;
   readOnly?: boolean;
   /** A valid edit: the agent the text describes, and its category. */
@@ -190,6 +195,7 @@ function blockTextLines(lines: string[]): boolean[] {
 export default function AgentCodeView({
   draft,
   category,
+  source,
   api,
   readOnly = false,
   onGraph,
@@ -221,6 +227,12 @@ export default function AgentCodeView({
     format: SpecFormat;
     stepIds: Record<string, string>;
   } | null>(null);
+  // The category the text was rendered with. A check gives it back unless the
+  // user changed the `category:` line, and only a changed one is passed on: one
+  // set elsewhere meanwhile (the side panel) must not be set back.
+  const renderedCategory = useRef(category);
+  const categoryOf = (spec: string | null | undefined) =>
+    spec && spec !== renderedCategory.current ? spec : undefined;
   useEffect(
     () => () => {
       const edit = pending.current;
@@ -232,7 +244,7 @@ export default function AgentCodeView({
           if (res.valid && res.graph) {
             onGraphRef.current(
               graphFromSpec(draftRef.current, res.graph),
-              res.graph.category ?? undefined
+              categoryOf(res.graph.category)
             );
           }
         })
@@ -242,13 +254,29 @@ export default function AgentCodeView({
     []
   );
 
-  // The text comes from the agent as it is when the view opens, and on a format change.
+  // A category set elsewhere shows in the text right away, unless the text
+  // holds edits of its own (they stay as typed).
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    if (category === renderedCategory.current) return;
+    if (text !== null && text === rendered.current) setReload(n => n + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category]);
+
+  // The text comes from the agent as it is when the view opens, on a format
+  // change, and when the agent is saved (`source`): then from the saved agent,
+  // which the editor's draft is about to become.
+  const lastSource = useRef(source);
   useEffect(() => {
     let cancelled = false;
+    const saved = source !== lastSource.current;
+    lastSource.current = source;
+    const agent = saved && source ? source : draftRef.current;
+    renderedCategory.current = category;
     setText(null);
     setLoadError(null);
     api
-      .render(draftRef.current, category, format)
+      .render(agent, category, format)
       .then(res => {
         if (cancelled) return;
         rendered.current = res.spec;
@@ -264,9 +292,9 @@ export default function AgentCodeView({
     return () => {
       cancelled = true;
     };
-    // The draft changes with every valid edit made here; only the format reloads the text.
+    // The draft changes with every valid edit made here; it doesn't reload the text.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [api, format]);
+  }, [api, format, source, reload]);
 
   // An edit is checked once typing pauses; a valid one becomes the agent.
   useEffect(() => {
@@ -292,7 +320,7 @@ export default function AgentCodeView({
           if (res.valid && res.graph) {
             onGraph(
               graphFromSpec(draftRef.current, res.graph),
-              res.graph.category ?? undefined
+              categoryOf(res.graph.category)
             );
           }
         })

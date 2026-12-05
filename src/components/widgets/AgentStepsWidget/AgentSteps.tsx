@@ -104,6 +104,8 @@ export interface AgentStepsLabels {
   forEachJoinList: string;
   repeatUntil: string;
   loopIs: string;
+  /** A Loop that exits when its list is empty: "… is empty". */
+  loopIsEmpty: string;
   loopUpTo: string;
   loopPasses: string;
   branch: string;
@@ -204,6 +206,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   forEachJoinList: 'When every item finishes, the results become',
   repeatUntil: 'Repeat until',
   loopIs: 'is',
+  loopIsEmpty: 'is empty',
   loopUpTo: 'up to',
   loopPasses: 'passes',
   branch: 'Branch {n}',
@@ -293,6 +296,8 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
 export interface AgentStepsProps {
   graph: AgentGraph;
   onChange: (graph: AgentGraph) => void;
+  /** A change applied to the agent as it is when it lands (a helper save). */
+  onUpdate?: (change: (graph: AgentGraph) => AgentGraph) => void;
   /** Type infos merged over the library defaults (accent, kind, fields). */
   nodeTypes?: NodeTypeInfo[];
   nodeCatalog?: NodeCatalogEntry[];
@@ -620,6 +625,7 @@ function ExitValueInput({
 export default function AgentSteps({
   graph,
   onChange,
+  onUpdate,
   nodeTypes,
   nodeCatalog = [],
   instructions = [],
@@ -725,12 +731,14 @@ export default function AgentSteps({
   const [newRouteName, setNewRouteName] = useState('');
 
   /** Every edit goes through here: a Parallel step's join follows its branches. */
-  const change = (next: AgentGraph) =>
-    onChange(
-      next.nodes
-        .filter(n => n.nodeType === 'PARALLEL')
-        .reduce((g, n) => withJoin(g, n.nodeId), next)
-    );
+  const joined = (next: AgentGraph) =>
+    next.nodes
+      .filter(n => n.nodeType === 'PARALLEL')
+      .reduce((g, n) => withJoin(g, n.nodeId), next);
+  const change = (next: AgentGraph) => onChange(joined(next));
+  const update =
+    onUpdate &&
+    ((fn: (g: AgentGraph) => AgentGraph) => onUpdate(g => joined(fn(g))));
 
   const add = (position: StepPosition, choice: StepChoice) => {
     const names = graph.nodes.map(n => n.name);
@@ -931,6 +939,7 @@ export default function AgentSteps({
                 graph={graph}
                 id={id}
                 onChange={change}
+                onUpdate={update}
                 instructions={instructions}
                 settings={stepSettings(id, node, info)}
                 readableKeys={readableKeys}
@@ -1481,6 +1490,7 @@ export default function AgentSteps({
       .map(s => parseConfig(nodeById.get(s)).output_key)
       .filter((k): k is string => typeof k === 'string' && !!k);
     const exitKey = typeof exit.key === 'string' ? exit.key : '';
+    const exitType = typeof exit.type === 'string' ? exit.type : 'value';
     const setExit = (patch: Record<string, unknown>) =>
       change(
         setFlowConfig(graph, id, {
@@ -1513,13 +1523,21 @@ export default function AgentSteps({
               ))}
             </select>
           )}
-          <span className={styles.flowLabel}>{labels.loopIs}</span>
-          <ExitValueInput
-            value={exit.value}
-            readOnly={readOnly}
-            onChange={value => setExit({ value })}
-            testId={`${testId}-loop-value-${id}`}
-          />
+          {/* Only a value exit compares a value; bool and list_empty ignore one. */}
+          {exitType === 'value' && (
+            <>
+              <span className={styles.flowLabel}>{labels.loopIs}</span>
+              <ExitValueInput
+                value={exit.value}
+                readOnly={readOnly}
+                onChange={value => setExit({ value })}
+                testId={`${testId}-loop-value-${id}`}
+              />
+            </>
+          )}
+          {exitType === 'list_empty' && (
+            <span className={styles.flowLabel}>{labels.loopIsEmpty}</span>
+          )}
           <span className={styles.flowLabel}>{labels.loopUpTo}</span>
           <input
             className={styles.capInput}

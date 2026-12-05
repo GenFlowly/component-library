@@ -205,38 +205,38 @@ describe('flow blocks in the Steps view', () => {
     expect(input).toHaveValue('approved, done');
   });
 
-  test('typing in the exit value of a bool exit leaves it a bool exit', () => {
+  test('a bool exit has no value to type, and a list_empty exit reads "is empty"', () => {
     const latest: { graph?: AgentGraph } = {};
     render(<Harness initial={twoSteps()} latest={latest} />);
     addFlowAtStart('LOOP');
     const loop = flowOf(latest.graph, 'LOOP');
     const id = loop.nodeId;
-    const config = parseConfig(loop);
-    const boolGraph: AgentGraph = {
+    const withExit = (exit: Record<string, unknown>): AgentGraph => ({
       ...latest.graph!,
       nodes: latest.graph!.nodes.map(n =>
         n.nodeId === id
-          ? {
-              ...n,
-              config: JSON.stringify({
-                ...config,
-                exit: { key: 'done', type: 'bool' },
-              }),
-            }
+          ? { ...n, config: JSON.stringify({ ...parseConfig(loop), exit }) }
           : n
       ),
-    };
-    render(<Harness initial={boolGraph} latest={latest} />);
-    const inputs = screen.getAllByTestId(`agent-steps-loop-value-${id}`);
-    fireEvent.change(inputs[inputs.length - 1], { target: { value: 'yes' } });
-    expect(
-      (
-        parseConfig(flowOf(latest.graph, 'LOOP')).exit as Record<
-          string,
-          unknown
-        >
-      ).type
-    ).toBe('bool');
+    });
+    const { unmount } = render(
+      <Harness initial={withExit({ key: 'done', type: 'bool' })} latest={{}} />
+    );
+    expect(screen.getAllByTestId(`agent-steps-loop-value-${id}`)).toHaveLength(
+      1
+    );
+    unmount();
+    render(
+      <Harness
+        initial={withExit({ key: 'todo', type: 'list_empty' })}
+        latest={{}}
+      />
+    );
+    const lines = screen.getAllByTestId(`agent-steps-loop-${id}`);
+    expect(lines[lines.length - 1]).toHaveTextContent('is empty');
+    expect(screen.getAllByTestId(`agent-steps-loop-value-${id}`)).toHaveLength(
+      1
+    );
   });
 
   test('a Parallel shows its branches side by side; a new branch joins', () => {

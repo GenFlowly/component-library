@@ -331,6 +331,56 @@ describe('HelperCards', () => {
     ]);
   });
 
+  it('a save that resolves after its card closed still reaches the agent as it is then', async () => {
+    const lib = library();
+    let resolve: (h: LibraryHelper) => void = () => {};
+    (lib.onSave as jest.Mock).mockReturnValue(
+      new Promise<LibraryHelper>(r => (resolve = r))
+    );
+    let latest: AgentGraph = graph(['HLP1']);
+    function Closable() {
+      const [g, setG] = useState(latest);
+      const [open, setOpen] = useState(true);
+      latest = g;
+      return (
+        <>
+          <button data-testid="close" onClick={() => setOpen(false)} />
+          <button
+            data-testid="rename"
+            onClick={() => setG(x => ({ ...x, name: 'Renamed' }))}
+          />
+          {open && (
+            <HelperCards
+              graph={g}
+              id="agent"
+              onChange={setG}
+              onUpdate={change => setG(x => change(x))}
+              library={lib}
+              labels={DEFAULT_HELPER_LABELS}
+            />
+          )}
+        </>
+      );
+    }
+    render(<Closable />);
+    fireEvent.click(screen.getByTestId('helpers-new'));
+    fireEvent.change(screen.getByTestId('helpers-form-name'), {
+      target: { value: 'Translator' },
+    });
+    fireEvent.change(screen.getByTestId('helpers-form-description'), {
+      target: { value: 'Translates text.' },
+    });
+    fireEvent.click(screen.getByTestId('helpers-form-save'));
+    fireEvent.click(screen.getByTestId('close'));
+    fireEvent.click(screen.getByTestId('rename'));
+    await act(async () => {
+      resolve({ ...summarizer, id: 'HLPNEW', name: 'Translator', usedBy: [] });
+    });
+
+    expect(latest.name).toBe('Renamed');
+    expect(helperIdsOf(latest, 'agent')).toEqual(['HLP1', 'HLPNEW']);
+  });
+
   it('the Model list offers keyed vendors and disables vendors without a key', async () => {
     const lib = library({
       getModelsForVendor: jest.fn(async (v: string) =>
