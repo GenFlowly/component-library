@@ -1,5 +1,11 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import {
+  render,
+  screen,
+  fireEvent,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import AgentMaker, {
   AgentMakerInstructionOption,
   AgentMakerVendorOption,
@@ -356,6 +362,102 @@ describe('AgentMaker', () => {
 
       fireEvent.click(screen.getByTestId('agent-maker-set-entry'));
       expect(onSetEntryPoint).toHaveBeenCalled();
+    });
+
+    /** Feeds each config change back, as a host does. */
+    const hostedNode = (
+      config: Record<string, unknown>,
+      props: Partial<React.ComponentProps<typeof AgentMaker>> = {}
+    ) => {
+      const latest: { config?: Record<string, unknown> } = {};
+      function Host() {
+        const [json, setJson] = React.useState(JSON.stringify(config));
+        return (
+          <AgentMaker
+            node={{ ...generationNode, config: json }}
+            catalogEntry={{
+              nodeType: 'GENERATION',
+              label: 'Generation Node',
+              defaultConfig: '{}',
+              hasPrompt: true,
+            }}
+            instructions={nodeInstructions}
+            onConfigChange={next => {
+              latest.config = JSON.parse(next);
+              setJson(next);
+            }}
+            {...props}
+          />
+        );
+      }
+      render(<Host />);
+      return latest;
+    };
+
+    test('"Create new inline instruction" is first and opens an empty inline instruction', () => {
+      const latest = hostedNode({ output_key: 'analysis' });
+      const dropdown = screen.getByTestId('agent-maker-instruction');
+      const options = within(dropdown).getAllByRole('option');
+      expect(options[1]).toHaveTextContent('＋ Create new inline instruction');
+      expect(
+        screen.queryByTestId('agent-maker-inline-instruction')
+      ).not.toBeInTheDocument();
+
+      fireEvent.change(dropdown, { target: { value: '__create_inline__' } });
+      const text = screen.getByTestId('agent-maker-inline-instruction');
+      expect(text).toHaveValue('');
+      expect(text).toHaveFocus();
+      expect(dropdown).toHaveValue('__inline__');
+
+      fireEvent.change(text, { target: { value: 'Classify it.' } });
+      expect(latest.config).toEqual({
+        output_key: 'analysis',
+        system_prompt: 'Classify it.',
+      });
+      fireEvent.change(text, { target: { value: '' } });
+      expect(
+        screen.getByTestId('agent-maker-inline-instruction')
+      ).toBeInTheDocument();
+    });
+
+    test('a saved instruction replaces the inline one, and an inline one replaces the saved', () => {
+      const latest = hostedNode({
+        output_key: 'analysis',
+        system_prompt: 'Classify it.',
+      });
+      const dropdown = screen.getByTestId('agent-maker-instruction');
+      expect(dropdown).toHaveValue('__inline__');
+      fireEvent.change(dropdown, { target: { value: 'inst-a' } });
+      expect(latest.config).toEqual({
+        output_key: 'analysis',
+        instruction_id: 'inst-a',
+        instruction_version: null,
+      });
+      expect(
+        screen.queryByTestId('agent-maker-inline-instruction')
+      ).not.toBeInTheDocument();
+
+      fireEvent.change(dropdown, { target: { value: '__create_inline__' } });
+      expect(latest.config).toEqual({ output_key: 'analysis' });
+      expect(
+        screen.getByTestId('agent-maker-inline-instruction')
+      ).toBeInTheDocument();
+    });
+
+    test('the step that writes the reply keeps "Create new instruction…" and has no inline instruction', () => {
+      const onRequestCreateInstruction = jest.fn();
+      hostedNode(
+        { output_key: 'generated_response' },
+        { onRequestCreateInstruction }
+      );
+      const dropdown = screen.getByTestId('agent-maker-instruction');
+      const labels = within(dropdown)
+        .getAllByRole('option')
+        .map(o => o.textContent);
+      expect(labels).not.toContain('＋ Create new inline instruction');
+      expect(labels[labels.length - 1]).toBe('＋ Create new instruction…');
+      fireEvent.change(dropdown, { target: { value: '__create__' } });
+      expect(onRequestCreateInstruction).toHaveBeenCalled();
     });
 
     test('without onSetEntryPoint there is no entry-point button', () => {

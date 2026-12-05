@@ -132,6 +132,9 @@ export interface AgentMakerStrings {
   pinToVersion: string;
   previewToggle: string;
   createInstruction: string;
+  createInlineInstruction: string;
+  inlineInstruction: string;
+  inlineInstructionPlaceholder: string;
   outputKeyHint: string;
   outputKeyHelp: string;
   inputTemplateHelp: string;
@@ -201,6 +204,10 @@ const DEFAULT_STRINGS: AgentMakerStrings = {
   pinToVersion: 'Pin to version',
   previewToggle: 'Preview instruction',
   createInstruction: '＋ Create new instruction…',
+  createInlineInstruction: '＋ Create new inline instruction',
+  inlineInstruction: 'Inline instruction',
+  inlineInstructionPlaceholder:
+    'What this step should do. Without an instruction it is told only: “You are a helpful assistant.”',
   outputKeyHint: 'Output key',
   outputKeyHelp: 'State key the node writes its output to',
   inputTemplateHelp: 'Template for the message passed into the node',
@@ -440,6 +447,10 @@ function ModelPreferenceFields({
 // Node flavor
 // ───────────────────────────────────────────────────────────────────────────
 
+/** The instruction dropdown's values for the step's inline instruction. */
+const INLINE_INSTRUCTION = '__inline__';
+const CREATE_INLINE_INSTRUCTION = '__create_inline__';
+
 /** Config keys edited with dedicated fields; everything else is "raw". */
 const KNOWN_CONFIG_KEYS = [
   'instruction_id',
@@ -619,15 +630,44 @@ function NodeFlavor({
 
   const selectedInstruction = instructions.find(i => i.id === instructionId);
 
+  // An inline instruction is text kept on the step (system_prompt). The step
+  // that writes the reply runs on the agent's persona, so it has none.
+  const systemPrompt =
+    typeof parsed.system_prompt === 'string' ? parsed.system_prompt : '';
+  const canInline = outputKey !== 'generated_response';
+  const [inlineOpen, setInlineOpen] = useState(systemPrompt !== '');
+  const inline =
+    canInline && !instructionId && (inlineOpen || systemPrompt !== '');
+  const inlineRef = useRef<HTMLTextAreaElement>(null);
+  const [focusInline, setFocusInline] = useState(false);
+  useEffect(() => {
+    if (!focusInline) return;
+    inlineRef.current?.focus();
+    setFocusInline(false);
+  }, [focusInline]);
+
+  const createInline = () => {
+    setInlineOpen(true);
+    setFocusInline(true);
+    if (instructionId) {
+      updateConfig({
+        instruction_id: undefined,
+        instruction_version: undefined,
+      });
+    }
+  };
+
   const selectInstruction = (id: string) => {
+    if (id === INLINE_INSTRUCTION) return;
     const option = instructions.find(i => i.id === id);
-    // Selecting an instruction always clears any legacy inline prompt.
+    // A saved instruction replaces the step's inline instruction.
     updateConfig({
       instruction_id: id,
       instruction_version:
         instructionVersion === null ? null : (option?.version ?? 1),
       system_prompt: undefined,
     });
+    setInlineOpen(false);
   };
 
   const applyRawConfig = () => {
@@ -762,12 +802,25 @@ function NodeFlavor({
   const isLlm = (catalogEntry?.kind ?? 'llm') === 'llm';
 
   const instructionSelectOptions = [
+    ...(canInline
+      ? [
+          {
+            label: strings.createInlineInstruction,
+            value: CREATE_INLINE_INSTRUCTION,
+            isCta: true,
+            ctaAction: createInline,
+          },
+        ]
+      : []),
+    ...(inline
+      ? [{ label: strings.inlineInstruction, value: INLINE_INSTRUCTION }]
+      : []),
     // Keep an unknown stored id visible so the select doesn't silently blank
     ...(instructionId && !selectedInstruction
       ? [{ label: instructionId, value: instructionId }]
       : []),
     ...instructions.map(option => ({ label: option.name, value: option.id })),
-    ...(onRequestCreateInstruction
+    ...(!canInline && onRequestCreateInstruction
       ? [
           {
             label: strings.createInstruction,
@@ -807,11 +860,26 @@ function NodeFlavor({
           <InputSelectWithHint
             hint={strings.instructionHint}
             placeholder={strings.instructionNone}
-            value={instructionId}
+            value={instructionId || (inline ? INLINE_INSTRUCTION : '')}
             onChange={selectInstruction}
             options={instructionSelectOptions}
             data-testid={`${testId}-instruction`}
           />
+
+          {inline && (
+            <textarea
+              ref={inlineRef}
+              className={styles.inlineInstruction}
+              value={systemPrompt}
+              onChange={e =>
+                updateConfig({ system_prompt: e.target.value || undefined })
+              }
+              placeholder={strings.inlineInstructionPlaceholder}
+              aria-label={strings.inlineInstruction}
+              rows={5}
+              data-testid={`${testId}-inline-instruction`}
+            />
+          )}
 
           {instructionId && (
             <div className={styles.versionMode}>

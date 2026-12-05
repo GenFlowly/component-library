@@ -681,7 +681,7 @@ describe('a step’s instructions, history and what it sends', () => {
   const configOf = (graph: AgentGraph | undefined, id: string) =>
     JSON.parse(graph!.nodes.find(n => n.nodeId === id)!.config);
 
-  test('a step’s own instructions show, are edited, and name the summary', () => {
+  test('an inline instruction is picked, written and named in the one instruction dropdown', () => {
     const latest: { graph?: AgentGraph } = {};
     render(
       <Harness
@@ -690,43 +690,33 @@ describe('a step’s instructions, history and what it sends', () => {
       />
     );
     fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
-    const text = screen.getByTestId('agent-steps-llm-classify-instructions');
-    expect(text).toHaveValue('Sort it.');
     expect(
       screen.getByTestId('agent-steps-llm-classify-model-summary')
-    ).toHaveTextContent(/^Own instructions · /);
+    ).toHaveTextContent(/^Inline instruction · /);
+    fireEvent.click(screen.getByTestId('agent-steps-llm-classify-model-edit'));
+    const dropdown = screen.getByTestId('agent-steps-settings-instruction');
+    expect(dropdown).toHaveValue('__inline__');
+    expect(within(dropdown).getAllByRole('option')[1]).toHaveTextContent(
+      '＋ Create new inline instruction'
+    );
+    const text = screen.getByTestId('agent-steps-settings-inline-instruction');
+    expect(text).toHaveValue('Sort it.');
     fireEvent.change(text, { target: { value: 'Sort it carefully.' } });
     expect(configOf(latest.graph, 'classify').system_prompt).toBe(
       'Sort it carefully.'
     );
-    fireEvent.change(text, { target: { value: '' } });
-    expect(configOf(latest.graph, 'classify').system_prompt).toBeUndefined();
-    expect(
-      screen.getByTestId('agent-steps-llm-classify-model-summary')
-    ).toHaveTextContent(/^No instruction · /);
+    expect(screen.queryByText('Instructions for this step')).toBeNull();
   });
 
-  test('a saved instruction says it’s used instead; the answering step has no own instructions', () => {
-    render(
-      <AgentSteps
-        graph={withClassify({ instruction_id: 'INS1', system_prompt: 'x' })}
-        onChange={jest.fn()}
-        instructions={[
-          { instructionId: 'INS1', name: 'Careful sorter', preview: 'Sort.' },
-        ]}
-      />
-    );
-    fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
-    expect(
-      screen.getByTestId('agent-steps-llm-classify-instructions-saved')
-    ).toHaveTextContent('Uses the saved instruction “Careful sorter”');
-    expect(
-      screen.queryByTestId('agent-steps-llm-classify-instructions')
-    ).not.toBeInTheDocument();
-
+  test('the answering step offers no inline instruction', () => {
+    render(<Harness initial={withClassify({})} latest={{}} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
+    fireEvent.click(screen.getByTestId('agent-steps-llm-agent-model-edit'));
     expect(
-      screen.queryByTestId('agent-steps-llm-agent-instructions')
+      screen.queryByText('＋ Create new inline instruction')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('agent-steps-settings-inline-instruction')
     ).not.toBeInTheDocument();
   });
 

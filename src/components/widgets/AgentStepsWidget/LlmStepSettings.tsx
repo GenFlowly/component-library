@@ -81,12 +81,8 @@ export interface LlmStepLabels extends HelperLabels {
   givesBack: string;
   reads: string;
   readsPlaceholder: string;
-  /** The step's own instructions (its system message). */
-  ownInstructions: string;
-  ownInstructionsShort: string;
-  ownInstructionsPlaceholder: string;
-  /** A saved instruction replaces the step's own instructions. */
-  savedInstructionUsed: string;
+  /** The summary's word for an instruction kept on the step. */
+  inlineInstruction: string;
   history: string;
   historyHint: string;
   seeWhatsSent: string;
@@ -163,12 +159,7 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   givesBack: 'What it gives back',
   reads: 'What it reads',
   readsPlaceholder: 'What this step is given, e.g. the question',
-  ownInstructions: 'Instructions for this step',
-  ownInstructionsShort: 'Own instructions',
-  ownInstructionsPlaceholder:
-    'Without instructions, the step is told only: “You are a helpful assistant.”',
-  savedInstructionUsed:
-    'Uses the saved instruction “{name}”, picked under Model & instruction.',
+  inlineInstruction: 'Inline instruction',
   history: 'Includes the earlier chat',
   historyHint: 'The conversation’s earlier turns go before what it reads.',
   seeWhatsSent: 'See what’s sent',
@@ -301,7 +292,6 @@ export default function LlmStepSettings({
   const [rulesOpen, setRulesOpen] = useState(true);
   const [givesBackOpen, setGivesBackOpen] = useState(true);
   const [readsOpen, setReadsOpen] = useState(true);
-  const [instructionsOpen, setInstructionsOpen] = useState(true);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sample, setSample] = useState(labels.previewSampleDefault);
   const outputFields: OutputField[] = outputFieldsOf(config);
@@ -376,7 +366,7 @@ export default function LlmStepSettings({
     instructionId
       ? instructionName
       : ownPrompt.trim() && !answering
-        ? labels.ownInstructionsShort
+        ? labels.inlineInstruction
         : labels.noInstruction,
     model,
     reasoning,
@@ -628,38 +618,6 @@ export default function LlmStepSettings({
           </select>
         </label>
       </div>
-
-      {!answering && (
-        <div className={styles.section}>
-          {sectionHead(
-            labels.ownInstructions,
-            instructionsOpen,
-            () => setInstructionsOpen(o => !o),
-            'instructions'
-          )}
-          {instructionsOpen &&
-            (instructionId ? (
-              <span
-                className={styles.hint}
-                data-testid={`${testId}-instructions-saved`}
-              >
-                {fill(labels.savedInstructionUsed, { name: instructionName })}
-              </span>
-            ) : (
-              <textarea
-                className={styles.instructions}
-                value={ownPrompt}
-                onChange={e =>
-                  setConfig({ system_prompt: e.target.value || undefined })
-                }
-                placeholder={labels.ownInstructionsPlaceholder}
-                aria-label={labels.ownInstructions}
-                rows={4}
-                data-testid={`${testId}-instructions`}
-              />
-            ))}
-        </div>
-      )}
 
       <div className={styles.section}>
         {sectionHead(
