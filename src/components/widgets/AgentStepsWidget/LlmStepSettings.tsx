@@ -38,6 +38,7 @@ import {
   WORKING_RULES,
 } from './workingRules';
 import { EditorDockContext } from './editorDock';
+import { includesHistory, previewOf } from './promptPreview';
 import OutputFieldsEditor from './OutputFieldsEditor';
 import HelperCards, {
   DEFAULT_HELPER_LABELS,
@@ -80,6 +81,27 @@ export interface LlmStepLabels extends HelperLabels {
   givesBack: string;
   reads: string;
   readsPlaceholder: string;
+  /** The step's own instructions (its system message). */
+  ownInstructions: string;
+  ownInstructionsShort: string;
+  ownInstructionsPlaceholder: string;
+  /** A saved instruction replaces the step's own instructions. */
+  savedInstructionUsed: string;
+  history: string;
+  historyHint: string;
+  seeWhatsSent: string;
+  hideWhatsSent: string;
+  previewSample: string;
+  previewSampleDefault: string;
+  previewSystem: string;
+  previewMessage: string;
+  previewPersona: string;
+  previewSaved: string;
+  previewDefault: string;
+  previewHistoryContext: string;
+  previewHistoryTurns: string;
+  previewReplyFormat: string;
+  previewTools: string;
   searchesPerTurn: string;
   searchesPerTurnHint: string;
   searchesPerBranch: string;
@@ -141,6 +163,30 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   givesBack: 'What it gives back',
   reads: 'What it reads',
   readsPlaceholder: 'What this step is given, e.g. the question',
+  ownInstructions: 'Instructions for this step',
+  ownInstructionsShort: 'Own instructions',
+  ownInstructionsPlaceholder:
+    'Without instructions, the step is told only: “You are a helpful assistant.”',
+  savedInstructionUsed:
+    'Uses the saved instruction “{name}”, picked under Model & instruction.',
+  history: 'Includes the earlier chat',
+  historyHint: 'The conversation’s earlier turns go before what it reads.',
+  seeWhatsSent: 'See what’s sent',
+  hideWhatsSent: 'Hide what’s sent',
+  previewSample: 'Sample question',
+  previewSampleDefault: 'What is the boiling point of water at sea level?',
+  previewSystem: 'System message',
+  previewMessage: 'Message',
+  previewPersona:
+    'The agent’s instruction (its persona) and working rules, with the person’s memories and today’s date.',
+  previewSaved: 'The saved instruction “{name}”:',
+  previewDefault: 'No instructions, so the runtime’s own:',
+  previewHistoryContext:
+    '‹The chat’s earlier turns, inside <conversation_context>…</conversation_context>›',
+  previewHistoryTurns: '‹The chat’s earlier turns, as messages›',
+  previewReplyFormat:
+    'Reply format: the fields under “What it gives back”, as a JSON schema (a model without structured output gets it in the system message).',
+  previewTools: 'It may call: {tools}.',
   searchesPerTurn: 'Searches per turn',
   searchesPerTurnHint:
     'After that, each later round gets one more search, up to {cap}.',
@@ -255,6 +301,9 @@ export default function LlmStepSettings({
   const [rulesOpen, setRulesOpen] = useState(true);
   const [givesBackOpen, setGivesBackOpen] = useState(true);
   const [readsOpen, setReadsOpen] = useState(true);
+  const [instructionsOpen, setInstructionsOpen] = useState(true);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [sample, setSample] = useState(labels.previewSampleDefault);
   const outputFields: OutputField[] = outputFieldsOf(config);
   // A step inside a For each over vendors can run on each item's own model.
   const place = placeOf(graph, id);
@@ -318,11 +367,17 @@ export default function LlmStepSettings({
       medium: labels.reasoningMedium,
       high: labels.reasoningHigh,
     }[String(config.thinking_level)] ?? labels.vendorDefaultReasoning;
+  const ownPrompt =
+    typeof config.system_prompt === 'string' ? config.system_prompt : '';
+  const instructionName =
+    instructions.find(i => i.instructionId === instructionId)?.name ??
+    instructionId;
   const modelSummary = [
     instructionId
-      ? (instructions.find(i => i.instructionId === instructionId)?.name ??
-        instructionId)
-      : labels.noInstruction,
+      ? instructionName
+      : ownPrompt.trim() && !answering
+        ? labels.ownInstructionsShort
+        : labels.noInstruction,
     model,
     reasoning,
     ...(loops ? [fill(labels.rounds, { count: rounds })] : []),
@@ -402,6 +457,83 @@ export default function LlmStepSettings({
     />
   );
   const dock = useContext(EditorDockContext);
+
+  const preview = previewOf({
+    config,
+    answering,
+    instructions,
+    known: readableKeys?.[id] ?? [],
+    sample,
+    today: new Date().toISOString().slice(0, 10),
+  });
+  const toolsOn = STEP_TOOLS.filter(t => isToolOn(names, t)).map(t => t.name);
+  const previewPanel = (
+    <div className={styles.preview} data-testid={`${testId}-preview`}>
+      <label className={styles.previewSample}>
+        <span className={styles.fieldLabel}>{labels.previewSample}</span>
+        <input
+          className={styles.previewSampleInput}
+          value={sample}
+          onChange={e => setSample(e.target.value)}
+          data-testid={`${testId}-preview-sample`}
+        />
+      </label>
+      <div className={styles.previewBlock}>
+        <span className={styles.previewRole}>{labels.previewSystem}</span>
+        <div
+          className={styles.previewText}
+          data-testid={`${testId}-preview-system`}
+        >
+          {preview.source === 'persona' && (
+            <span className={styles.previewNote}>{labels.previewPersona}</span>
+          )}
+          {preview.source === 'saved' && (
+            <span className={styles.previewNote}>
+              {fill(labels.previewSaved, { name: instructionName })}
+            </span>
+          )}
+          {preview.source === 'default' && (
+            <span className={styles.previewNote}>{labels.previewDefault}</span>
+          )}
+          {preview.system}
+        </div>
+      </div>
+      <div className={styles.previewBlock}>
+        <span className={styles.previewRole}>{labels.previewMessage}</span>
+        <div
+          className={styles.previewText}
+          data-testid={`${testId}-preview-message`}
+        >
+          {preview.history && (
+            <span className={styles.previewNote}>
+              {answering
+                ? labels.previewHistoryTurns
+                : labels.previewHistoryContext}
+            </span>
+          )}
+          {preview.message.map((part, i) =>
+            part.kind === 'text' ? (
+              // eslint-disable-next-line react/no-array-index-key
+              <React.Fragment key={i}>{part.text}</React.Fragment>
+            ) : (
+              // eslint-disable-next-line react/no-array-index-key
+              <span key={i} className={styles.previewValue}>
+                ‹{part.label}›
+              </span>
+            )
+          )}
+        </div>
+      </div>
+      {outputFields.length > 0 && (
+        <span className={styles.hint}>{labels.previewReplyFormat}</span>
+      )}
+      {toolsOn.length > 0 && (
+        <span className={styles.hint}>
+          {fill(labels.previewTools, { tools: toolsOn.join(', ') })}
+        </span>
+      )}
+    </div>
+  );
 
   return (
     <div className={styles.settings} data-testid={testId}>
@@ -497,6 +629,38 @@ export default function LlmStepSettings({
         </label>
       </div>
 
+      {!answering && (
+        <div className={styles.section}>
+          {sectionHead(
+            labels.ownInstructions,
+            instructionsOpen,
+            () => setInstructionsOpen(o => !o),
+            'instructions'
+          )}
+          {instructionsOpen &&
+            (instructionId ? (
+              <span
+                className={styles.hint}
+                data-testid={`${testId}-instructions-saved`}
+              >
+                {fill(labels.savedInstructionUsed, { name: instructionName })}
+              </span>
+            ) : (
+              <textarea
+                className={styles.instructions}
+                value={ownPrompt}
+                onChange={e =>
+                  setConfig({ system_prompt: e.target.value || undefined })
+                }
+                placeholder={labels.ownInstructionsPlaceholder}
+                aria-label={labels.ownInstructions}
+                rows={4}
+                data-testid={`${testId}-instructions`}
+              />
+            ))}
+        </div>
+      )}
+
       <div className={styles.section}>
         {sectionHead(
           labels.reads,
@@ -520,6 +684,36 @@ export default function LlmStepSettings({
             aria-label={labels.reads}
             data-testid={`${testId}-reads`}
           />
+        )}
+        {readsOpen && (
+          <>
+            <div className={styles.creativity}>
+              <span className={styles.creativityText}>
+                <span className={styles.fieldLabel}>{labels.history}</span>
+                <span className={styles.hint}>{labels.historyHint}</span>
+              </span>
+              <Switch
+                checked={includesHistory(config)}
+                onChange={on =>
+                  setConfig({
+                    include_conversation_history: on ? undefined : false,
+                  })
+                }
+                label={labels.history}
+                data-testid={`${testId}-history`}
+              />
+            </div>
+            <button
+              type="button"
+              className={`${styles.link} ${styles.previewToggle}`}
+              aria-expanded={previewOpen}
+              onClick={() => setPreviewOpen(o => !o)}
+              data-testid={`${testId}-preview-toggle`}
+            >
+              {previewOpen ? labels.hideWhatsSent : labels.seeWhatsSent}
+            </button>
+            {previewOpen && previewPanel}
+          </>
         )}
       </div>
 

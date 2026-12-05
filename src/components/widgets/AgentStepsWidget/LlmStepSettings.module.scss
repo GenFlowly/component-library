@@ -404,3 +404,96 @@
   color: $color-text-primary;
   font-size: 0.8125rem;
 }
+
+.instructions {
+  width: 100%;
+  min-height: 5.5rem;
+  padding: 8px 10px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-background;
+  color: $color-text-primary;
+  font: inherit;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  resize: vertical;
+
+  &:focus {
+    border-color: $color-primary;
+    outline: none;
+  }
+}
+
+.previewToggle {
+  align-self: flex-start;
+}
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface-inset;
+}
+
+.previewSample {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.previewSampleInput {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background-color: $color-background;
+  color: $color-text-primary;
+  font: inherit;
+  font-size: 0.78rem;
+
+  &:focus {
+    border-color: $color-primary;
+    outline: none;
+  }
+}
+
+.previewBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.previewRole {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: $color-text-muted;
+}
+
+.previewText {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: $color-background;
+  color: $color-text-primary;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.previewNote {
+  display: block;
+  margin-bottom: 4px;
+  font-family: inherit;
+  color: $color-text-muted;
+}
+
+.previewValue {
+  color: $color-primary;
+}

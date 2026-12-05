@@ -1,0 +1,76 @@
+import {
+  DEFAULT_SYSTEM_PROMPT,
+  includesHistory,
+  previewOf,
+} from './promptPreview';
+
+const base = {
+  answering: false,
+  instructions: [
+    { instructionId: 'INS1', name: 'Careful', preview: 'Be careful.' },
+  ],
+  known: [
+    { key: 'answers_blind', label: 'Answers blind', sourceType: 'FOR_EACH' },
+  ],
+  sample: 'Why is the sky blue?',
+  today: '2026-12-05',
+};
+
+describe('what an LLM step sends', () => {
+  test('with no instructions, the runtime’s own system message and the question', () => {
+    const preview = previewOf({ ...base, config: {} });
+    expect(preview.source).toBe('default');
+    expect(preview.system).toBe(DEFAULT_SYSTEM_PROMPT);
+    expect(preview.message).toEqual([
+      { kind: 'text', text: 'Why is the sky blue?' },
+    ]);
+    expect(preview.history).toBe(true);
+  });
+
+  test('its own instructions, and a saved instruction over them', () => {
+    expect(
+      previewOf({ ...base, config: { system_prompt: 'Answer briefly.' } })
+    ).toMatchObject({ source: 'own', system: 'Answer briefly.' });
+    expect(
+      previewOf({
+        ...base,
+        config: { system_prompt: 'Answer briefly.', instruction_id: 'INS1' },
+      })
+    ).toMatchObject({ source: 'saved', system: 'Be careful.' });
+  });
+
+  test('the answering step gets the agent’s persona', () => {
+    expect(
+      previewOf({ ...base, answering: true, config: { system_prompt: 'x' } })
+        .source
+    ).toBe('persona');
+  });
+
+  test('what it reads, with the question, today’s date and earlier values filled in', () => {
+    const preview = previewOf({
+      ...base,
+      config: {
+        input_template:
+          'Q: {original_query} on {current_date}\n{answers_blind.label}',
+        include_conversation_history: false,
+      },
+    });
+    expect(preview.message).toEqual([
+      { kind: 'text', text: 'Q: ' },
+      { kind: 'text', text: 'Why is the sky blue?' },
+      { kind: 'text', text: ' on ' },
+      { kind: 'text', text: '2026-12-05' },
+      { kind: 'text', text: '\n' },
+      { kind: 'value', label: 'Answers blind › Label' },
+    ]);
+    expect(preview.history).toBe(false);
+  });
+
+  test('the earlier chat is in unless the step turns it off', () => {
+    expect(includesHistory({})).toBe(true);
+    expect(includesHistory({ include_conversation_history: true })).toBe(true);
+    expect(includesHistory({ include_conversation_history: false })).toBe(
+      false
+    );
+  });
+});

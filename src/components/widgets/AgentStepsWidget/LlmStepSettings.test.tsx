@@ -662,3 +662,129 @@ describe('variables in the Steps view', () => {
     expect(summary).not.toHaveTextContent('{');
   });
 });
+
+describe('a step’s instructions, history and what it sends', () => {
+  const withClassify = (config: Record<string, unknown>): AgentGraph => {
+    const graph = agent();
+    return {
+      ...graph,
+      nodes: graph.nodes.map(n =>
+        n.nodeId === 'classify'
+          ? {
+              ...n,
+              config: JSON.stringify({ output_key: 'intent', ...config }),
+            }
+          : n
+      ),
+    };
+  };
+  const configOf = (graph: AgentGraph | undefined, id: string) =>
+    JSON.parse(graph!.nodes.find(n => n.nodeId === id)!.config);
+
+  test('a step’s own instructions show, are edited, and name the summary', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(
+      <Harness
+        initial={withClassify({ system_prompt: 'Sort it.' })}
+        latest={latest}
+      />
+    );
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+    const text = screen.getByTestId('agent-steps-llm-classify-instructions');
+    expect(text).toHaveValue('Sort it.');
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-model-summary')
+    ).toHaveTextContent(/^Own instructions · /);
+    fireEvent.change(text, { target: { value: 'Sort it carefully.' } });
+    expect(configOf(latest.graph, 'classify').system_prompt).toBe(
+      'Sort it carefully.'
+    );
+    fireEvent.change(text, { target: { value: '' } });
+    expect(configOf(latest.graph, 'classify').system_prompt).toBeUndefined();
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-model-summary')
+    ).toHaveTextContent(/^No instruction · /);
+  });
+
+  test('a saved instruction says it’s used instead; the answering step has no own instructions', () => {
+    render(
+      <AgentSteps
+        graph={withClassify({ instruction_id: 'INS1', system_prompt: 'x' })}
+        onChange={jest.fn()}
+        instructions={[
+          { instructionId: 'INS1', name: 'Careful sorter', preview: 'Sort.' },
+        ]}
+      />
+    );
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-instructions-saved')
+    ).toHaveTextContent('Uses the saved instruction “Careful sorter”');
+    expect(
+      screen.queryByTestId('agent-steps-llm-classify-instructions')
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
+    expect(
+      screen.queryByTestId('agent-steps-llm-agent-instructions')
+    ).not.toBeInTheDocument();
+  });
+
+  test('the earlier chat switch turns history off and back on', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={withClassify({})} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+    const history = screen.getByTestId('agent-steps-llm-classify-history');
+    expect(history).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(history);
+    expect(
+      configOf(latest.graph, 'classify').include_conversation_history
+    ).toBe(false);
+    fireEvent.click(screen.getByTestId('agent-steps-llm-classify-history'));
+    expect(
+      'include_conversation_history' in configOf(latest.graph, 'classify')
+    ).toBe(false);
+  });
+
+  test('“See what’s sent” shows the system message and the message for a sample question', () => {
+    render(
+      <Harness
+        initial={withClassify({
+          system_prompt: 'Sort it.',
+          input_template: 'Sort: {original_query}',
+        })}
+        latest={{}}
+      />
+    );
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+    fireEvent.click(
+      screen.getByTestId('agent-steps-llm-classify-preview-toggle')
+    );
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-preview-system')
+    ).toHaveTextContent('Sort it.');
+    const message = screen.getByTestId(
+      'agent-steps-llm-classify-preview-message'
+    );
+    expect(message).toHaveTextContent('<conversation_context>');
+    expect(message).toHaveTextContent(
+      'Sort: What is the boiling point of water at sea level?'
+    );
+    fireEvent.change(
+      screen.getByTestId('agent-steps-llm-classify-preview-sample'),
+      { target: { value: 'Is it raining?' } }
+    );
+    expect(message).toHaveTextContent('Sort: Is it raining?');
+  });
+
+  test('without instructions, the preview shows the runtime’s own system message', () => {
+    render(<Harness initial={withClassify({})} latest={{}} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+    fireEvent.click(
+      screen.getByTestId('agent-steps-llm-classify-preview-toggle')
+    );
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-preview-system')
+    ).toHaveTextContent('You are a helpful assistant.');
+  });
+});
