@@ -46,6 +46,7 @@ import { isAnsweringStep, isToolOn, STEP_TOOLS } from './stepTools';
 import { isRuleOn, WORKING_RULES } from './workingRules';
 import { creativityOf, outputFieldsOf } from './outputContract';
 import {
+  blindOn,
   addBranch,
   canMoveAnyStep,
   chainsOf,
@@ -56,12 +57,14 @@ import {
   newFlow,
   flowsAround,
   placeOf,
+  renameBlind,
   removeAnyStep,
   setFlowConfig,
   withJoin,
 } from './flowModel';
 import { validateAgentGraph } from '../GraphEditorWidget/validation';
 import VariableTag, { BUILTIN_SOURCE, tagColorOf } from './VariableTag';
+import Switch from '../../common/Switch/Switch';
 import {
   parseTemplate,
   ReadableKey,
@@ -103,6 +106,11 @@ export interface AgentStepsLabels {
   useItems: string;
   forEachJoin: string;
   forEachJoinList: string;
+  /** The switch that adds a For each step's results shuffled, without vendor names. */
+  forEachBlindSwitch: string;
+  forEachBlindAs: string;
+  forEachBlindKey: string;
+  forEachBlindName: string;
   repeatUntil: string;
   loopIs: string;
   /** A Loop that exits when its list is empty: "… is empty". */
@@ -207,6 +215,10 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   useItems: 'Use a fixed list instead',
   forEachJoin: 'When all {count} finish, their results become',
   forEachJoinList: 'When every item finishes, the results become',
+  forEachBlindSwitch: 'Also give them shuffled, without vendor names',
+  forEachBlindAs: 'Shuffled, without vendor names:',
+  forEachBlindKey: 'which is which:',
+  forEachBlindName: 'Name of the shuffled results',
   repeatUntil: 'Repeat until',
   loopIs: 'is',
   loopIsEmpty: 'is empty',
@@ -1347,11 +1359,66 @@ export default function AgentSteps({
         {saves && variableTag(saves, `${testId}-saves-${id}`)}
       </div>
     );
+    const blind = typeof config.blind === 'string' ? config.blind : '';
+    const blindLabel = blind ? variableLabel(blind, knownValues) : '';
+    const blindLine =
+      readOnly && !blind ? null : (
+        <div className={styles.joinLine} data-testid={`${testId}-blind-${id}`}>
+          {!readOnly && (
+            <Switch
+              checked={!!blind}
+              onChange={on =>
+                change(
+                  on
+                    ? blindOn(graph, id)
+                    : setFlowConfig(graph, id, { blind: undefined })
+                )
+              }
+              label={labels.forEachBlindSwitch}
+              data-testid={`${testId}-blind-switch-${id}`}
+            />
+          )}
+          {!blind ? (
+            <span>{labels.forEachBlindSwitch}</span>
+          ) : (
+            <>
+              <span>{labels.forEachBlindAs}</span>
+              {readOnly ? (
+                variableTag(blind, `${testId}-blind-name-${id}`)
+              ) : (
+                <input
+                  key={blind}
+                  className={styles.blindName}
+                  defaultValue={blindLabel}
+                  aria-label={labels.forEachBlindName}
+                  onBlur={event => {
+                    const input = event.currentTarget;
+                    if (!input.value.trim()) input.value = blindLabel;
+                    else change(renameBlind(graph, id, input.value));
+                  }}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                    if (event.key === 'Escape') {
+                      event.currentTarget.value = blindLabel;
+                      event.currentTarget.blur();
+                    }
+                  }}
+                  data-testid={`${testId}-blind-name-${id}`}
+                />
+              )}
+              <span>({labels.forEachBlindKey}</span>
+              {variableTag(`${blind}_key`, `${testId}-blind-key-${id}`)}
+              <span>)</span>
+            </>
+          )}
+        </div>
+      );
     if (flowRun?.branches)
       return (
         <>
           {branchRows(id, flowRun.branches)}
           {joinLine}
+          {blindLine}
         </>
       );
     return (
@@ -1550,6 +1617,7 @@ export default function AgentSteps({
         )}
         {innerList(id, chainsOf(node)[0] ?? [])}
         {joinLine}
+        {blindLine}
       </>
     );
   };

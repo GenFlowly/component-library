@@ -482,6 +482,22 @@
   color: $color-text-primary;
 }
 
+.blindName {
+  field-sizing: content;
+  min-width: 8ch;
+  padding: 2px 6px;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background-color: $color-surface;
+  color: inherit;
+  font: inherit;
+
+  &:focus {
+    border-color: $color-primary;
+    outline: none;
+  }
+}
+
 .itemChip {
   display: inline-flex;
   align-items: center;

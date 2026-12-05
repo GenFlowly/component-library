@@ -202,6 +202,32 @@ function appendPosition(graph: AgentGraph): InsertPosition | null {
  * draft whichever view is open. The rail holds the agent's name, category
  * and max rounds, and the steps to add.
  */
+/** JSON with object keys sorted, so the same values in another order read the same. */
+const sortedJson = (value: unknown): string =>
+  JSON.stringify(value, (_key, v) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort()
+            .map(k => [k, (v as Record<string, unknown>)[k]])
+        )
+      : v
+  );
+
+/** A graph as the unsaved-changes check compares it: each step's config by its values, so
+ *  a setting switched off and back on doesn't count as a change. */
+const comparable = (graph: AgentGraph): string =>
+  sortedJson({
+    ...graph,
+    nodes: graph.nodes.map(n => {
+      try {
+        return { ...n, config: JSON.parse(n.config) };
+      } catch {
+        return n;
+      }
+    }),
+  });
+
 export default function AgentEditor({
   graph,
   breadcrumbs = [],
@@ -309,7 +335,7 @@ export default function AgentEditor({
   }, [initial]);
 
   const dirty = useMemo(
-    () => JSON.stringify(draft) !== JSON.stringify(initial),
+    () => comparable(draft) !== comparable(initial),
     [draft, initial]
   );
   const onDirtyChangeRef = useRef(onDirtyChange);

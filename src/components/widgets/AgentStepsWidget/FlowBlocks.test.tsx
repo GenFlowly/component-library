@@ -308,6 +308,87 @@ describe('flow blocks in the Steps view', () => {
     expect(screen.getByTestId(`agent-steps-step-${inner}`)).toBeInTheDocument();
   });
 
+  test('the blind switch adds the results shuffled, without vendor names, and takes them away', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const id = flowOf(latest.graph, 'FOR_EACH').nodeId;
+    const line = () => screen.getByTestId(`agent-steps-blind-${id}`);
+    expect(line()).toHaveTextContent(
+      'Also give them shuffled, without vendor names'
+    );
+    expect(
+      screen.queryByTestId(`agent-steps-blind-name-${id}`)
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId(`agent-steps-blind-switch-${id}`));
+    expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).blind).toBe(
+      'results_blind'
+    );
+    expect(line()).toHaveTextContent('Shuffled, without vendor names:');
+    expect(screen.getByTestId(`agent-steps-blind-name-${id}`)).toHaveValue(
+      'Results blind'
+    );
+    expect(screen.getByTestId(`agent-steps-blind-key-${id}`)).toHaveTextContent(
+      'Results blind key'
+    );
+
+    fireEvent.click(screen.getByTestId(`agent-steps-blind-switch-${id}`));
+    expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).blind).toBeUndefined();
+  });
+
+  test('renaming the blind results on the card renames the steps that read them', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const id = flowOf(latest.graph, 'FOR_EACH').nodeId;
+    fireEvent.click(screen.getByTestId(`agent-steps-blind-switch-${id}`));
+    const name = screen.getByTestId(`agent-steps-blind-name-${id}`);
+    fireEvent.change(name, { target: { value: 'Unnamed answers' } });
+    fireEvent.keyDown(name, { key: 'Enter' });
+    fireEvent.blur(name);
+    expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).blind).toBe(
+      'unnamed_answers'
+    );
+
+    const again = screen.getByTestId(`agent-steps-blind-name-${id}`);
+    fireEvent.change(again, { target: { value: '  ' } });
+    fireEvent.blur(again);
+    expect(again).toHaveValue('Unnamed answers');
+    expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).blind).toBe(
+      'unnamed_answers'
+    );
+  });
+
+  test('a read-only For each shows its blind results only when on, without a switch', () => {
+    const latest: { graph?: AgentGraph } = {};
+    const { unmount } = render(
+      <Harness initial={twoSteps()} latest={latest} />
+    );
+    addFlowAtStart('FOR_EACH');
+    const off = latest.graph!;
+    const id = flowOf(off, 'FOR_EACH').nodeId;
+    fireEvent.click(screen.getByTestId(`agent-steps-blind-switch-${id}`));
+    const on = latest.graph!;
+    unmount();
+
+    const { unmount: unmountOff } = render(
+      <AgentSteps graph={off} onChange={jest.fn()} readOnly />
+    );
+    expect(
+      screen.queryByTestId(`agent-steps-blind-${id}`)
+    ).not.toBeInTheDocument();
+    unmountOff();
+
+    render(<AgentSteps graph={on} onChange={jest.fn()} readOnly />);
+    expect(screen.getByTestId(`agent-steps-blind-${id}`)).toHaveTextContent(
+      'Shuffled, without vendor names:'
+    );
+    expect(
+      screen.queryByTestId(`agent-steps-blind-switch-${id}`)
+    ).not.toBeInTheDocument();
+  });
+
   test('a Parallel shows its branches side by side; a new branch joins', () => {
     const latest: { graph?: AgentGraph } = {};
     render(<Harness initial={twoSteps()} latest={latest} />);
@@ -339,6 +420,46 @@ describe('the editor and flow blocks', () => {
     expect(screen.getByTestId(/^agent-editor-steps-issue-/)).toHaveTextContent(
       'needs a pass cap'
     );
+  });
+});
+
+describe('the editor and blind results', () => {
+  test('switching the blind results off and on again leaves nothing to save', () => {
+    const blind = (): AgentGraph => {
+      const graph = twoSteps();
+      return {
+        ...graph,
+        nodes: [
+          ...graph.nodes,
+          {
+            nodeId: 'each',
+            nodeType: 'FOR_EACH',
+            name: 'Each vendor',
+            config: JSON.stringify({
+              steps: [],
+              items: [],
+              saves: 'answers',
+              blind: 'answers_blind',
+              maxParallel: 5,
+            }),
+          },
+        ],
+      };
+    };
+    const dirty = jest.fn();
+    render(
+      <AgentEditor graph={blind()} onSave={jest.fn()} onDirtyChange={dirty} />
+    );
+    fireEvent.click(screen.getByTestId('agent-editor-steps-toggle-each'));
+    const toggle = () =>
+      screen.getByTestId('agent-editor-steps-blind-switch-each');
+    fireEvent.click(toggle());
+    expect(dirty).toHaveBeenLastCalledWith(true);
+    fireEvent.click(toggle());
+    expect(
+      screen.getByTestId('agent-editor-steps-blind-name-each')
+    ).toHaveValue('Answers blind');
+    expect(dirty).toHaveBeenLastCalledWith(false);
   });
 });
 

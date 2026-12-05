@@ -3,6 +3,7 @@ import { validateAgentGraph } from '../GraphEditorWidget/validation';
 import { buildSteps, insertStep, parseConfig } from './stepsModel';
 import {
   addBranch,
+  blindOn,
   canMoveAnyStep,
   chainsOf,
   flowsAround,
@@ -10,6 +11,8 @@ import {
   newFlow,
   placeOf,
   removeAnyStep,
+  renameBlind,
+  renameKeyReferences,
   setFlowConfig,
   withJoin,
 } from './flowModel';
@@ -183,5 +186,68 @@ describe('flow steps', () => {
     expect(validateAgentGraph(graph).map(i => i.code)).toEqual([
       'parallel-branches',
     ]);
+  });
+});
+
+describe('blind results of a For each step', () => {
+  /** A For each saving "answers", and Report reading its blind results. */
+  const withReader = () => {
+    const { graph, flowId } = withForEach();
+    const saved = setFlowConfig(graph, flowId, { saves: 'answers' });
+    return {
+      flowId,
+      graph: {
+        ...saved,
+        nodes: saved.nodes.map(n =>
+          n.nodeId === 'report'
+            ? {
+                ...n,
+                config: JSON.stringify({
+                  input_template:
+                    '{answers_blind}\n{answers_blind_key}\n{answers_blind.label} {answers} {answers_blindness}',
+                }),
+              }
+            : n
+        ),
+      },
+    };
+  };
+
+  test('turning it on names it after the results, avoiding a name in use', () => {
+    const { graph, flowId } = withReader();
+    const on = blindOn(graph, flowId);
+    expect(configOf(on, flowId).blind).toBe('answers_blind');
+    const taken = setFlowConfig(graph, 'report', {
+      output_key: 'answers_blind',
+    });
+    expect(configOf(blindOn(taken, flowId), flowId).blind).toBe(
+      'answers_blind_2'
+    );
+  });
+
+  test('renaming it renames the steps that read it and its key', () => {
+    const { graph, flowId } = withReader();
+    const on = blindOn(graph, flowId);
+    const renamed = renameBlind(on, flowId, 'Shuffled answers');
+    expect(configOf(renamed, flowId).blind).toBe('shuffled_answers');
+    expect(configOf(renamed, 'report').input_template).toBe(
+      '{shuffled_answers}\n{shuffled_answers_key}\n{shuffled_answers.label} {answers} {answers_blindness}'
+    );
+  });
+
+  test('a blank or unchanged name changes nothing', () => {
+    const { graph, flowId } = withReader();
+    const on = blindOn(graph, flowId);
+    expect(renameBlind(on, flowId, '   ')).toBe(on);
+    expect(renameBlind(on, flowId, 'Answers blind')).toBe(on);
+  });
+
+  test('renameKeyReferences leaves a step that reads nothing of it untouched', () => {
+    const { graph } = withReader();
+    const renamed = renameKeyReferences(graph, 'answers_blind', 'other');
+    const untouched = graph.nodes.filter(n => n.nodeId !== 'report');
+    untouched.forEach(n =>
+      expect(renamed.nodes.find(m => m.nodeId === n.nodeId)).toBe(n)
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { AgentGraph, AgentGraphNode } from '../GraphEditorWidget/types';
+import { keyFromLabel } from './outputContract';
 import {
   buildSteps,
   FLOW_NODE_TYPES,
@@ -256,6 +257,10 @@ function keysInUse(graph: AgentGraph): Set<string> {
     ['output_key', 'saves'].forEach(k => {
       if (typeof c[k] === 'string') keys.add(c[k] as string);
     });
+    if (typeof c.blind === 'string') {
+      keys.add(c.blind);
+      keys.add(`${c.blind}_key`);
+    }
   });
   return keys;
 }
@@ -413,4 +418,72 @@ export function addBranch(
     insertIntoFlow(graph, node, { flowId, branch, index: 0 }),
     flowId
   );
+}
+
+/** A For each step's results shuffled and without vendor names ("blind"), named after its
+ *  results: "answers" → "answers_blind". The step also writes "<blind>_key". */
+export function blindOn(graph: AgentGraph, flowId: string): AgentGraph {
+  const node = graph.nodes.find(n => n.nodeId === flowId);
+  if (!node) return graph;
+  const saves = parseConfig(node).saves;
+  const base = `${typeof saves === 'string' && saves ? saves : 'results'}_blind`;
+  return setFlowConfig(graph, flowId, { blind: freshKey(graph, base) });
+}
+
+/** Renames a For each step's blind results after `label` ("Answers blind" → "answers_blind")
+ *  and the steps that read them, or its "_key". A blank label changes nothing. */
+export function renameBlind(
+  graph: AgentGraph,
+  flowId: string,
+  label: string
+): AgentGraph {
+  const node = graph.nodes.find(n => n.nodeId === flowId);
+  const current = node && parseConfig(node).blind;
+  if (typeof current !== 'string' || !label.trim()) return graph;
+  const taken = Array.from(keysInUse(graph)).filter(
+    k => k !== current && k !== `${current}_key`
+  );
+  const key = keyFromLabel(label, taken);
+  if (key === current) return graph;
+  return renameKeyReferences(
+    renameKeyReferences(
+      setFlowConfig(graph, flowId, { blind: key }),
+      `${current}_key`,
+      `${key}_key`
+    ),
+    current,
+    key
+  );
+}
+
+/** Points every step that reads `from` at `to`: its placeholders ({from}, {from.field}) and
+ *  the config values that name it (an itemsFrom, an exit key). */
+export function renameKeyReferences(
+  graph: AgentGraph,
+  from: string,
+  to: string
+): AgentGraph {
+  if (from === to) return graph;
+  const placeholder = new RegExp(
+    `\\{${from.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=[.}])`,
+    'g'
+  );
+  const rewrite = (value: unknown): unknown => {
+    if (typeof value === 'string')
+      return value === from ? to : value.replace(placeholder, `{${to}`);
+    if (Array.isArray(value)) return value.map(rewrite);
+    if (value && typeof value === 'object')
+      return Object.fromEntries(
+        Object.entries(value).map(([k, v]) => [k, rewrite(v)])
+      );
+    return value;
+  };
+  return {
+    ...graph,
+    nodes: graph.nodes.map(n => {
+      const config = parseConfig(n);
+      const next = JSON.stringify(rewrite(config));
+      return next === JSON.stringify(config) ? n : { ...n, config: next };
+    }),
+  };
 }
