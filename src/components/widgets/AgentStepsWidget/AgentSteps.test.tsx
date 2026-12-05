@@ -234,6 +234,37 @@ describe('AgentSteps', () => {
     expect(toggle('mem')).toHaveAttribute('aria-expanded', 'true');
   });
 
+  test('a step opens and closes from the keyboard', () => {
+    render(<Harness initial={agent()} latest={{}} />);
+    const toggle = screen.getByTestId('agent-steps-toggle-mem');
+    expect(toggle).toHaveAttribute('role', 'button');
+    expect(toggle).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(toggle, { key: 'Enter' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(toggle, { key: ' ' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.keyDown(toggle, { key: 'a' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test("selecting a step's header text doesn't open or close it", () => {
+    render(<Harness initial={agent()} latest={{}} />);
+    const toggle = screen.getByTestId('agent-steps-toggle-mem');
+    const summary = screen.getByTestId('agent-steps-summary-mem');
+    const selection = jest.spyOn(window, 'getSelection').mockReturnValue({
+      isCollapsed: false,
+      anchorNode: summary.firstChild,
+    } as unknown as Selection);
+    try {
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    } finally {
+      selection.mockRestore();
+    }
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('a new step opens next to the steps already open', () => {
     render(<Harness initial={agent()} latest={{}} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
@@ -350,7 +381,10 @@ describe('AgentSteps', () => {
     expect(
       screen.queryByTestId('agent-steps-remove-mem')
     ).not.toBeInTheDocument();
-    expect(screen.getByTestId('agent-steps-toggle-mem')).toBeDisabled();
+    const toggle = screen.getByTestId('agent-steps-toggle-mem');
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('steps on no path from Start are listed under Not connected', () => {

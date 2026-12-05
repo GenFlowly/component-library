@@ -623,6 +623,17 @@ function ExitValueInput({
  * as lanes after the step that routes, and End. "Add a step" sits between
  * rows. Every edit calls `onChange` with the whole graph.
  */
+/** Whether a click on a step's header ends a text selection inside it: selecting its
+ *  text doesn't open or close the step. */
+const endsSelection = (header: HTMLElement) => {
+  const selection = window.getSelection();
+  return (
+    !!selection &&
+    !selection.isCollapsed &&
+    header.contains(selection.anchorNode)
+  );
+};
+
 export default function AgentSteps({
   graph,
   onChange,
@@ -728,6 +739,8 @@ export default function AgentSteps({
     if (expandedIds.includes(id))
       setExpanded(expandedIds.filter(open => open !== id));
   };
+  const toggleStep = (id: string, open: boolean) =>
+    open ? closeStep(id) : openStep(id);
   const [addingItem, setAddingItem] = useState<{
     flowId: string;
     vendor: string;
@@ -846,15 +859,25 @@ export default function AgentSteps({
         data-run={ran?.status ?? (waiting ? 'waiting' : undefined)}
       >
         <div className={styles.cardHeader}>
-          <button
-            type="button"
+          <div
+            role="button"
+            tabIndex={readOnly ? -1 : 0}
             className={styles.cardToggle}
             aria-expanded={open}
             aria-label={fill(open ? labels.collapse : labels.expand, {
               name: node.name,
             })}
-            disabled={readOnly}
-            onClick={() => (open ? closeStep(id) : openStep(id))}
+            aria-disabled={readOnly || undefined}
+            onClick={event => {
+              if (!readOnly && !endsSelection(event.currentTarget))
+                toggleStep(id, open);
+            }}
+            onKeyDown={event => {
+              if (readOnly || (event.key !== 'Enter' && event.key !== ' '))
+                return;
+              event.preventDefault();
+              toggleStep(id, open);
+            }}
             data-testid={`${testId}-toggle-${id}`}
           >
             <span className={styles.dot} aria-hidden="true" />
@@ -875,7 +898,7 @@ export default function AgentSteps({
                 className={open ? styles.chevronOpen : styles.chevron}
               />
             )}
-          </button>
+          </div>
           {!readOnly && (
             <span className={styles.cardActions}>
               {(topLevel || inFlow) && (

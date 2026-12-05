@@ -190,13 +190,17 @@
   align-items: center;
   gap: 12px;
   padding: 14px 6px 14px 16px;
-  border: 0;
-  background: transparent;
   text-align: left;
   color: $color-text-primary;
   cursor: pointer;
+  user-select: text;
 
-  &:disabled {
+  &:focus-visible {
+    background-color: $color-overlay-hover;
+    outline: none;
+  }
+
+  &[aria-disabled='true'] {
     cursor: default;
   }
 }
