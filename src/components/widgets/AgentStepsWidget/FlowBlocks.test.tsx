@@ -222,6 +222,8 @@ describe('flow blocks in the Steps view', () => {
     const { unmount } = render(
       <Harness initial={withExit({ key: 'done', type: 'bool' })} latest={{}} />
     );
+    const toggles = screen.getAllByTestId(`agent-steps-toggle-${id}`);
+    fireEvent.click(toggles[toggles.length - 1]);
     expect(screen.getAllByTestId(`agent-steps-loop-value-${id}`)).toHaveLength(
       1
     );
@@ -232,11 +234,78 @@ describe('flow blocks in the Steps view', () => {
         latest={{}}
       />
     );
+    const reopened = screen.getAllByTestId(`agent-steps-toggle-${id}`);
+    fireEvent.click(reopened[reopened.length - 1]);
     const lines = screen.getAllByTestId(`agent-steps-loop-${id}`);
     expect(lines[lines.length - 1]).toHaveTextContent('is empty');
     expect(screen.getAllByTestId(`agent-steps-loop-value-${id}`)).toHaveLength(
       1
     );
+  });
+
+  test("a flow step's chevron opens and closes its whole card", () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const flow = flowOf(latest.graph, 'FOR_EACH');
+    const [inner] = parseConfig(flow).steps as string[];
+    const toggle = screen.getByTestId(`agent-steps-toggle-${flow.nodeId}`);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId(`agent-steps-step-${inner}`)).toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByTestId(`agent-steps-flow-${flow.nodeId}`)
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId(`agent-steps-step-${inner}`)
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByTestId(`agent-steps-step-${inner}`)).toBeInTheDocument();
+  });
+
+  test('closing a flow with a step open inside closes it; reopening shows that step still open', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const flow = flowOf(latest.graph, 'FOR_EACH');
+    const [inner] = parseConfig(flow).steps as string[];
+    const flowToggle = () =>
+      screen.getByTestId(`agent-steps-toggle-${flow.nodeId}`);
+    fireEvent.click(screen.getByTestId(`agent-steps-toggle-${inner}`));
+    expect(screen.getByTestId(`agent-steps-toggle-${inner}`)).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+
+    fireEvent.click(flowToggle());
+    expect(flowToggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByTestId(`agent-steps-step-${inner}`)
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(flowToggle());
+    expect(screen.getByTestId(`agent-steps-toggle-${inner}`)).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+  });
+
+  test("a read-only agent shows its flow steps' insides", () => {
+    const latest: { graph?: AgentGraph } = {};
+    const { unmount } = render(
+      <Harness initial={twoSteps()} latest={latest} />
+    );
+    addFlowAtStart('FOR_EACH');
+    const graph = latest.graph!;
+    const flow = flowOf(graph, 'FOR_EACH');
+    const [inner] = parseConfig(flow).steps as string[];
+    unmount();
+    render(<AgentSteps graph={graph} onChange={jest.fn()} readOnly />);
+    expect(screen.getByTestId(`agent-steps-step-${inner}`)).toBeInTheDocument();
   });
 
   test('a Parallel shows its branches side by side; a new branch joins', () => {

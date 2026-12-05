@@ -5,6 +5,7 @@ import {
   addBranch,
   canMoveAnyStep,
   chainsOf,
+  flowsAround,
   moveAnyStep,
   newFlow,
   placeOf,
@@ -79,6 +80,13 @@ describe('flow steps', () => {
     expect(JSON.stringify(edges(graph))).not.toContain(innerId);
     expect(rowIds(graph)).toEqual([flowId, 'extract', 'report']);
     expect(validateAgentGraph(graph)).toEqual([]);
+  });
+
+  test('flowsAround names the flow steps a step sits in', () => {
+    const { graph, flowId, innerId } = withForEach();
+    expect(flowsAround(graph, innerId)).toEqual([flowId]);
+    expect(flowsAround(graph, flowId)).toEqual([]);
+    expect(flowsAround(graph, 'report')).toEqual([]);
   });
 
   test('moving a step into and out of a For each updates the graph JSON', () => {

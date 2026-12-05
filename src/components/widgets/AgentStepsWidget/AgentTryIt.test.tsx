@@ -298,6 +298,7 @@ describe('a run on the Steps view', () => {
         run={{ events: forEachEvents, isLive: false }}
       />
     );
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-NODFOREACH1'));
     const rows = screen
       .getAllByTestId(/^agent-steps-branch-NODFOREACH1-/)
       .map(r => r.textContent);
@@ -344,6 +345,7 @@ describe('a run on the Steps view', () => {
     expect(screen.getByTestId('agent-steps-run-NODFOREACH1')).toHaveTextContent(
       '1 of 2'
     );
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-NODFOREACH1'));
     expect(
       screen.getByTestId('agent-steps-branch-NODFOREACH1-2')
     ).toHaveAttribute('data-status', 'running');
@@ -421,6 +423,7 @@ describe('a run on the Steps view', () => {
 
   test('without a run the steps stay as they were', () => {
     render(<AgentSteps graph={comparison()} onChange={jest.fn()} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-NODFOREACH1'));
     expect(screen.getByTestId('agent-steps-step-NODANSWER01')).toBeVisible();
     expect(screen.queryByTestId('agent-steps-run-end')).toBeNull();
   });

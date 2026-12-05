@@ -66,6 +66,21 @@ export function placeOf(graph: AgentGraph, id: string): FlowPlace | undefined {
   return undefined;
 }
 
+/** The flow steps a step sits inside, outermost first. */
+export function flowsAround(graph: AgentGraph, id: string): string[] {
+  const around: string[] = [];
+  const seen = new Set([id]);
+  for (
+    let place = placeOf(graph, id);
+    place && !seen.has(place.flowId);
+    place = placeOf(graph, place.flowId)
+  ) {
+    seen.add(place.flowId);
+    around.unshift(place.flowId);
+  }
+  return around;
+}
+
 function editChains(
   graph: AgentGraph,
   flowId: string,

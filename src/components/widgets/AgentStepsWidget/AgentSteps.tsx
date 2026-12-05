@@ -54,6 +54,7 @@ import {
   insertIntoFlow,
   moveAnyStep,
   newFlow,
+  flowsAround,
   placeOf,
   removeAnyStep,
   setFlowConfig,
@@ -732,8 +733,12 @@ export default function AgentSteps({
     setOwnExpanded(ids);
     onExpandedChange?.(ids);
   };
-  const openStep = (id: string) => {
-    if (!expandedIds.includes(id)) setExpanded([...expandedIds, id]);
+  /** Opens a step and the flow steps it sits in, so it shows. */
+  const openStep = (id: string, inGraph: AgentGraph = graph) => {
+    const opening = [...flowsAround(inGraph, id), id].filter(
+      open => !expandedIds.includes(open)
+    );
+    if (opening.length) setExpanded([...expandedIds, ...opening]);
   };
   const closeStep = (id: string) => {
     if (expandedIds.includes(id))
@@ -771,7 +776,9 @@ export default function AgentSteps({
         uniqueStepName(choice.label, names),
         labels.innerStep
       );
-      change(insertStep(made.graph, made.flow, position));
+      const next = insertStep(made.graph, made.flow, position);
+      change(next);
+      openStep(made.flow.nodeId, next);
       return;
     }
     const info = infoOf(choice.nodeType);
@@ -788,13 +795,15 @@ export default function AgentSteps({
       uniqueStepName(choice.label, names),
       config
     );
+    let next: AgentGraph;
     if (position.at === 'flow') {
       const { at: _at, ...place } = position;
-      change(insertIntoFlow(graph, node, place));
+      next = insertIntoFlow(graph, node, place);
     } else {
-      change(insertStep(graph, node, position));
+      next = insertStep(graph, node, position);
     }
-    openStep(node.nodeId);
+    change(next);
+    openStep(node.nodeId, next);
   };
 
   const remove = (id: string) => {
@@ -958,7 +967,9 @@ export default function AgentSteps({
             {message}
           </div>
         ))}
-        {FLOW_NODE_TYPES.includes(node.nodeType) && flowBody(node)}
+        {FLOW_NODE_TYPES.includes(node.nodeType) &&
+          (open || readOnly) &&
+          flowBody(node)}
         {ran?.roundSpans && roundStrip(id, ran.roundSpans, ran.rounds?.max)}
         {ran?.answered && topLevel && answerBox(id)}
         {open && (

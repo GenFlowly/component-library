@@ -43,7 +43,7 @@ import {
 } from './stepChoices';
 import { EditorDockContext } from './editorDock';
 import type { AgentRun } from './stepRuns';
-import { newFlow } from './flowModel';
+import { flowsAround, newFlow } from './flowModel';
 import type { LlmStepLabels } from './LlmStepSettings';
 import type { ReadableKeys } from './variables';
 import type { HelperLibrary } from './helperLibrary';
@@ -297,7 +297,11 @@ export default function AgentEditor({
     const step = pendingStep.current;
     if (step && initial.nodes.some(n => n.nodeId === step)) {
       pendingStep.current = null;
-      setExpandedIds(ids => [...kept(ids).filter(id => id !== step), step]);
+      const opening = [...flowsAround(initial, step), step];
+      setExpandedIds(ids => [
+        ...kept(ids).filter(id => !opening.includes(id)),
+        ...opening,
+      ]);
       setScrollTo(step);
     } else {
       setExpandedIds(kept);
@@ -360,9 +364,10 @@ export default function AgentEditor({
     const next = canonicalGraph(insertStep(made.graph, node, position));
     setDraft(next);
     if (view === 'graph') setCanvasGraph(next);
+    const opening = [...flowsAround(next, node.nodeId), node.nodeId];
     setExpandedIds(ids => [
-      ...ids.filter(id => id !== node.nodeId),
-      node.nodeId,
+      ...ids.filter(id => !opening.includes(id)),
+      ...opening,
     ]);
   };
 
