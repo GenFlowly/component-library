@@ -257,7 +257,7 @@ export default function AgentEditor({
   const [draft, setDraft] = useState(initial);
   const [canvasGraph, setCanvasGraph] = useState(initial);
   const [view, setView] = useState<AgentEditorView>(defaultView);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const editorRef = useRef<HTMLDivElement>(null);
   // initialStepId opens once, in the first graph that has it.
   const pendingStep = useRef(initialStepId ?? null);
@@ -291,13 +291,16 @@ export default function AgentEditor({
   useEffect(() => {
     setDraft(initial);
     setCanvasGraph(initial);
+    // A reload (after a save) keeps open the steps it still has.
+    const kept = (ids: string[]) =>
+      ids.filter(id => initial.nodes.some(n => n.nodeId === id));
     const step = pendingStep.current;
     if (step && initial.nodes.some(n => n.nodeId === step)) {
       pendingStep.current = null;
-      setExpandedId(step);
+      setExpandedIds(ids => [...kept(ids).filter(id => id !== step), step]);
       setScrollTo(step);
     } else {
-      setExpandedId(null);
+      setExpandedIds(kept);
     }
   }, [initial]);
 
@@ -357,7 +360,10 @@ export default function AgentEditor({
     const next = canonicalGraph(insertStep(made.graph, node, position));
     setDraft(next);
     if (view === 'graph') setCanvasGraph(next);
-    setExpandedId(node.nodeId);
+    setExpandedIds(ids => [
+      ...ids.filter(id => id !== node.nodeId),
+      node.nodeId,
+    ]);
   };
 
   const query = search.trim().toLowerCase();
@@ -738,8 +744,8 @@ export default function AgentEditor({
                 stepChoices={stepChoices}
                 readOnly={readOnly}
                 onRequestCreateInstruction={onRequestCreateInstruction}
-                expandedId={expandedId}
-                onExpandedChange={setExpandedId}
+                expandedIds={expandedIds}
+                onExpandedChange={setExpandedIds}
                 labels={stepsLabels}
                 llmStepLabels={llmStepLabels}
                 readableKeys={readableKeys}

@@ -309,9 +309,10 @@ export interface AgentStepsProps {
   stepChoices?: StepChoice[];
   readOnly?: boolean;
   onRequestCreateInstruction?: () => void;
-  /** The step open for editing; omit to let the list keep its own. */
-  expandedId?: string | null;
-  onExpandedChange?: (id: string | null) => void;
+  /** The steps open for editing; omit to let the list keep its own. Opening one leaves the
+   *  others open. */
+  expandedIds?: string[];
+  onExpandedChange?: (ids: string[]) => void;
   labels?: Partial<AgentStepsLabels>;
   llmStepLabels?: Partial<LlmStepLabels>;
   /** The agent check's values per step (names and sources of the variables). */
@@ -635,7 +636,7 @@ export default function AgentSteps({
   stepChoices = DEFAULT_STEP_CHOICES,
   readOnly = false,
   onRequestCreateInstruction,
-  expandedId: expandedProp,
+  expandedIds: expandedProp,
   onExpandedChange,
   labels: labelsProp,
   llmStepLabels,
@@ -714,11 +715,18 @@ export default function AgentSteps({
       )
     );
   };
-  const [ownExpanded, setOwnExpanded] = useState<string | null>(null);
-  const expandedId = expandedProp !== undefined ? expandedProp : ownExpanded;
-  const setExpanded = (id: string | null) => {
-    setOwnExpanded(id);
-    onExpandedChange?.(id);
+  const [ownExpanded, setOwnExpanded] = useState<string[]>([]);
+  const expandedIds = expandedProp !== undefined ? expandedProp : ownExpanded;
+  const setExpanded = (ids: string[]) => {
+    setOwnExpanded(ids);
+    onExpandedChange?.(ids);
+  };
+  const openStep = (id: string) => {
+    if (!expandedIds.includes(id)) setExpanded([...expandedIds, id]);
+  };
+  const closeStep = (id: string) => {
+    if (expandedIds.includes(id))
+      setExpanded(expandedIds.filter(open => open !== id));
   };
   const [addingItem, setAddingItem] = useState<{
     flowId: string;
@@ -751,7 +759,6 @@ export default function AgentSteps({
         labels.innerStep
       );
       change(insertStep(made.graph, made.flow, position));
-      setExpanded(null);
       return;
     }
     const info = infoOf(choice.nodeType);
@@ -774,11 +781,11 @@ export default function AgentSteps({
     } else {
       change(insertStep(graph, node, position));
     }
-    setExpanded(node.nodeId);
+    openStep(node.nodeId);
   };
 
   const remove = (id: string) => {
-    if (expandedId === id) setExpanded(null);
+    closeStep(id);
     change(removeAnyStep(graph, id));
   };
 
@@ -820,7 +827,7 @@ export default function AgentSteps({
     if (!node) return null;
     const info = infoOf(node.nodeType);
     const color = colorForNodeType(node.nodeType, info);
-    const open = expandedId === id && !readOnly;
+    const open = expandedIds.includes(id) && !readOnly;
     const ran = runs?.steps[id];
     const waiting = !!runs && !ran && runs.status === 'live';
     const summary = ran
@@ -847,7 +854,7 @@ export default function AgentSteps({
               name: node.name,
             })}
             disabled={readOnly}
-            onClick={() => setExpanded(open ? null : id)}
+            onClick={() => (open ? closeStep(id) : openStep(id))}
             data-testid={`${testId}-toggle-${id}`}
           >
             <span className={styles.dot} aria-hidden="true" />

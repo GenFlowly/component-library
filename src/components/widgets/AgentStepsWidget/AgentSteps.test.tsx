@@ -220,6 +220,35 @@ describe('AgentSteps', () => {
     );
   });
 
+  test('opening a step leaves the others open', () => {
+    render(<Harness initial={agent()} latest={{}} />);
+    const toggle = (id: string) =>
+      screen.getByTestId(`agent-steps-toggle-${id}`);
+    fireEvent.click(toggle('mem'));
+    fireEvent.click(toggle('agent'));
+    expect(toggle('mem')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('agent')).toHaveAttribute('aria-expanded', 'true');
+
+    fireEvent.click(toggle('agent'));
+    expect(toggle('agent')).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle('mem')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('a new step opens next to the steps already open', () => {
+    render(<Harness initial={agent()} latest={{}} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
+    fireEvent.click(screen.getByTestId('agent-steps-add-mem'));
+    fireEvent.click(screen.getByTestId('agent-steps-add-mem-HUMAN_INPUT'));
+    expect(screen.getByTestId('agent-steps-toggle-new-1')).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    expect(screen.getByTestId('agent-steps-toggle-agent')).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+  });
+
   test('a second step of a type gets a numbered name', () => {
     const latest: { graph?: AgentGraph } = {};
     render(<Harness initial={agent()} latest={latest} />);

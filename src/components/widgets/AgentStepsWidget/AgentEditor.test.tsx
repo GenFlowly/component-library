@@ -337,6 +337,24 @@ describe('AgentEditor', () => {
     );
   });
 
+  test('a save keeps the open steps open', () => {
+    const { rerender } = renderEditor();
+    const toggle = (id: string) =>
+      screen.getByTestId(`agent-editor-steps-toggle-${id}`);
+    fireEvent.click(toggle('mem'));
+    fireEvent.click(toggle('agent'));
+    rerender(
+      <AgentEditor
+        graph={{ ...agent(), name: 'Saved' }}
+        onSave={jest.fn()}
+        category="CONVERSATION"
+        categoryOptions={categories}
+      />
+    );
+    expect(toggle('mem')).toHaveAttribute('aria-expanded', 'true');
+    expect(toggle('agent')).toHaveAttribute('aria-expanded', 'true');
+  });
+
   test('a new graph from the host resets the draft', () => {
     const { rerender } = renderEditor();
     addHumanCheck();
