@@ -125,6 +125,8 @@ export interface AgentStepsLabels {
   notConnectedHint: string;
   expand: string;
   collapse: string;
+  /** The name field in an open step's header. */
+  rename: string;
   moveUp: string;
   moveDown: string;
   remove: string;
@@ -227,6 +229,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
     'These steps are on no path from Start. Connect them in the Graph view, or remove them.',
   expand: 'Edit {name}',
   collapse: 'Close {name}',
+  rename: 'Rename {name}',
   moveUp: 'Move up',
   moveDown: 'Move down',
   remove: 'Remove {name}',
@@ -746,6 +749,13 @@ export default function AgentSteps({
   };
   const toggleStep = (id: string, open: boolean) =>
     open ? closeStep(id) : openStep(id);
+  /** Saves the name typed in a step's header; a blank name puts the old one back. */
+  const renameFrom = (id: string, input: HTMLInputElement) => {
+    const name = input.value.trim();
+    const current = nodeById.get(id)?.name ?? '';
+    if (!name) input.value = current;
+    else if (name !== current) change(renameStep(graph, id, name));
+  };
   const [addingItem, setAddingItem] = useState<{
     flowId: string;
     vendor: string;
@@ -869,29 +879,38 @@ export default function AgentSteps({
       >
         <div className={styles.cardHeader}>
           <div
-            role="button"
-            tabIndex={readOnly ? -1 : 0}
             className={styles.cardToggle}
-            aria-expanded={open}
-            aria-label={fill(open ? labels.collapse : labels.expand, {
-              name: node.name,
-            })}
-            aria-disabled={readOnly || undefined}
             onClick={event => {
-              if (!readOnly && !endsSelection(event.currentTarget))
+              if (
+                !readOnly &&
+                !(event.target as HTMLElement).closest('button, input') &&
+                !endsSelection(event.currentTarget)
+              )
                 toggleStep(id, open);
             }}
-            onKeyDown={event => {
-              if (readOnly || (event.key !== 'Enter' && event.key !== ' '))
-                return;
-              event.preventDefault();
-              toggleStep(id, open);
-            }}
-            data-testid={`${testId}-toggle-${id}`}
+            data-testid={`${testId}-header-${id}`}
           >
             <span className={styles.dot} aria-hidden="true" />
             <span className={styles.cardText}>
-              <span className={styles.cardTitle}>{node.name}</span>
+              {open ? (
+                <input
+                  key={node.name}
+                  className={styles.cardTitleInput}
+                  defaultValue={node.name}
+                  aria-label={fill(labels.rename, { name: node.name })}
+                  onBlur={event => renameFrom(id, event.currentTarget)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter') event.currentTarget.blur();
+                    if (event.key === 'Escape') {
+                      event.currentTarget.value = node.name;
+                      event.currentTarget.blur();
+                    }
+                  }}
+                  data-testid={`${testId}-name-${id}`}
+                />
+              ) : (
+                <span className={styles.cardTitle}>{node.name}</span>
+              )}
               <span
                 className={styles.cardSummary}
                 data-testid={`${testId}-summary-${id}`}
@@ -901,11 +920,22 @@ export default function AgentSteps({
             </span>
             {ran && runChip(ran, id)}
             {!readOnly && (
-              <Icon
-                src={ICONS.ALT_ARROW_RIGHT}
-                size={14}
-                className={open ? styles.chevronOpen : styles.chevron}
-              />
+              <button
+                type="button"
+                className={styles.chevronButton}
+                aria-expanded={open}
+                aria-label={fill(open ? labels.collapse : labels.expand, {
+                  name: node.name,
+                })}
+                onClick={() => toggleStep(id, open)}
+                data-testid={`${testId}-toggle-${id}`}
+              >
+                <Icon
+                  src={ICONS.ALT_ARROW_RIGHT}
+                  size={14}
+                  className={open ? styles.chevronOpen : styles.chevron}
+                />
+              </button>
             )}
           </div>
           {!readOnly && (
@@ -1246,6 +1276,7 @@ export default function AgentSteps({
       onDeleteNode={() => remove(id)}
       onRequestCreateInstruction={onRequestCreateInstruction}
       showInputTemplate={info?.kind !== 'llm'}
+      showName={false}
     />
   );
 

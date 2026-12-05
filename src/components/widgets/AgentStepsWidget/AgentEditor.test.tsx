@@ -200,9 +200,9 @@ describe('AgentEditor', () => {
     });
 
     fireEvent.click(screen.getByTestId('agent-editor-view-steps'));
-    expect(
-      screen.getByTestId('agent-editor-steps-step-new-1')
-    ).toHaveTextContent('Human check');
+    expect(screen.getByTestId('agent-editor-steps-name-new-1')).toHaveValue(
+      'Human check'
+    );
     expect(
       screen.getByTestId('agent-editor-steps-step-agent')
     ).toHaveTextContent('Answer');
@@ -278,9 +278,9 @@ describe('AgentEditor', () => {
   test('a step from the rail is added at the end, in either view', () => {
     const { onSave } = renderEditor();
     fireEvent.click(screen.getByTestId('agent-editor-palette-GENERATION'));
-    expect(
-      screen.getByTestId('agent-editor-steps-step-new-1')
-    ).toHaveTextContent('LLM step');
+    expect(screen.getByTestId('agent-editor-steps-name-new-1')).toHaveValue(
+      'LLM step'
+    );
     fireEvent.click(screen.getByTestId('agent-editor-view-graph'));
     fireEvent.click(screen.getByTestId('agent-editor-palette-MEMORY'));
     expect(screen.getByTestId('graph-editor-node-new-2')).toHaveTextContent(

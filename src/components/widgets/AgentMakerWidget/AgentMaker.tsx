@@ -280,6 +280,8 @@ export interface AgentMakerProps {
   onSaveAsPreset?: () => void;
   /** Hide the input template when the host edits it itself. @default true */
   showInputTemplate?: boolean;
+  /** Hide the name field when the host edits the name itself. @default true */
+  showName?: boolean;
 
   // ── Shared ──────────────────────────────────────────────────────────────
   /**
@@ -492,6 +494,7 @@ interface NodeFlavorProps {
   onRequestCreateInstruction?: () => void;
   onSaveAsPreset?: () => void;
   showInputTemplate: boolean;
+  showName: boolean;
 }
 
 function NodeFlavor({
@@ -512,6 +515,7 @@ function NodeFlavor({
   onRequestCreateInstruction,
   onSaveAsPreset,
   showInputTemplate,
+  showName,
 }: NodeFlavorProps) {
   const { parsed, rest } = useMemo(
     () =>
@@ -777,12 +781,14 @@ function NodeFlavor({
 
   return (
     <>
-      <InputTextWithHint
-        hint={strings.nodeNameHint}
-        value={node.name}
-        onChange={e => onRename?.(e.target.value)}
-        data-testid={`${testId}-name`}
-      />
+      {showName && (
+        <InputTextWithHint
+          hint={strings.nodeNameHint}
+          value={node.name}
+          onChange={e => onRename?.(e.target.value)}
+          data-testid={`${testId}-name`}
+        />
+      )}
 
       {onSetEntryPoint && (
         <div className={styles.actions}>
@@ -1411,6 +1417,7 @@ export default function AgentMaker({
   onRequestCreateInstruction,
   onSaveAsPreset,
   showInputTemplate = true,
+  showName = true,
   newTabHref,
   strings: stringOverrides,
   className = '',
@@ -1496,6 +1503,7 @@ export default function AgentMaker({
           onRequestCreateInstruction={onRequestCreateInstruction}
           onSaveAsPreset={onSaveAsPreset}
           showInputTemplate={showInputTemplate}
+          showName={showName}
         />
       ) : (
         <AgentFlavor

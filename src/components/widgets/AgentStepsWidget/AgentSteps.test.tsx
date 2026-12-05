@@ -215,7 +215,7 @@ describe('AgentSteps', () => {
       'aria-expanded',
       'true'
     );
-    expect(screen.getByTestId('agent-steps-settings-name')).toHaveValue(
+    expect(screen.getByTestId('agent-steps-name-new-1')).toHaveValue(
       'Human check'
     );
   });
@@ -234,16 +234,15 @@ describe('AgentSteps', () => {
     expect(toggle('mem')).toHaveAttribute('aria-expanded', 'true');
   });
 
-  test('a step opens and closes from the keyboard', () => {
+  test('the chevron is the button that opens and closes a step; the header opens it too', () => {
     render(<Harness initial={agent()} latest={{}} />);
     const toggle = screen.getByTestId('agent-steps-toggle-mem');
-    expect(toggle).toHaveAttribute('role', 'button');
-    expect(toggle).toHaveAttribute('tabindex', '0');
-    fireEvent.keyDown(toggle, { key: 'Enter' });
+    expect(toggle.tagName).toBe('BUTTON');
+    expect(toggle).toHaveAccessibleName('Edit Memory');
+    fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.keyDown(toggle, { key: ' ' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.keyDown(toggle, { key: 'a' });
+    expect(toggle).toHaveAccessibleName('Close Memory');
+    fireEvent.click(screen.getByTestId('agent-steps-summary-mem'));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
 
@@ -256,13 +255,56 @@ describe('AgentSteps', () => {
       anchorNode: summary.firstChild,
     } as unknown as Selection);
     try {
-      fireEvent.click(toggle);
+      fireEvent.click(summary);
       expect(toggle).toHaveAttribute('aria-expanded', 'false');
     } finally {
       selection.mockRestore();
     }
-    fireEvent.click(toggle);
+    fireEvent.click(summary);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test("an open step's name is edited in its header", () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={agent()} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-mem'));
+    const name = screen.getByTestId('agent-steps-name-mem');
+    expect(name).toHaveValue('Memory');
+    fireEvent.click(name);
+    expect(screen.getByTestId('agent-steps-toggle-mem')).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    fireEvent.change(name, { target: { value: '  Recall  ' } });
+    fireEvent.keyDown(name, { key: 'Enter' });
+    fireEvent.blur(name);
+    expect(latest.graph!.nodes[0].name).toBe('Recall');
+    expect(screen.getByTestId('agent-steps-name-mem')).toHaveValue('Recall');
+  });
+
+  test('Escape or a blank name puts the old name back', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={agent()} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-mem'));
+    const name = screen.getByTestId('agent-steps-name-mem');
+    fireEvent.change(name, { target: { value: 'Recall' } });
+    fireEvent.keyDown(name, { key: 'Escape' });
+    fireEvent.blur(name);
+    expect(name).toHaveValue('Memory');
+    fireEvent.change(name, { target: { value: '   ' } });
+    fireEvent.blur(name);
+    expect(name).toHaveValue('Memory');
+    expect(latest.graph).toBeUndefined();
+  });
+
+  test('a closed step shows its name as text', () => {
+    render(<Harness initial={agent()} latest={{}} />);
+    expect(
+      screen.queryByTestId('agent-steps-name-mem')
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('agent-steps-step-mem')).toHaveTextContent(
+      'Memory'
+    );
   });
 
   test('a new step opens next to the steps already open', () => {
@@ -327,9 +369,9 @@ describe('AgentSteps', () => {
     expect(
       screen.queryByTestId('agent-steps-settings-set-entry')
     ).not.toBeInTheDocument();
-    fireEvent.change(screen.getByTestId('agent-steps-settings-name'), {
-      target: { value: 'Recall' },
-    });
+    const name = screen.getByTestId('agent-steps-name-mem');
+    fireEvent.change(name, { target: { value: 'Recall' } });
+    fireEvent.blur(name);
     expect(latest.graph!.nodes[0].name).toBe('Recall');
     expect(screen.getByTestId('agent-steps-step-mem')).toHaveTextContent(
       'Recall'
@@ -381,10 +423,13 @@ describe('AgentSteps', () => {
     expect(
       screen.queryByTestId('agent-steps-remove-mem')
     ).not.toBeInTheDocument();
-    const toggle = screen.getByTestId('agent-steps-toggle-mem');
-    expect(toggle).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(
+      screen.queryByTestId('agent-steps-toggle-mem')
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agent-steps-header-mem'));
+    expect(
+      screen.queryByTestId('agent-steps-name-mem')
+    ).not.toBeInTheDocument();
   });
 
   test('steps on no path from Start are listed under Not connected', () => {

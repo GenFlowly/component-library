@@ -157,9 +157,10 @@ describe('LLM step settings', () => {
     );
 
     fireEvent.click(screen.getByTestId('agent-steps-llm-agent-model-edit'));
-    expect(screen.getByTestId('agent-steps-settings-name')).toHaveValue(
-      'Agent'
-    );
+    expect(screen.getByTestId('agent-steps-name-agent')).toHaveValue('Agent');
+    expect(
+      screen.queryByTestId('agent-steps-settings-name')
+    ).not.toBeInTheDocument();
     expect(
       screen.getByText(
         'The instruction is the agent’s persona. The working rules below are sent before it.'
