@@ -498,5 +498,11 @@ describe('a step inside a For each over vendors', () => {
     expect(
       screen.getByTestId(`agent-steps-llm-${inner}-model-summary`)
     ).toHaveTextContent('Each item’s vendor and model');
+    expect(
+      screen.getByTestId(`agent-steps-summary-${inner}`)
+    ).toHaveTextContent(/^Selected Model/);
+    expect(
+      screen.getByTestId(`agent-steps-summary-${inner}`)
+    ).not.toHaveTextContent('Item › Model');
   });
 });

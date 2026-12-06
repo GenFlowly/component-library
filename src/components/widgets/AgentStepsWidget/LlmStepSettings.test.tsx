@@ -445,7 +445,7 @@ describe('What it gives back and Creativity', () => {
     ]);
     expect(
       screen.getByTestId('agent-steps-summary-classify')
-    ).toHaveTextContent('checked reply');
+    ).toHaveTextContent('Formatted Response');
 
     fireEvent.click(screen.getByTestId(`${id}-field-answer-remove`));
     fireEvent.click(screen.getByTestId(`${id}-field-claims-remove`));

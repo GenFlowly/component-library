@@ -41,7 +41,7 @@ import {
   StepChoice,
   uniqueStepName,
 } from './stepChoices';
-import LlmStepSettings, { LlmStepLabels } from './LlmStepSettings';
+import LlmStepSettings, { ITEM_MODEL, LlmStepLabels } from './LlmStepSettings';
 import { isAnsweringStep, isToolOn, STEP_TOOLS } from './stepTools';
 import { isRuleOn, WORKING_RULES } from './workingRules';
 import { creativityOf, outputFieldsOf } from './outputContract';
@@ -148,7 +148,10 @@ export interface AgentStepsLabels {
   oneRule: string;
   creativity: Record<'none' | 'low' | 'medium' | 'high', string>;
   customCreativity: string;
-  checkedReply: string;
+  /** A step with fields under What it gives back. */
+  formattedResponse: string;
+  /** A step that runs on its For each item's model. */
+  selectedModel: string;
   rounds: string;
   memorySummary: string;
   humanSummary: string;
@@ -260,7 +263,8 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
     high: 'high creativity',
   },
   customCreativity: 'creativity {value}',
-  checkedReply: 'checked reply',
+  formattedResponse: 'Formatted Response',
+  selectedModel: 'Selected Model',
   rounds: 'up to {count} rounds',
   memorySummary: '{core} core memories · recalls up to {recall} related',
   humanSummary: 'Asks: {prompt}',
@@ -396,7 +400,12 @@ function summaryOf(
       Array.isArray(config[key])
         ? count(config[key])
         : loopConfigs.reduce((sum, c) => sum + count(c[key]), 0);
-    const parts = [modelOf(config) || labels.platformDefault];
+    const model = modelOf(config);
+    const parts = [
+      model === ITEM_MODEL
+        ? labels.selectedModel
+        : model || labels.platformDefault,
+    ];
     const creativity = creativityOf(config.temperature);
     if (creativity === 'custom') {
       parts.push(
@@ -405,7 +414,7 @@ function summaryOf(
     } else if (creativity !== 'default') {
       parts.push(labels.creativity[creativity]);
     }
-    if (outputFieldsOf(config).length > 0) parts.push(labels.checkedReply);
+    if (outputFieldsOf(config).length > 0) parts.push(labels.formattedResponse);
     const tools = toolCount(
       (Array.isArray(config.tools)
         ? [config.tools]

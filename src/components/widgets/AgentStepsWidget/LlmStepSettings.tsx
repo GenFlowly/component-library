@@ -216,7 +216,8 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
 
 /** A step's vendor and model filled from each For each item. */
 const ITEM_VENDOR = '{item.vendor}';
-const ITEM_MODEL = '{item.model}';
+/** A step inside a For each over vendors runs on the item's model. */
+export const ITEM_MODEL = '{item.model}';
 
 /** The web search cap the runtime holds every turn to (Settings → Tools). */
 const SEARCH_HARD_CAP = 5;
