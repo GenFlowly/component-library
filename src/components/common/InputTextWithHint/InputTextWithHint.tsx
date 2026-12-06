@@ -1,6 +1,7 @@
 import React from 'react';
 import styles from './InputTextWithHint.module.scss';
 import { Icon } from '../Icon/Icon';
+import InfoTip from '../InfoTip/InfoTip';
 
 interface InputTextWithHintProps {
   /** Prefix label; omit (with no icon) to render a plain input. */
@@ -16,6 +17,8 @@ interface InputTextWithHintProps {
   disabled?: boolean;
   /** Shown but not editable, e.g. a locked choice. */
   readOnly?: boolean;
+  /** An explanation of the field, behind an (i) beside the hint. */
+  info?: string;
   /**
    * 'stacked' puts the label above the value, for phone-width forms where a
    * side label would squeeze the value.
@@ -37,6 +40,7 @@ export const InputTextWithHint: React.FC<InputTextWithHintProps> = ({
   disabled = false,
   readOnly = false,
   layout = 'inline',
+  info,
 }) => {
   return (
     <div
@@ -59,6 +63,12 @@ export const InputTextWithHint: React.FC<InputTextWithHintProps> = ({
               data-testid={testId ? `${testId}-hint` : undefined}
             >
               {hint}
+              {info && (
+                <InfoTip
+                  text={info}
+                  data-testid={testId ? `${testId}-info` : undefined}
+                />
+              )}
             </span>
           )}
         </div>

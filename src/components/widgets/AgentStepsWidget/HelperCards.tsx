@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './HelperCards.module.scss';
 import { Icon } from '../../common/Icon/Icon';
+import InfoTip from '../../common/InfoTip/InfoTip';
 import PillButton from '../../common/PillButton/PillButton';
 import Switch from '../../common/Switch/Switch';
 import { ICONS } from '../../../constants/icons';
@@ -372,8 +373,10 @@ export default function HelperCards({
           }}
           data-testid={`${testId}-new`}
         />
-        <span className={styles.spacer} />
-        <span className={styles.hint}>{labels.libraryNote}</span>
+        <InfoTip
+          text={labels.libraryNote}
+          data-testid={`${testId}-library-info`}
+        />
       </div>
     </div>
   );
@@ -658,7 +661,13 @@ function HelperForm({
   return (
     <div className={styles.form} data-testid={testId}>
       <div className={styles.cardHead}>
-        <span className={styles.formTitle}>{title}</span>
+        <span className={styles.formTitle}>
+          {title}
+          <InfoTip
+            text={labels.helperFinalMessage}
+            data-testid={`${testId}-final-info`}
+          />
+        </span>
         <span className={styles.spacer} />
         {badge && (
           <span
@@ -714,8 +723,13 @@ function HelperForm({
           </select>
         </label>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>{labels.helperModel}</span>
-          <span className={styles.hint}>{labels.helperModelHint}</span>
+          <span className={styles.fieldLabel}>
+            {labels.helperModel}
+            <InfoTip
+              text={labels.helperModelHint}
+              data-testid={`${testId}-model-info`}
+            />
+          </span>
           <select
             className={styles.input}
             value={modelValue}
@@ -759,8 +773,13 @@ function HelperForm({
       </div>
 
       <label className={styles.field}>
-        <span className={styles.fieldLabel}>{labels.helperWhenToUse}</span>
-        <span className={styles.hint}>{labels.helperWhenToUseHint}</span>
+        <span className={styles.fieldLabel}>
+          {labels.helperWhenToUse}
+          <InfoTip
+            text={labels.helperWhenToUseHint}
+            data-testid={`${testId}-description-info`}
+          />
+        </span>
         <textarea
           className={styles.textarea}
           value={draft.description}
@@ -772,8 +791,13 @@ function HelperForm({
       </label>
 
       <div className={styles.field}>
-        <span className={styles.fieldLabel}>{labels.helperTools}</span>
-        <span className={styles.hint}>{labels.helperToolsNote}</span>
+        <span className={styles.fieldLabel}>
+          {labels.helperTools}
+          <InfoTip
+            text={labels.helperToolsNote}
+            data-testid={`${testId}-tools-info`}
+          />
+        </span>
         <div className={styles.toolRows} data-testid={`${testId}-tools`}>
           {HELPER_TOOLS.map(tool => (
             <div key={tool.id} className={styles.toolLine}>
@@ -805,8 +829,13 @@ function HelperForm({
           />
         </label>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>{labels.helperTokenBudget}</span>
-          <span className={styles.hint}>{labels.helperTokenBudgetHint}</span>
+          <span className={styles.fieldLabel}>
+            {labels.helperTokenBudget}
+            <InfoTip
+              text={labels.helperTokenBudgetHint}
+              data-testid={`${testId}-tokens-info`}
+            />
+          </span>
           <input
             className={styles.input}
             inputMode="numeric"
@@ -822,10 +851,6 @@ function HelperForm({
         </label>
       </div>
 
-      <div className={styles.note}>
-        <Icon src={ICONS.INFO} size={14} />
-        <span>{labels.helperFinalMessage}</span>
-      </div>
       <div className={styles.note} data-testid={`${testId}-saved-note`}>
         <Icon src={ICONS.DOCUMENT} size={14} />
         <span>{readOnly ? labels.helperBuiltInNote : savedNote}</span>

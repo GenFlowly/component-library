@@ -228,20 +228,13 @@ $code-pad: 16px;
   color: $color-text-primary;
 }
 
-.validBox,
-.note {
+.validBox {
   padding: 10px 12px;
   border-radius: 6px;
   background-color: $color-surface-inset;
   font-size: 0.75rem;
   line-height: 1.45;
   color: $color-text-primary;
-}
-
-.note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
 }
 
 .importFailed {

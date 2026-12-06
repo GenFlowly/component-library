@@ -12,7 +12,6 @@ import {
 } from './outputContract';
 
 export interface OutputFieldsLabels {
-  note: string;
   addField: string;
   newField: string;
   editAsJson: string;
@@ -29,7 +28,6 @@ export interface OutputFieldsLabels {
 }
 
 export const DEFAULT_OUTPUT_FIELDS_LABELS: OutputFieldsLabels = {
-  note: 'Checked on every run. If a reply doesn’t fit, the step tries once more.',
   addField: '+ Add a field',
   newField: 'Field',
   editAsJson: 'Edit as JSON',
@@ -337,7 +335,6 @@ export default function OutputFieldsEditor({
 
   return (
     <div className={styles.editor} data-testid={testId}>
-      <span className={styles.note}>{labels.note}</span>
       <FieldRows
         fields={fields}
         onChange={onChange}

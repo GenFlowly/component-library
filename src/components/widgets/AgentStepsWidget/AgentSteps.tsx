@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import styles from './AgentSteps.module.scss';
 import AgentMaker from '../AgentMakerWidget/AgentMaker';
 import { Icon } from '../../common/Icon/Icon';
+import InfoTip from '../../common/InfoTip/InfoTip';
 import PillButton from '../../common/PillButton/PillButton';
 import { ICONS } from '../../../constants/icons';
 import {
@@ -1972,8 +1973,13 @@ export default function AgentSteps({
       </div>
       {layout.unplaced.length > 0 && (
         <div className={styles.unplaced} data-testid={`${testId}-unplaced`}>
-          <div className={styles.unplacedTitle}>{labels.notConnected}</div>
-          <p className={styles.unplacedHint}>{labels.notConnectedHint}</p>
+          <div className={styles.unplacedTitle}>
+            {labels.notConnected}
+            <InfoTip
+              text={labels.notConnectedHint}
+              data-testid={`${testId}-unplaced-info`}
+            />
+          </div>
           {layout.unplaced.map(id => (
             <React.Fragment key={id}>{card(id, false)}</React.Fragment>
           ))}

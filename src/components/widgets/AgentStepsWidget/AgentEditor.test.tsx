@@ -113,14 +113,16 @@ describe('AgentEditor', () => {
       'Agent-1-forked'
     );
     expect(screen.getByTestId('agent-editor-max-rounds')).toHaveValue(40);
+    const help =
+      'The model sees its round count and wraps up 3 rounds before the cap.';
+    expect(screen.queryByText(help)).not.toBeInTheDocument();
     expect(
-      screen.getByText(
-        'The model sees its round count and wraps up 3 rounds before the cap.'
-      )
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('Tools aren’t a step. Turn them on inside any LLM step.')
-    ).toBeInTheDocument();
+      screen.getByTestId('agent-editor-max-rounds-info-icon')
+    ).toHaveAttribute('aria-label', help);
+    expect(screen.getByTestId('agent-editor-tools-info-icon')).toHaveAttribute(
+      'aria-label',
+      'Tools aren’t a step. Turn them on inside any LLM step.'
+    );
     expect(screen.getByTestId('agent-editor-palette-GENERATION')).toBeEnabled();
     expect(screen.getByTestId('agent-editor-palette-FOR_EACH')).toBeEnabled();
     expect(screen.getByTestId('agent-editor-palette-PARALLEL')).toBeEnabled();

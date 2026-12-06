@@ -28,12 +28,6 @@
   color: $color-text-primary;
 }
 
-.fieldHelp {
-  font-size: 0.6875rem;
-  line-height: 1.35;
-  color: $color-text-muted;
-}
-
 .fieldInput {
   height: 32px;
   padding: 0 10px;
@@ -135,30 +129,6 @@ select.fieldInput {
   font-size: 0.625rem;
   letter-spacing: 0.02em;
   color: var(--step-color, #{$color-text-muted});
-}
-
-.paletteItemDescription {
-  font-size: 0.6875rem;
-  line-height: 1.35;
-  color: $color-text-muted;
-}
-
-.note {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background-color: $color-surface-inset;
-  font-size: 0.72rem;
-  line-height: 1.4;
-  color: $color-text-primary;
-
-  > :first-child {
-    flex: none;
-    margin-top: 1px;
-    color: $color-text-muted;
-  }
 }
 
 .main {

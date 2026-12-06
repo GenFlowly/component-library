@@ -8,6 +8,7 @@ import React, {
 import styles from './AgentMaker.module.scss';
 import PillButton from '../../common/PillButton/PillButton';
 import { InputTextWithHint } from '../../common/InputTextWithHint/InputTextWithHint';
+import InfoTip from '../../common/InfoTip/InfoTip';
 import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelectWithHint';
 import TextEditor from '../TextEditorWidget/TextEditor';
 import { parseNodeConfig } from '../GraphEditorWidget/serialization';
@@ -970,10 +971,11 @@ function NodeFlavor({
           {showInputTemplate && (
             <div className={styles.templateField}>
               <span className={styles.fieldLabel}>
-                {strings.inputTemplateHint}{' '}
-                <span className={styles.fieldLabelHint}>
-                  {strings.inputTemplateHelp}
-                </span>
+                {strings.inputTemplateHint}
+                <InfoTip
+                  text={strings.inputTemplateHelp}
+                  data-testid={`${testId}-input-template-info`}
+                />
               </span>
               <TextEditor
                 id={`${testId}-input-template-${node.id}`}
@@ -1024,13 +1026,13 @@ function NodeFlavor({
         <div className={styles.templateField}>
           <InputTextWithHint
             hint={strings.outputKeyHint}
+            info={strings.outputKeyHelp}
             value={outputKey}
             onChange={e =>
               updateConfig({ output_key: e.target.value || undefined })
             }
             data-testid={`${testId}-output-key`}
           />
-          <span className={styles.fieldLabelHint}>{strings.outputKeyHelp}</span>
         </div>
       )}
 
@@ -1049,7 +1051,10 @@ function NodeFlavor({
               />
               {field.label}
               {field.hint && (
-                <span className={styles.fieldLabelHint}>{field.hint}</span>
+                <InfoTip
+                  text={field.hint}
+                  data-testid={`${testId}-field-${field.key}-info`}
+                />
               )}
             </label>
           );
@@ -1064,7 +1069,15 @@ function NodeFlavor({
               : '';
         return (
           <label key={field.key} className={styles.fieldLabel}>
-            {field.label}
+            <span>
+              {field.label}
+              {field.hint && (
+                <InfoTip
+                  text={field.hint}
+                  data-testid={`${testId}-field-${field.key}-info`}
+                />
+              )}
+            </span>
             <input
               className={styles.plainInput}
               type={field.type}
@@ -1088,9 +1101,6 @@ function NodeFlavor({
               }}
               data-testid={`${testId}-field-${field.key}`}
             />
-            {field.hint && (
-              <span className={styles.fieldLabelHint}>{field.hint}</span>
-            )}
           </label>
         );
       })}
@@ -1403,10 +1413,11 @@ function AgentFlavor({
 
       <div className={styles.templateField}>
         <span className={styles.fieldLabel}>
-          {strings.inputTemplateHint}{' '}
-          <span className={styles.fieldLabelHint}>
-            {strings.inputTemplatePlaceholder}
-          </span>
+          {strings.inputTemplateHint}
+          <InfoTip
+            text={strings.inputTemplatePlaceholder}
+            data-testid={`${testId}-input-template-info`}
+          />
         </span>
         <TextEditor
           id={`${testId}-input-template`}

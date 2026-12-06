@@ -1,0 +1,28 @@
+@import '../../../styles/themes.scss';
+
+.tip {
+  margin-left: 0.3rem;
+  vertical-align: middle;
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: $color-text-muted;
+  line-height: 0;
+  cursor: help;
+
+  &:hover {
+    color: $color-text-primary;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 1px;
+  }
+}

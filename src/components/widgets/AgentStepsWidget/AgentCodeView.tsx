@@ -8,6 +8,7 @@ import React, {
 import { createPortal } from 'react-dom';
 import styles from './AgentCodeView.module.scss';
 import { Icon } from '../../common/Icon/Icon';
+import InfoTip from '../../common/InfoTip/InfoTip';
 import PillButton from '../../common/PillButton/PillButton';
 import { ICONS } from '../../../constants/icons';
 import { EditorDockContext } from './editorDock';
@@ -377,8 +378,13 @@ export default function AgentCodeView({
         </div>
 
         <div className={styles.group}>
-          <span className={styles.groupTitle}>{labels.specVersion}</span>
-          <span className={styles.hint}>{labels.specVersionHint}</span>
+          <span className={styles.groupTitle}>
+            {labels.specVersion}
+            <InfoTip
+              text={labels.specVersionHint}
+              data-testid={`${testId}-spec-version-info`}
+            />
+          </span>
           <input
             className={styles.field}
             value={SPEC_VERSION}
@@ -430,7 +436,13 @@ export default function AgentCodeView({
         </div>
 
         <div className={styles.group}>
-          <span className={styles.groupTitle}>{labels.importExport}</span>
+          <span className={styles.groupTitle}>
+            {labels.importExport}
+            <InfoTip
+              text={labels.importNote}
+              data-testid={`${testId}-import-info`}
+            />
+          </span>
           {!readOnly && (
             <PillButton
               label={labels.importFile}
@@ -457,10 +469,6 @@ export default function AgentCodeView({
             disabled={!api.exportFile}
             data-testid={`${testId}-export-json`}
           />
-          <div className={styles.note}>
-            <Icon src={ICONS.INFO} size={14} />
-            <span>{labels.importNote}</span>
-          </div>
         </div>
       </div>
     </aside>

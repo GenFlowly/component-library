@@ -161,11 +161,12 @@ describe('LLM step settings', () => {
     expect(
       screen.queryByTestId('agent-steps-settings-name')
     ).not.toBeInTheDocument();
+    const persona =
+      'The instruction is the agent’s persona. The working rules below are sent before it.';
+    expect(screen.queryByText(persona)).not.toBeInTheDocument();
     expect(
-      screen.getByText(
-        'The instruction is the agent’s persona. The working rules below are sent before it.'
-      )
-    ).toBeInTheDocument();
+      screen.getByTestId('agent-steps-llm-agent-model-info-icon')
+    ).toHaveAttribute('aria-label', persona);
   });
 
   test('turning a switch on or off changes harness_prompt by exactly one sentence', () => {
@@ -197,7 +198,7 @@ describe('LLM step settings', () => {
     expect(
       within(
         screen.getByTestId('agent-steps-llm-agent-rule-row-web')
-      ).getByText('Turn on Web search in Tools to use this')
+      ).getByLabelText('Turn on Web search in Tools to use this')
     ).toBeInTheDocument();
     // Its sentence went with the tool.
     expect(promptOf(latest.graph)).not.toContain(sentence('web'));
@@ -207,7 +208,7 @@ describe('LLM step settings', () => {
     expect(
       within(
         screen.getByTestId('agent-steps-llm-agent-rule-row-web')
-      ).getByText('Uses Web search')
+      ).getByLabelText('Uses Web search')
     ).toBeInTheDocument();
     fireEvent.click(rule);
     expect(promptOf(latest.graph)).toBe(RULES);
@@ -375,11 +376,13 @@ describe('Response and Creativity', () => {
   test('a step with no contract shows an empty "Response" with "+ Add a field"', () => {
     openClassify({});
     const editor = screen.getByTestId(id);
-    expect(
-      within(editor).getByText(
-        'Checked on every run. If a reply doesn’t fit, the step tries once more.'
-      )
-    ).toBeInTheDocument();
+    const note =
+      'Checked on every run. If a reply doesn’t fit, the step tries once more.';
+    expect(within(editor).queryByText(note)).not.toBeInTheDocument();
+    expect(screen.getByTestId(`${id}-info-icon`)).toHaveAttribute(
+      'aria-label',
+      note
+    );
     expect(within(editor).queryAllByLabelText('Name')).toHaveLength(0);
     expect(screen.getByTestId(`${id}-field-add`)).toHaveTextContent(
       '+ Add a field'

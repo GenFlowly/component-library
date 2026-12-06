@@ -1,5 +1,6 @@
 import React, { ReactNode, useEffect, useMemo, useRef } from 'react';
 import { Icon } from '../../common/Icon/Icon';
+import InfoTip from '../../common/InfoTip/InfoTip';
 import PillButton from '../../common/PillButton/PillButton';
 import { ICONS } from '../../../constants/icons';
 import ActivityPanel from '../ActivityPanel/ActivityPanel';
@@ -144,7 +145,10 @@ export default function AgentTryIt({
       <section className={styles.card} aria-label={labels.title}>
         <div className={styles.head}>
           <Icon src={ICONS.SEND} size={14} className={styles.headIcon} />
-          <span className={styles.headTitle}>{labels.title}</span>
+          <span className={styles.headTitle}>
+            {labels.title}
+            <InfoTip text={labels.note} data-testid={`${testId}-info`} />
+          </span>
         </div>
         <form
           className={styles.body}
@@ -170,7 +174,7 @@ export default function AgentTryIt({
             data-testid={`${testId}-prompt`}
           />
           <div className={styles.runRow}>
-            <p className={styles.note}>{disabledReason ?? labels.note}</p>
+            <p className={styles.note}>{disabledReason}</p>
             {running ? (
               <PillButton
                 label={labels.stop}

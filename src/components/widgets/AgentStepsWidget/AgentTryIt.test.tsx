@@ -166,8 +166,12 @@ describe('AgentTryIt', () => {
       />
     );
     expect(
-      screen.getByText(/runs the saved version · not saved to chats/)
-    ).toBeVisible();
+      screen.queryByText(/runs the saved version · not saved to chats/)
+    ).not.toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByTestId('agent-try-it-info'));
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      /runs the saved version · not saved to chats/
+    );
     const chips = within(screen.getByTestId('agent-try-it-chips'))
       .getAllByRole('button')
       .map(b => b.textContent);

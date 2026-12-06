@@ -21,6 +21,7 @@ import type {
 } from '../GraphEditorWidget/types';
 import Chip from '../../common/Chip/Chip';
 import { Icon } from '../../common/Icon/Icon';
+import InfoTip from '../../common/InfoTip/InfoTip';
 import MenuSearchField from '../../common/MenuSearchField/MenuSearchField';
 import PillButton from '../../common/PillButton/PillButton';
 import ResizableSidebar from '../../common/ResizableSidebar/ResizableSidebar';
@@ -443,10 +444,16 @@ export default function AgentEditor({
       data-testid={`${testId}-palette-${key}`}
     >
       <span className={styles.paletteItemHead}>
-        <span className={styles.paletteItemLabel}>{label}</span>
+        <span className={styles.paletteItemLabel}>
+          {label}
+          <InfoTip
+            text={description}
+            inButton
+            data-testid={`${testId}-palette-${key}-info`}
+          />
+        </span>
         <span className={styles.paletteTypeCode}>{nodeType}</span>
       </span>
-      <span className={styles.paletteItemDescription}>{description}</span>
     </button>
   );
 
@@ -564,8 +571,13 @@ export default function AgentEditor({
               </label>
             )}
             <label className={styles.field}>
-              <span className={styles.fieldLabel}>{labels.maxRounds}</span>
-              <span className={styles.fieldHelp}>{labels.maxRoundsHelp}</span>
+              <span className={styles.fieldLabel}>
+                {labels.maxRounds}
+                <InfoTip
+                  text={labels.maxRoundsHelp}
+                  data-testid={`${testId}-max-rounds-info`}
+                />
+              </span>
               {maxRoundsInput}
             </label>
           </div>
@@ -591,15 +603,19 @@ export default function AgentEditor({
               {groups.map(([title, items]) =>
                 items.length === 0 ? null : (
                   <div key={title} className={styles.paletteGroup}>
-                    <div className={styles.paletteTitle}>{title}</div>
+                    <div className={styles.paletteTitle}>
+                      {title}
+                      {title === labels.stepsGroup && (
+                        <InfoTip
+                          text={labels.toolsNote}
+                          data-testid={`${testId}-tools-info`}
+                        />
+                      )}
+                    </div>
                     {items}
                   </div>
                 )
               )}
-              <div className={styles.note}>
-                <Icon src={ICONS.INFO} size={14} />
-                <span>{labels.toolsNote}</span>
-              </div>
             </div>
           </SidebarWidget>
         )}

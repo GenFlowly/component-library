@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import styles from './LlmStepSettings.module.scss';
 import Chip from '../../common/Chip/Chip';
 import { Icon } from '../../common/Icon/Icon';
+import InfoTip from '../../common/InfoTip/InfoTip';
 import PillButton from '../../common/PillButton/PillButton';
 import Switch from '../../common/Switch/Switch';
 import { ICONS } from '../../../constants/icons';
@@ -78,6 +79,7 @@ export interface LlmStepLabels extends HelperLabels {
   creativityCustom: string;
   itemModel: string;
   givesBack: string;
+  givesBackNote: string;
   reads: string;
   readsPlaceholder: string;
   /** The summary's word for an instruction kept on the step. */
@@ -155,6 +157,8 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   creativityCustom: 'Custom ({value})',
   itemModel: 'Each item’s vendor and model',
   givesBack: 'Response',
+  givesBackNote:
+    'Checked on every run. If a reply doesn’t fit, the step tries once more.',
   reads: 'Prompt',
   readsPlaceholder: 'What this step is given, e.g. the question',
   inlineInstruction: 'Inline instruction',
@@ -199,7 +203,7 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   loopExplain:
     'Each round the model sees “round n of {count}”. Three rounds before the cap it is told to wrap up. The last round runs without tools and answers with what it has.',
   rulesTextTitle: 'Working rules · text',
-  rulesTextSubtitle: 'sent before the persona',
+  rulesTextSubtitle: 'Sent before the persona.',
   runtimeLine:
     '[Added by the runtime each round] This is round n of {count}. With 3 rounds left: wrap up and answer with what you have.',
   rulesTextNote:
@@ -352,7 +356,8 @@ export default function LlmStepSettings({
     open: boolean,
     toggle: () => void,
     key: string,
-    aside?: string
+    aside?: string,
+    info?: string
   ) => (
     <button
       type="button"
@@ -366,7 +371,12 @@ export default function LlmStepSettings({
         size={12}
         className={open ? styles.chevronOpen : styles.chevron}
       />
-      <span className={styles.sectionTitle}>{title}</span>
+      <span className={styles.sectionTitle}>
+        {title}
+        {info && (
+          <InfoTip text={info} inButton data-testid={`${testId}-${key}-info`} />
+        )}
+      </span>
       {aside && <span className={styles.sectionAside}>{aside}</span>}
     </button>
   );
@@ -383,6 +393,14 @@ export default function LlmStepSettings({
     <div className={styles.searches}>
       <span className={styles.searchesLabel}>
         {inFlow ? labels.searchesPerBranch : labels.searchesPerTurn}
+        <InfoTip
+          text={
+            inFlow
+              ? labels.searchesPerBranchHint
+              : fill(labels.searchesPerTurnHint, { cap: SEARCH_HARD_CAP })
+          }
+          data-testid={`${testId}-searches-info`}
+        />
       </span>
       <input
         className={styles.searchesInput}
@@ -399,11 +417,6 @@ export default function LlmStepSettings({
         }}
         data-testid={`${testId}-searches`}
       />
-      <span className={styles.hint}>
-        {inFlow
-          ? labels.searchesPerBranchHint
-          : fill(labels.searchesPerTurnHint, { cap: SEARCH_HARD_CAP })}
-      </span>
     </div>
   );
 
@@ -506,15 +519,12 @@ export default function LlmStepSettings({
           labels.modelAndInstruction,
           modelOpen,
           () => setModelOpen(o => !o),
-          'model'
+          'model',
+          undefined,
+          answering ? labels.personaNote : undefined
         )}
         {modelOpen ? (
-          <div className={styles.modelBody}>
-            {settings}
-            {answering && (
-              <span className={styles.hint}>{labels.personaNote}</span>
-            )}
-          </div>
+          <div className={styles.modelBody}>{settings}</div>
         ) : (
           <div className={styles.summaryBox}>
             <span
@@ -535,8 +545,13 @@ export default function LlmStepSettings({
         )}
         <label className={styles.creativity}>
           <span className={styles.creativityText}>
-            <span className={styles.fieldLabel}>{labels.creativity}</span>
-            <span className={styles.hint}>{labels.creativityHint}</span>
+            <span className={styles.fieldLabel}>
+              {labels.creativity}
+              <InfoTip
+                text={labels.creativityHint}
+                data-testid={`${testId}-creativity-info`}
+              />
+            </span>
           </span>
           <select
             className={styles.select}
@@ -597,8 +612,13 @@ export default function LlmStepSettings({
           <>
             <div className={styles.creativity}>
               <span className={styles.creativityText}>
-                <span className={styles.fieldLabel}>{labels.history}</span>
-                <span className={styles.hint}>{labels.historyHint}</span>
+                <span className={styles.fieldLabel}>
+                  {labels.history}
+                  <InfoTip
+                    text={labels.historyHint}
+                    data-testid={`${testId}-history-info`}
+                  />
+                </span>
               </span>
               <Switch
                 checked={includesHistory(config)}
@@ -633,7 +653,8 @@ export default function LlmStepSettings({
           'tools',
           blocked
             ? undefined
-            : fill(labels.toolsCount, { on: onCount, total: offered.length })
+            : fill(labels.toolsCount, { on: onCount, total: offered.length }),
+          blocked || answering ? undefined : labels.stepToolsNote
         )}
         {blocked ? (
           <span className={styles.hint} data-testid={`${testId}-tools-blocked`}>
@@ -641,9 +662,6 @@ export default function LlmStepSettings({
           </span>
         ) : toolsOpen ? (
           <div className={styles.toolRows}>
-            {!answering && (
-              <span className={styles.hint}>{labels.stepToolsNote}</span>
-            )}
             {offered.map(tool => {
               const on = isToolOn(names, tool);
               return (
@@ -651,12 +669,17 @@ export default function LlmStepSettings({
                   <div className={styles.toolLine}>
                     <span className={styles.toolText}>
                       <span className={styles.toolHead}>
-                        <span className={styles.toolLabel}>{tool.label}</span>
+                        <span className={styles.toolLabel}>
+                          {tool.label}
+                          <InfoTip
+                            text={tool.meaning}
+                            data-testid={`${testId}-tool-${tool.id}-info`}
+                          />
+                        </span>
                         <code className={styles.toolCode}>
                           {tool.names.join(' · ')}
                         </code>
                       </span>
-                      <span className={styles.hint}>{tool.meaning}</span>
                     </span>
                     <Switch
                       checked={on}
@@ -705,7 +728,9 @@ export default function LlmStepSettings({
           labels.givesBack,
           givesBackOpen,
           () => setGivesBackOpen(o => !o),
-          'output'
+          'output',
+          undefined,
+          labels.givesBackNote
         )}
         {givesBackOpen && (
           <OutputFieldsEditor
@@ -724,11 +749,12 @@ export default function LlmStepSettings({
             labels.howItWorks,
             rulesOpen,
             () => setRulesOpen(o => !o),
-            'rules'
+            'rules',
+            undefined,
+            labels.howItWorksIntro
           )}
           {rulesOpen && (
             <>
-              <span className={styles.hint}>{labels.howItWorksIntro}</span>
               <div className={styles.ruleGroups}>
                 {RULE_COLUMNS.map(column => (
                   <div key={column.join()} className={styles.ruleColumn}>
@@ -760,17 +786,18 @@ export default function LlmStepSettings({
                                 <span className={styles.ruleText}>
                                   <span className={styles.ruleLabel}>
                                     {rule.label}
+                                    {tool && (
+                                      <InfoTip
+                                        text={fill(
+                                          available
+                                            ? labels.usesTool
+                                            : labels.needsTool,
+                                          { tool: tool.name }
+                                        )}
+                                        data-testid={`${testId}-rule-${rule.id}-info`}
+                                      />
+                                    )}
                                   </span>
-                                  {tool && (
-                                    <span className={styles.ruleHint}>
-                                      {fill(
-                                        available
-                                          ? labels.usesTool
-                                          : labels.needsTool,
-                                        { tool: tool.name }
-                                      )}
-                                    </span>
-                                  )}
                                 </span>
                                 <Switch
                                   checked={
@@ -943,15 +970,19 @@ function WorkingRulesText({
   return (
     <section className={styles.textPanel} data-testid={testId}>
       <header className={styles.textHeader}>
-        <span className={styles.textTitle}>{labels.rulesTextTitle}</span>
-        <span className={styles.sectionAside}>{labels.rulesTextSubtitle}</span>
+        <span className={styles.textTitle}>
+          {labels.rulesTextTitle}
+          <InfoTip
+            text={`${labels.rulesTextSubtitle} ${labels.rulesTextNote}`}
+            data-testid={`${testId}-info`}
+          />
+        </span>
       </header>
       <div className={styles.textBody}>
         <div className={styles.rulesText} data-testid={`${testId}-body`}>
           {!runtimeShown && runtime}
           {parts}
         </div>
-        <span className={styles.hint}>{labels.rulesTextNote}</span>
         {adding && (
           <div className={styles.customRow}>
             <input

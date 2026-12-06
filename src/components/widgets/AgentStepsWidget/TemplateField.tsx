@@ -7,6 +7,7 @@ import React, {
 } from 'react';
 import styles from './TemplateField.module.scss';
 import tagStyles from './VariableTag.module.scss';
+import InfoTip from '../../common/InfoTip/InfoTip';
 import VariableTag, {
   BUILTIN_SOURCE,
   tagColorOf,
@@ -50,14 +51,14 @@ export interface TemplateFieldLabels {
 export const DEFAULT_TEMPLATE_FIELD_LABELS: TemplateFieldLabels = {
   variables: 'Variables',
   addVariable: '+ Variables',
-  tapToAdd: 'Tap a variable to add it',
+  tapToAdd: 'Tap a variable to add it.',
   start: 'Start',
   fromStep: 'From {step}',
   pickerTitle: 'Choose a variable',
   search: 'Search variables',
   earlier: 'Values from earlier steps',
   later: 'Later in the flow',
-  laterNote: 'not ready yet at this step',
+  laterNote: 'Not ready yet at this step.',
   laterFrom: 'from {step}',
   pickerNote:
     'Pick one to add it where the cursor is. Greyed ones come after this step, so this step can’t use them.',
@@ -539,8 +540,13 @@ export default function TemplateField({
 
       <div className={styles.variables}>
         <div className={styles.variablesHead}>
-          <span className={styles.variablesTitle}>{labels.variables}</span>
-          <span className={styles.hint}>{labels.tapToAdd}</span>
+          <span className={styles.variablesTitle}>
+            {labels.variables}
+            <InfoTip
+              text={labels.tapToAdd}
+              data-testid={`${testId}-variables-info`}
+            />
+          </span>
           <span className={styles.spacer} />
           <button
             type="button"
@@ -587,7 +593,13 @@ export default function TemplateField({
           aria-label={labels.pickerTitle}
           data-testid={`${testId}-picker`}
         >
-          <div className={styles.popoverTitle}>{labels.pickerTitle}</div>
+          <div className={styles.popoverTitle}>
+            {labels.pickerTitle}
+            <InfoTip
+              text={labels.pickerNote}
+              data-testid={`${testId}-picker-info`}
+            />
+          </div>
           <input
             className={styles.search}
             value={search}
@@ -623,7 +635,10 @@ export default function TemplateField({
             <>
               <div className={styles.pickerSection}>
                 {labels.later}
-                <span className={styles.hint}> · {labels.laterNote}</span>
+                <InfoTip
+                  text={labels.laterNote}
+                  data-testid={`${testId}-later-info`}
+                />
               </div>
               {later
                 .filter(v => matches(v.key))
@@ -645,7 +660,6 @@ export default function TemplateField({
             !later.some(v => matches(v.key)) && (
               <span className={styles.hint}>{labels.noMatches}</span>
             )}
-          <span className={styles.hint}>{labels.pickerNote}</span>
         </div>
       )}
 
