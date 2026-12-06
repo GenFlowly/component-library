@@ -91,7 +91,7 @@ export function conditionalEdgeId(from: string, route: string): string {
  */
 export function conditionRouteLabels(ce: ConditionalEdgeSpec): string[] {
   const type = ce.condition_type ?? 'bool';
-  if (type === 'value') {
+  if (type === 'value' || type === 'rules') {
     return Object.keys(ce.routes ?? {});
   }
   if (type === 'tool_route') {

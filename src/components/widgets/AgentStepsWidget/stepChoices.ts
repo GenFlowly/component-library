@@ -48,6 +48,13 @@ export const DEFAULT_STEP_CHOICES: StepChoice[] = [
       'Repeats the steps inside until an exit route or the pass cap.',
     group: 'flow',
   },
+  {
+    nodeType: 'ROUTE',
+    label: 'Route',
+    description:
+      'Sends the run down one of several paths, by rules on the values so far.',
+    group: 'flow',
+  },
 ];
 
 /** `base`, or `base 2`, `base 3`… whichever no step is named yet. */

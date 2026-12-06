@@ -14,6 +14,7 @@ import {
   settingsConfigFields,
 } from '../GraphEditorWidget/nodeSettings';
 import { DEFAULT_ROUTE_LABEL } from '../GraphEditorWidget/types';
+import { parseEdgesJson } from '../GraphEditorWidget/serialization';
 import type {
   AgentGraph,
   AgentGraphNode,
@@ -78,6 +79,18 @@ import {
   withInputName,
 } from './variables';
 import NameInput from './NameInput';
+import {
+  insertRouteStep,
+  isRouteStep,
+  pathsOf,
+  ROUTE_NODE_TYPE,
+  setRoutePaths,
+} from './routeModel';
+import RouteSettings, {
+  DEFAULT_ROUTE_LABELS,
+  RouteLabels,
+  ruleText,
+} from './RouteSettings';
 import type { HelperLibrary } from './helperLibrary';
 import { Check } from 'lucide-react';
 import { formatDuration } from '../ActivityPanel/activity.format';
@@ -97,6 +110,11 @@ export interface AgentStepsLabels {
   flowGroup: string;
   flowSoon: string;
   routeBy: string;
+  /** The route block of a Route step. */
+  routePaths: string;
+  /** A Route step's summary: its paths and Otherwise. */
+  routeSummary: string;
+  routeSummaryOne: string;
   routeIf: string;
   routeIs: string;
   innerStep: string;
@@ -178,6 +196,8 @@ export interface AgentStepsLabels {
   runBranchesRunning: string;
   runBranchesSummary: string;
   runRouted: string;
+  /** A Route step's run: the path it took. */
+  runTookPath: string;
   runWroteAnswer: string;
   runTaken: string;
   runNotTaken: string;
@@ -212,6 +232,9 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   flowGroup: 'Flow',
   flowSoon: 'Coming soon',
   routeBy: 'Route by',
+  routePaths: 'Paths',
+  routeSummary: '{count} paths and Otherwise',
+  routeSummaryOne: '1 path and Otherwise',
   routeIf: 'If',
   routeIs: 'is',
   innerStep: 'Step',
@@ -292,6 +315,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   runBranchesRunning: '{done} of {count} done',
   runBranchesSummary: '{count} branches in parallel',
   runRouted: '{key} = {value}',
+  runTookPath: 'Took: {path}',
   runWroteAnswer: 'Wrote the response',
   runTaken: 'Taken',
   runNotTaken: 'Not taken',
@@ -345,6 +369,7 @@ export interface AgentStepsProps {
   onExpandedChange?: (ids: string[]) => void;
   labels?: Partial<AgentStepsLabels>;
   llmStepLabels?: Partial<LlmStepLabels>;
+  routeLabels?: Partial<RouteLabels>;
   /** The agent check's values per step (names and sources of the variables). */
   readableKeys?: ReadableKeys;
   /** The account's helper library, for the cards under an LLM step's Helpers switch. */
@@ -485,6 +510,12 @@ function summaryOf(
     return parts.join(' · ');
   }
   switch (node.nodeType) {
+    case ROUTE_NODE_TYPE: {
+      const paths = pathsOf(node).length;
+      return paths === 1
+        ? labels.routeSummaryOne
+        : fill(labels.routeSummary, { count: paths });
+    }
     case 'MEMORY':
       return fill(labels.memorySummary, {
         core: Number(config.max_memories) || 20,
@@ -698,6 +729,7 @@ export default function AgentSteps({
   onExpandedChange,
   labels: labelsProp,
   llmStepLabels,
+  routeLabels: routeLabelsProp,
   readableKeys: checkedKeys,
   helperLibrary,
   run,
@@ -756,6 +788,39 @@ export default function AgentSteps({
   const colorOfType = (nodeType: string) =>
     colorForNodeType(nodeType, infoOf(nodeType));
   const stepName = (stepId: string) => nodeById.get(stepId)?.name ?? stepId;
+  const routeLabels = { ...DEFAULT_ROUTE_LABELS, ...routeLabelsProp };
+  /**
+   * What a Route step can check: the check's values there; before the check
+   * has seen the step, what the step before it reads and writes.
+   */
+  const routeValues = (id: string): ReadableKey[] => {
+    if (keys?.[id]) return keys[id];
+    const before = parseEdgesJson(graph.edges).edges.find(
+      e => e.to === id
+    )?.from;
+    if (!before)
+      return graph.entryPoint === id
+        ? knownValues.filter(v => v.sourceType === BUILTIN_SOURCE)
+        : knownValues;
+    const read = keys?.[before] ?? [];
+    return [
+      ...read,
+      ...knownValues.filter(
+        v => v.sourceStepId === before && !read.some(r => r.key === v.key)
+      ),
+    ];
+  };
+  /** A Route step's path by its rule ("Verdict is approved"), or Otherwise. */
+  const routePathName = (id: string, label: string) => {
+    if (label === DEFAULT_ROUTE_LABEL) return routeLabels.otherwise;
+    const path = pathsOf(nodeById.get(id)).find(p => p.id === label);
+    return path ? ruleText(path, routeValues(id), routeLabels) : label;
+  };
+  /** A Route step's lane: "If Verdict is approved", or Otherwise. */
+  const routeLaneLabel = (id: string, label: string) =>
+    label === DEFAULT_ROUTE_LABEL
+      ? routeLabels.otherwise
+      : `${routeLabels.ifLabel} ${routePathName(id, label)}`;
   /** The step whose config writes `key`, for a value the check hasn't named yet. */
   const writerOf = (key: string) =>
     graph.nodes.find(n => {
@@ -843,6 +908,17 @@ export default function AgentSteps({
 
   const add = (position: StepPosition, choice: StepChoice) => {
     const names = graph.nodes.map(n => n.name);
+    if (choice.nodeType === ROUTE_NODE_TYPE) {
+      if (position.at === 'flow') return;
+      const made = insertRouteStep(
+        graph,
+        uniqueStepName(choice.label, names),
+        position
+      );
+      change(made.graph);
+      openStep(made.node.nodeId, made.graph);
+      return;
+    }
     if (FLOW_NODE_TYPES.includes(choice.nodeType)) {
       if (position.at === 'flow') return;
       const made = newFlow(
@@ -928,7 +1004,7 @@ export default function AgentSteps({
     const ran = runs?.steps[id];
     const waiting = !!runs && !ran && runs.status === 'live';
     const summary = ran
-      ? (runSummary(ran) ?? configSummary(node, info, id))
+      ? (runSummary(ran, id) ?? configSummary(node, info, id))
       : waiting
         ? labels.runWaiting
         : configSummary(node, info, id);
@@ -1069,7 +1145,17 @@ export default function AgentSteps({
         {ran?.answered && topLevel && answerBox(id)}
         {open && (
           <div className={styles.cardBody}>
-            {info?.kind === 'llm' ? (
+            {info?.kind === 'route' ? (
+              <RouteSettings
+                paths={pathsOf(node)}
+                onPathsChange={paths => change(setRoutePaths(graph, id, paths))}
+                known={routeValues(id)}
+                tag={key => variableTag(key)}
+                readOnly={readOnly}
+                labels={routeLabels}
+                data-testid={`${testId}-route-settings-${id}`}
+              />
+            ) : info?.kind === 'llm' ? (
               <LlmStepSettings
                 key={id}
                 graph={graph}
@@ -1117,7 +1203,11 @@ export default function AgentSteps({
     );
 
   /** What a step that ran did, in place of its settings' summary. */
-  const runSummary = (ran: StepRun): string | undefined => {
+  const runSummary = (ran: StepRun, id: string): string | undefined => {
+    if (ran.route && isRouteStep(nodeById.get(id)))
+      return fill(labels.runTookPath, {
+        path: routePathName(id, ran.route.value),
+      });
     if (ran.branches) {
       const done = ran.branches.filter(b => b.status === 'done').length;
       return ran.status === 'running'
@@ -1857,7 +1947,9 @@ export default function AgentSteps({
 
   /** "If [Verdict] is approved"; the default route is just "Default". */
   const laneLabel = (row: RouteRow, label: string) =>
-    label === DEFAULT_ROUTE_LABEL ? (
+    row.conditionType === 'rules' ? (
+      routeLaneLabel(row.fromId, label)
+    ) : label === DEFAULT_ROUTE_LABEL ? (
       labels.defaultRoute
     ) : (
       <>
@@ -1883,8 +1975,17 @@ export default function AgentSteps({
         data-testid={`${testId}-route-${row.fromId}`}
       >
         <div className={styles.routeHeader}>
-          <span>{labels.routeBy}</span>
-          {variableTag(row.conditionKey, `${testId}-route-key-${row.fromId}`)}
+          {row.conditionType === 'rules' ? (
+            <span>{labels.routePaths}</span>
+          ) : (
+            <>
+              <span>{labels.routeBy}</span>
+              {variableTag(
+                row.conditionKey,
+                `${testId}-route-key-${row.fromId}`
+              )}
+            </>
+          )}
         </div>
         <div className={styles.lanes}>
           {row.lanes.map(lane => (

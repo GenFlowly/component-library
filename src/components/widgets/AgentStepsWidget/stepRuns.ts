@@ -108,6 +108,14 @@ export function stepRunsOf(
   const steps: Record<string, StepRun> = {};
   let answeredBy: string | undefined;
   run.events.forEach(event => {
+    if (event.type === 'step.route') {
+      const step = (steps[event.node] = steps[event.node] ?? {
+        status: 'done',
+        durationMs: null,
+      });
+      step.route = { key: '', value: event.path, to: event.to };
+      return;
+    }
     if (event.type !== 'step.start' && event.type !== 'step.end') return;
     const owner = ownerOf(event.node, event.forEach, toolsOwner);
     const span = spans.get(owner) ?? {

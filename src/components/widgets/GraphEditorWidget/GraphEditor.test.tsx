@@ -443,95 +443,94 @@ describe('GraphEditor', () => {
     expect('output_key' in JSON.parse(analyzer.config)).toBe(false);
   });
 
-  test('a value condition exposes editable route rows and a default toggle', () => {
+  /** The analyzer goes to a Route step that checks its intent. */
+  const routed = () => {
     const graph = buildGraph();
+    graph.nodes = [
+      ...graph.nodes,
+      {
+        nodeId: 'n-route',
+        nodeType: 'ROUTE',
+        name: 'Route by intent',
+        config: JSON.stringify({
+          paths: [{ id: 'rewrite', key: 'intent', op: 'is', value: 'rewrite' }],
+        }),
+      },
+    ];
     graph.edges = JSON.stringify({
       edges: [
+        { from: 'n-analyzer', to: 'n-route' },
         { from: 'n-rewriter', to: 'n-generator' },
         { from: 'n-generator', to: END_NODE_ID },
       ],
       conditional_edges: [
         {
-          from: 'n-analyzer',
-          condition_key: 'intent',
-          condition_type: 'value',
-          routes: {
-            rewrite: 'n-rewriter',
-            answer: 'n-generator',
-            __default__: 'n-generator',
-          },
+          from: 'n-route',
+          condition_key: '',
+          condition_type: 'rules',
+          routes: { rewrite: 'n-rewriter', __default__: 'n-generator' },
         },
       ],
     });
-    render(<GraphEditor {...defaultProps} graph={graph} />);
+    return graph;
+  };
 
+  test('a step has no Conditional routing in its panel', () => {
+    render(<GraphEditor {...defaultProps} graph={buildGraph()} />);
     fireEvent.click(screen.getByTestId('graph-editor-node-n-analyzer'));
-
+    expect(screen.queryByText('Conditional routing')).not.toBeInTheDocument();
     expect(
-      screen.getByTestId('graph-editor-config-condition-type')
-    ).toHaveValue('value');
-    expect(screen.getByTestId('graph-editor-config-condition-key')).toHaveValue(
-      'intent'
-    );
-    // Two editable rows (the __default__ route is the toggle, not a row).
-    expect(screen.getByTestId('graph-editor-config-route-0')).toHaveValue(
-      'rewrite'
-    );
-    expect(screen.getByTestId('graph-editor-config-route-1')).toHaveValue(
-      'answer'
-    );
-    expect(
-      screen.queryByTestId('graph-editor-config-route-2')
+      screen.queryByTestId('graph-editor-config-condition-key')
     ).not.toBeInTheDocument();
+  });
+
+  test("a Route step's panel shows its rules, and its routes read as rules", () => {
+    render(<GraphEditor {...defaultProps} graph={routed()} />);
+    fireEvent.click(screen.getByTestId('graph-editor-node-n-route'));
     expect(
-      screen.getByTestId('graph-editor-config-route-default-toggle')
-    ).toBeChecked();
+      screen.getByTestId('graph-editor-route-path-rewrite-op')
+    ).toHaveValue('is');
+    expect(
+      screen.getByTestId('graph-editor-route-path-rewrite-value')
+    ).toHaveValue('rewrite');
+    expect(
+      screen.getByTestId('graph-editor-route-otherwise')
+    ).toBeInTheDocument();
+    expect(screen.getAllByText('Intent is rewrite').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Otherwise').length).toBeGreaterThan(0);
   });
 
-  test('removing a value route drops its edge on save', () => {
+  test('editing a rule in the panel keeps its route; a new path adds a route to the step', () => {
     const onSave = jest.fn();
-    const graph = buildGraph();
-    graph.edges = JSON.stringify({
-      edges: [
-        { from: 'n-rewriter', to: 'n-generator' },
-        { from: 'n-generator', to: END_NODE_ID },
-      ],
-      conditional_edges: [
-        {
-          from: 'n-analyzer',
-          condition_key: 'intent',
-          condition_type: 'value',
-          routes: { rewrite: 'n-rewriter', answer: 'n-generator' },
-        },
-      ],
-    });
-    render(<GraphEditor {...defaultProps} graph={graph} onSave={onSave} />);
-
-    fireEvent.click(screen.getByTestId('graph-editor-node-n-analyzer'));
-    fireEvent.click(screen.getByTestId('graph-editor-config-route-1-remove'));
-    fireEvent.click(screen.getByTestId('graph-editor-save'));
-
-    const saved = onSave.mock.calls[0][0];
-    const ce = JSON.parse(saved.edges).conditional_edges[0];
-    expect(ce.routes).toEqual({ rewrite: 'n-rewriter' });
-  });
-
-  test('typing a free-form condition key updates the conditional edge', () => {
-    const onSave = jest.fn();
-    render(
-      <GraphEditor {...defaultProps} graph={buildGraph()} onSave={onSave} />
+    render(<GraphEditor {...defaultProps} graph={routed()} onSave={onSave} />);
+    fireEvent.click(screen.getByTestId('graph-editor-node-n-route'));
+    fireEvent.change(
+      screen.getByTestId('graph-editor-route-path-rewrite-value'),
+      { target: { value: 'rephrase' } }
     );
-
-    fireEvent.click(screen.getByTestId('graph-editor-node-n-analyzer'));
-    fireEvent.change(screen.getByTestId('graph-editor-config-condition-key'), {
-      target: { value: 'my_custom_key' },
-    });
     fireEvent.click(screen.getByTestId('graph-editor-save'));
 
     const saved = onSave.mock.calls[0][0];
-    const ce = JSON.parse(saved.edges).conditional_edges[0];
-    expect(ce.condition_key).toBe('my_custom_key');
-    expect(ce.routes).toEqual({ true: 'n-rewriter', false: 'n-generator' });
+    const route = saved.nodes.find(
+      (n: { nodeId: string }) => n.nodeId === 'n-route'
+    );
+    expect(JSON.parse(route.config).paths).toEqual([
+      { id: 'rewrite', key: 'intent', op: 'is', value: 'rephrase' },
+    ]);
+    const ce = JSON.parse(saved.edges).conditional_edges.find(
+      (c: { from: string }) => c.from === 'n-route'
+    );
+    expect(ce.condition_type).toBe('rules');
+    expect(ce.routes).toEqual({
+      rewrite: 'n-rewriter',
+      __default__: 'n-generator',
+    });
+
+    fireEvent.click(screen.getByTestId('graph-editor-route-add-path'));
+    expect(
+      screen.getByTestId('graph-editor-route-path-path_2-value')
+    ).toHaveValue('');
+    expect(screen.getAllByText('Intent is …').length).toBeGreaterThan(0);
   });
 });
 

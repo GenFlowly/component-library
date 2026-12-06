@@ -2,6 +2,7 @@ import { conditionRouteLabels, parseEdgesJson } from './serialization';
 import {
   AgentGraph,
   BOOL_ROUTE_LABELS,
+  DEFAULT_ROUTE_LABEL,
   END_NODE_ID,
   TOOL_EXECUTOR_NODE_TYPE,
   TOOL_ROUTE_LABELS,
@@ -157,7 +158,7 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
     // keys that conditions read) — but blank is not. tool_route ignores the
     // key entirely, so blank is fine there.
     if (
-      (ce.condition_type ?? 'bool') !== 'tool_route' &&
+      !['tool_route', 'rules'].includes(ce.condition_type ?? 'bool') &&
       (!ce.condition_key || ce.condition_key.trim() === '')
     ) {
       issues.push({
@@ -178,6 +179,16 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
         issues.push({
           code: 'condition-routes-invalid',
           message: `Node "${nodeName(ce.from)}" has a route with a blank label.`,
+        });
+      }
+    } else if (type === 'rules') {
+      if (
+        declaredLabels.length < 2 ||
+        !declaredLabels.includes(DEFAULT_ROUTE_LABEL)
+      ) {
+        issues.push({
+          code: 'condition-routes-invalid',
+          message: `Route "${nodeName(ce.from)}" needs at least one path and Otherwise.`,
         });
       }
     } else if (type === 'tool_route') {
@@ -265,6 +276,37 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
         'The graph contains a cycle. Only a Tools step may loop back; to repeat steps, use a Loop step.',
     });
   }
+
+  // A Route step's every path reads a value, and compares it with one unless
+  // it checks for emptiness.
+  graph.nodes.forEach(n => {
+    if (n.nodeType !== 'ROUTE') return;
+    let paths: unknown = [];
+    try {
+      paths = (JSON.parse(n.config || '{}') ?? {}).paths;
+    } catch {
+      return;
+    }
+    const list = Array.isArray(paths) ? paths : [];
+    const blank = list.some(p => {
+      const path = (p ?? {}) as Record<string, unknown>;
+      const needsValue = !['is_empty', 'is_not_empty'].includes(
+        String(path.op ?? 'is')
+      );
+      return (
+        typeof path.key !== 'string' ||
+        !path.key.trim() ||
+        (needsValue && !String(path.value ?? '').trim())
+      );
+    });
+    if (list.length === 0 || blank) {
+      issues.push({
+        code: 'route-path-invalid',
+        message: `Each path of ${n.name} needs a value to check${list.length ? ' and what to compare it with' : ''}.`,
+        nodeId: n.nodeId,
+      });
+    }
+  });
 
   // Flow steps hold what the runtime needs to run them.
   graph.nodes.forEach(n => {

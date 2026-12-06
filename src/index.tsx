@@ -502,6 +502,7 @@ export type {
   ActivityRoute,
   StepBranchEvent,
   StepSourcesEvent,
+  StepRouteEvent,
   ActivityStepKind,
   ActivityLlmOutcome,
   ActivityCallMode,

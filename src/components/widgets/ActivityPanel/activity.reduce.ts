@@ -257,6 +257,7 @@ const KNOWN_TYPES = new Set([
   'step.end',
   'step.branch',
   'step.sources',
+  'step.route',
   'turn.end',
 ]);
 

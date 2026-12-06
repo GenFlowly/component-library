@@ -192,6 +192,19 @@ export interface StepSourcesEvent extends ActivityEventBase {
   renumber: Record<string, number>;
 }
 
+/**
+ * A Route step chose its path: `path` is the path's id (`__default__` for
+ * Otherwise) and `to` the step it goes to. The step itself has no step.start
+ * or step.end: it makes no call.
+ */
+export interface StepRouteEvent extends ActivityEventBase {
+  type: 'step.route';
+  node: string;
+  name: string;
+  path: string;
+  to: string;
+}
+
 export interface TurnEndEvent extends ActivityEventBase {
   type: 'turn.end';
   duration_ms?: number;
@@ -210,4 +223,5 @@ export type ActivityEvent =
   | StepEndEvent
   | StepBranchEvent
   | StepSourcesEvent
+  | StepRouteEvent
   | TurnEndEvent;

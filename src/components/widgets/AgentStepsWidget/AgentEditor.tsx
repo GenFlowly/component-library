@@ -45,6 +45,7 @@ import {
 import { EditorDockContext } from './editorDock';
 import type { AgentRun } from './stepRuns';
 import { flowsAround, newFlow } from './flowModel';
+import { insertRouteStep, ROUTE_NODE_TYPE, withRouteSteps } from './routeModel';
 import type { LlmStepLabels } from './LlmStepSettings';
 import type { ReadableKeys } from './variables';
 import type { HelperLibrary } from './helperLibrary';
@@ -275,8 +276,10 @@ export default function AgentEditor({
   const infoOf = (nodeType: string) =>
     typeInfos.find(info => info.nodeType === nodeType);
 
+  // Routing a step did itself opens as a Route step after it; saving stores it.
   const initial = useMemo(
-    () => canonicalGraph(graph ?? blankGraph(labels.newAgentName)),
+    () =>
+      canonicalGraph(withRouteSteps(graph ?? blankGraph(labels.newAgentName))),
     // A new name label must not reset a draft in progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph]
@@ -378,6 +381,17 @@ export default function AgentEditor({
       name,
       draft.nodes.map(n => n.name)
     );
+    if (nodeType === ROUTE_NODE_TYPE) {
+      const routed = insertRouteStep(draft, stepName, position);
+      const next = canonicalGraph(routed.graph);
+      setDraft(next);
+      if (view === 'graph') setCanvasGraph(next);
+      setExpandedIds(ids => [
+        ...ids.filter(id => id !== routed.node.nodeId),
+        routed.node.nodeId,
+      ]);
+      return;
+    }
     // A flow step comes with the steps it needs inside.
     const made = FLOW_NODE_TYPES.includes(nodeType)
       ? newFlow(
@@ -814,6 +828,7 @@ export default function AgentEditor({
               vendors={vendors}
               getModelsForVendor={getModelsForVendor}
               readOnly={readOnly}
+              readableKeys={readableKeys}
               saving={saving}
               onSave={onSave}
               onChange={next =>

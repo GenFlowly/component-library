@@ -212,6 +212,16 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
     description:
       'Repeats the steps inside until an exit route or the pass cap.',
   },
+  {
+    nodeType: 'ROUTE',
+    label: 'Route',
+    kind: 'route',
+    color: 'var(--color-accent-green)',
+    hasPrompt: false,
+    paletteHidden: true,
+    description:
+      'Sends the run down the first path whose rule holds, else down Otherwise. No model call.',
+  },
 ];
 
 /**

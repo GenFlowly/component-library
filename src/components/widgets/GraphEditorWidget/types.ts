@@ -1,3 +1,4 @@
+import type { ReadableKeys } from '../AgentStepsWidget/variables';
 import type { Edge, Node } from '@xyflow/react';
 
 /** Sentinel node id the server uses for the terminal node of a graph. */
@@ -47,7 +48,8 @@ export interface AgentGraph {
   nodes: AgentGraphNode[];
 }
 
-export type ConditionType = 'bool' | 'list_empty' | 'value' | 'tool_route';
+export type ConditionType =
+  'bool' | 'list_empty' | 'value' | 'tool_route' | 'rules';
 
 export interface PlainEdgeSpec {
   from: string;
@@ -139,7 +141,8 @@ export interface NodeCatalogEntry {
  * template, model, reasoning, output key) only for `llm`; `flow` steps
  * (Parallel, For each, Loop) hold other steps.
  */
-export type NodeKind = 'llm' | 'memory' | 'tools' | 'human_input' | 'flow';
+export type NodeKind =
+  'llm' | 'memory' | 'tools' | 'human_input' | 'flow' | 'route';
 
 export interface NodeTypeInfo {
   nodeType: string;
@@ -263,6 +266,8 @@ export interface GraphEditorProps {
   getModelsForVendor?: (vendor: string) => Promise<string[]>;
   /** Mobile/view mode: pan/zoom + tap only, no drag/connect/palette. */
   readOnly?: boolean;
+  /** The agent check's values per step, for a Route step's rules; undefined until checked. */
+  readableKeys?: ReadableKeys;
   saving?: boolean;
   /** Server-side validation error to display. */
   errorMessage?: string | null;
@@ -393,7 +398,8 @@ export interface ValidationIssue {
     | 'loop-exit-missing'
     | 'loop-cap-missing'
     | 'parallel-branches'
-    | 'parallel-join';
+    | 'parallel-join'
+    | 'route-path-invalid';
   message: string;
   /** The step the issue is on, when it is on one. */
   nodeId?: string;

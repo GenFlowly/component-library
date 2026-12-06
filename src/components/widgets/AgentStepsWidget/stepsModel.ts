@@ -104,7 +104,7 @@ function innerStepIds(graph: AgentGraph): Set<string> {
   return new Set(graph.nodes.flatMap(flowStepIds));
 }
 
-function edgesOf(graph: AgentGraph): EdgesJson {
+export function edgesOf(graph: AgentGraph): EdgesJson {
   const parsed = parseEdgesJson(graph.edges);
   return {
     edges: parsed.edges.map(e => ({ ...e })),
@@ -115,7 +115,7 @@ function edgesOf(graph: AgentGraph): EdgesJson {
   };
 }
 
-function withEdges(graph: AgentGraph, edges: EdgesJson): AgentGraph {
+export function withEdges(graph: AgentGraph, edges: EdgesJson): AgentGraph {
   return { ...graph, edges: JSON.stringify(edges) };
 }
 

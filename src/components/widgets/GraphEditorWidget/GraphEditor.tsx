@@ -25,6 +25,20 @@ import AgentNode from './AgentNode';
 import EndNode from './EndNode';
 import NodePalette, { PALETTE_DRAG_MIME, PalettePreset } from './NodePalette';
 import AgentMaker from '../AgentMakerWidget/AgentMaker';
+import RouteSettings, {
+  DEFAULT_ROUTE_LABELS,
+  ruleText,
+} from '../AgentStepsWidget/RouteSettings';
+import { pathsOf, ROUTE_NODE_TYPE } from '../AgentStepsWidget/routeModel';
+import VariableTag, {
+  BUILTIN_SOURCE,
+  tagColorOf,
+} from '../AgentStepsWidget/VariableTag';
+import {
+  ReadableKey,
+  sourceOf,
+  variableLabel,
+} from '../AgentStepsWidget/variables';
 import ResizableSidebar from '../../common/ResizableSidebar/ResizableSidebar';
 import { colorForNodeType, mergeNodeTypeInfos } from './nodeTypeInfo';
 import { applyAutoLayout } from './autoLayout';
@@ -152,6 +166,7 @@ function GraphEditorInner({
   vendors,
   getModelsForVendor,
   readOnly = false,
+  readableKeys,
   saving = false,
   errorMessage = null,
   onSave,
@@ -354,6 +369,52 @@ function GraphEditorInner({
     if (label === DEFAULT_ROUTE_LABEL) return l.defaultRoute;
     return label;
   }, []);
+
+  /**
+   * What a Route step can check: the check's values there; before the check
+   * has seen the step, what the step before it reads and writes.
+   */
+  const routeValues = useCallback(
+    (nodeId: string): ReadableKey[] => {
+      const here = readableKeys?.[nodeId];
+      if (here) return here;
+      const all: ReadableKey[] = [];
+      Object.values(readableKeys ?? {}).forEach(values =>
+        values.forEach(v => {
+          if (!all.some(a => a.key === v.key)) all.push(v);
+        })
+      );
+      const before = edges.find(
+        e =>
+          e.target === nodeId && routeLabelFromHandle(e.sourceHandle) === null
+      )?.source;
+      if (!before)
+        return nodeId === entryPoint
+          ? all.filter(v => v.sourceType === BUILTIN_SOURCE)
+          : all;
+      const read = readableKeys?.[before] ?? [];
+      return [
+        ...read,
+        ...all.filter(
+          v => v.sourceStepId === before && !read.some(r => r.key === v.key)
+        ),
+      ];
+    },
+    [readableKeys, edges, entryPoint]
+  );
+
+  /** A route's name on the canvas: a Route step's rule ("Verdict is approved", Otherwise), else its label. */
+  const routeName = useCallback(
+    (nodeId: string, nodeType: string, config: string, label: string) => {
+      if (nodeType !== ROUTE_NODE_TYPE) return routeDisplay(label);
+      if (label === DEFAULT_ROUTE_LABEL) return DEFAULT_ROUTE_LABELS.otherwise;
+      const path = pathsOf({ nodeId, nodeType, name: '', config }).find(
+        p => p.id === label
+      );
+      return path ? ruleText(path, routeValues(nodeId)) : label;
+    },
+    [routeDisplay, routeValues]
+  );
 
   /**
    * Sets/updates/clears a node's conditional routing and reconciles its
@@ -606,7 +667,12 @@ function GraphEditorInner({
             entryBadgeLabel: labels.entryPointBadge,
             routeHandles: (node.data.conditional?.routes ?? []).map(label => ({
               id: routeHandleId(label),
-              label: routeDisplay(label),
+              label: routeName(
+                node.id,
+                node.data.nodeType,
+                node.data.config,
+                label
+              ),
             })),
             onRename: renameNode,
           },
@@ -622,7 +688,7 @@ function GraphEditorInner({
       readOnly,
       labels,
       renameNode,
-      routeDisplay,
+      routeName,
     ]
   );
 
@@ -636,11 +702,27 @@ function GraphEditorInner({
 
   const displayEdges = useMemo(
     () =>
-      edges.map(edge => ({
-        ...edge,
-        markerEnd: { type: MarkerType.ArrowClosed },
-      })),
-    [edges]
+      edges.map(edge => {
+        const source = nodes.find(n => n.id === edge.source);
+        const label = routeLabelFromHandle(edge.sourceHandle);
+        return {
+          ...edge,
+          ...(source?.type === 'agent' &&
+          source.data.nodeType === ROUTE_NODE_TYPE &&
+          label !== null
+            ? {
+                label: routeName(
+                  source.id,
+                  source.data.nodeType,
+                  source.data.config,
+                  label
+                ),
+              }
+            : {}),
+          markerEnd: { type: MarkerType.ArrowClosed },
+        };
+      }),
+    [edges, nodes, routeName]
   );
 
   const issuesSignature = useMemo(
@@ -876,9 +958,6 @@ function GraphEditorInner({
                   changeNodeConfig(selectedNode.id, config)
                 }
                 onSetEntryPoint={() => setEntryPoint(selectedNode.id)}
-                onConditionalChange={(conditional, renames) =>
-                  changeNodeConditional(selectedNode.id, conditional, renames)
-                }
                 onSaveAsPreset={
                   onSaveAsPreset
                     ? () =>
@@ -895,6 +974,49 @@ function GraphEditorInner({
                 }
                 onRequestCreateInstruction={onRequestCreateInstruction}
               />
+              {selectedNode.data.nodeType === ROUTE_NODE_TYPE && (
+                <RouteSettings
+                  key={`route-${selectedNode.id}`}
+                  paths={pathsOf({
+                    nodeId: selectedNode.id,
+                    nodeType: ROUTE_NODE_TYPE,
+                    name: selectedNode.data.name,
+                    config: selectedNode.data.config,
+                  })}
+                  onPathsChange={paths => {
+                    let config: Record<string, unknown> = {};
+                    try {
+                      config = JSON.parse(selectedNode.data.config || '{}');
+                    } catch {
+                      config = {};
+                    }
+                    changeNodeConfig(
+                      selectedNode.id,
+                      JSON.stringify({ ...config, paths })
+                    );
+                    changeNodeConditional(selectedNode.id, {
+                      key: '',
+                      type: 'rules',
+                      routes: [...paths.map(p => p.id), DEFAULT_ROUTE_LABEL],
+                    });
+                  }}
+                  known={routeValues(selectedNode.id)}
+                  tag={key => {
+                    const known = routeValues(selectedNode.id);
+                    const source = sourceOf(key, known);
+                    const sourceType = source?.sourceType ?? BUILTIN_SOURCE;
+                    return (
+                      <VariableTag
+                        label={variableLabel(key, known)}
+                        sourceType={sourceType}
+                        color={tagColorOf(sourceType, typeColor)}
+                      />
+                    );
+                  }}
+                  readOnly={readOnly}
+                  data-testid="graph-editor-route"
+                />
+              )}
             </div>
           </ResizableSidebar>
         )}
