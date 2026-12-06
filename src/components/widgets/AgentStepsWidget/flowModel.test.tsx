@@ -13,6 +13,7 @@ import {
   removeAnyStep,
   renameBlind,
   renameKeyReferences,
+  renameValue,
   setFlowConfig,
   withJoin,
 } from './flowModel';
@@ -249,5 +250,65 @@ describe('blind results of a For each step', () => {
     untouched.forEach(n =>
       expect(renamed.nodes.find(m => m.nodeId === n.nodeId)).toBe(n)
     );
+  });
+});
+
+describe('renaming a value a step writes', () => {
+  /** Extract writes "claims"; Report reads it, and a For each lists it. */
+  const reading = (): AgentGraph => {
+    const { graph, flowId } = withForEach();
+    return {
+      ...graph,
+      nodes: graph.nodes.map(n =>
+        n.nodeId === 'report'
+          ? {
+              ...n,
+              config: JSON.stringify({
+                output_key: 'generated_response',
+                input_template:
+                  'Claims: {claims} first: {claims.text} {claimsx}',
+              }),
+            }
+          : n.nodeId === flowId
+            ? {
+                ...n,
+                config: JSON.stringify({
+                  ...parseConfig(n),
+                  itemsFrom: 'claims',
+                }),
+              }
+            : n
+      ),
+    };
+  };
+
+  test('renames the value and every step that reads it', () => {
+    const graph = reading();
+    const flowId = graph.nodes.find(n => n.nodeType === 'FOR_EACH')!.nodeId;
+    const renamed = renameValue(graph, 'claims', 'Key facts');
+    expect(configOf(renamed, 'extract').output_key).toBe('key_facts');
+    expect(configOf(renamed, 'report').input_template).toBe(
+      'Claims: {key_facts} first: {key_facts.text} {claimsx}'
+    );
+    expect(configOf(renamed, flowId).itemsFrom).toBe('key_facts');
+  });
+
+  test("never takes a name in use or one of the run's own", () => {
+    const graph = reading();
+    expect(
+      configOf(renameValue(graph, 'claims', 'Original query'), 'extract')
+        .output_key
+    ).toBe('original_query_2');
+    const flowId = graph.nodes.find(n => n.nodeType === 'FOR_EACH')!.nodeId;
+    const saves = configOf(graph, flowId).saves as string;
+    expect(
+      configOf(renameValue(graph, 'claims', saves), 'extract').output_key
+    ).toBe(`${saves}_2`);
+  });
+
+  test('a blank name or the same name changes nothing', () => {
+    const graph = reading();
+    expect(renameValue(graph, 'claims', '  ')).toBe(graph);
+    expect(renameValue(graph, 'claims', 'Claims')).toBe(graph);
   });
 });

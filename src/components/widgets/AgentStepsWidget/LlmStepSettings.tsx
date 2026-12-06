@@ -9,7 +9,13 @@ import Switch from '../../common/Switch/Switch';
 import { ICONS } from '../../../constants/icons';
 import type { AgentGraph, InstructionOption } from '../GraphEditorWidget/types';
 import { parseConfig, setStepConfig } from './stepsModel';
-import { runsOnItemModel } from './flowModel';
+import {
+  keysInUse,
+  renamedKey,
+  renameKeyReferences,
+  renameValue,
+  runsOnItemModel,
+} from './flowModel';
 import {
   callsTools,
   harnessPromptOf,
@@ -40,14 +46,15 @@ import {
 } from './workingRules';
 import { EditorDockContext } from './editorDock';
 import { includesHistory, previewOf } from './promptPreview';
-import OutputFieldsEditor from './OutputFieldsEditor';
+import OutputFieldsEditor, { FieldRename } from './OutputFieldsEditor';
+import NameInput from './NameInput';
 import HelperCards, {
   DEFAULT_HELPER_LABELS,
   HelperLabels,
 } from './HelperCards';
 import { HelperLibrary, setHelperIds } from './helperLibrary';
 import TemplateField from './TemplateField';
-import { laterValues, ReadableKeys } from './variables';
+import { laterValues, ReadableKeys, variableLabel } from './variables';
 import {
   creativityOf,
   CREATIVITY_PRESETS,
@@ -80,6 +87,8 @@ export interface LlmStepLabels extends HelperLabels {
   itemModel: string;
   givesBack: string;
   givesBackNote: string;
+  savedAs: string;
+  savedAsNote: string;
   reads: string;
   readsPlaceholder: string;
   /** The summary's word for an instruction kept on the step. */
@@ -159,6 +168,9 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   givesBack: 'Response',
   givesBackNote:
     'Checked on every run. If a reply doesn’t fit, the step tries once more.',
+  savedAs: 'Saved as',
+  savedAsNote:
+    'Later steps read the reply by this name. Renaming it renames it there too.',
   reads: 'Prompt',
   readsPlaceholder: 'What this step is given, e.g. the prompt',
   inlineInstruction: 'Inline instruction',
@@ -241,6 +253,8 @@ export interface LlmStepSettingsProps {
   settings: ReactNode;
   /** The agent check's values per step; undefined until the agent is saved. */
   readableKeys?: ReadableKeys;
+  /** A value this step writes was renamed: `from` is now `to`, shown as `label`. */
+  onRenamed?: (from: string, to: string, label: string) => void;
   /** The account's helpers; without it the Helpers switch has no cards. */
   helperLibrary?: HelperLibrary;
   stepName?: (stepId: string) => string;
@@ -265,6 +279,7 @@ export default function LlmStepSettings({
   instructions = [],
   settings,
   readableKeys,
+  onRenamed,
   helperLibrary,
   stepName = stepId => stepId,
   colorOfType = () => undefined,
@@ -301,6 +316,25 @@ export default function LlmStepSettings({
       else next[key] = value;
     });
     onChange(setStepConfig(graph, id, JSON.stringify(next)));
+  };
+  // With no fields under Response, the step's reply goes under its output_key;
+  // the answering step's reply is the answer, which has no name to change.
+  const savedAs =
+    !answering &&
+    outputFields.length === 0 &&
+    typeof config.output_key === 'string' &&
+    config.output_key !== 'generated_response'
+      ? config.output_key
+      : '';
+  const setOutputFields = (fields: OutputField[], rename?: FieldRename) => {
+    const next = { ...config };
+    if (fields.length) next.output = fields;
+    else delete next.output;
+    let updated = setStepConfig(graph, id, JSON.stringify(next));
+    if (rename && rename.from !== rename.to)
+      updated = renameKeyReferences(updated, rename.from, rename.to);
+    onChange(updated);
+    if (rename) onRenamed?.(rename.from, rename.to, rename.label);
   };
   const [showText, setShowText] = useState(false);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -732,12 +766,36 @@ export default function LlmStepSettings({
           undefined,
           labels.givesBackNote
         )}
+        {givesBackOpen && savedAs && (
+          <div className={styles.savedAs}>
+            <span className={styles.fieldLabel}>
+              {labels.savedAs}
+              <InfoTip
+                text={labels.savedAsNote}
+                data-testid={`${testId}-saved-as-info`}
+              />
+            </span>
+            <NameInput
+              value={variableLabel(savedAs, readableKeys?.[id] ?? [])}
+              onRename={name => {
+                const key = renamedKey(graph, savedAs, name);
+                if (key === savedAs) return;
+                onChange(renameValue(graph, savedAs, name));
+                onRenamed?.(savedAs, key, variableLabel(key, []));
+              }}
+              color={colorOfType(node?.nodeType ?? '')}
+              aria-label={labels.savedAs}
+              data-testid={`${testId}-saved-as`}
+            />
+          </div>
+        )}
         {givesBackOpen && (
           <OutputFieldsEditor
             fields={outputFields}
-            onChange={fields =>
-              setConfig({ output: fields.length ? fields : undefined })
-            }
+            onChange={setOutputFields}
+            taken={Array.from(keysInUse(graph)).filter(
+              k => !outputFields.some(f => f.key === k)
+            )}
             data-testid={`${testId}-output`}
           />
         )}

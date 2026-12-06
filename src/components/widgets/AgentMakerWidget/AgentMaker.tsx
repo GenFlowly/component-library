@@ -141,9 +141,6 @@ export interface AgentMakerStrings {
   outputKeyHint: string;
   outputKeyHelp: string;
   inputTemplateHelp: string;
-  rawConfigToggle: string;
-  rawConfigApply: string;
-  rawConfigInvalid: string;
   conditionSectionLabel: string;
   conditionEnable: string;
   conditionTypeLabel: string;
@@ -215,9 +212,6 @@ const DEFAULT_STRINGS: AgentMakerStrings = {
   outputKeyHint: 'Output key',
   outputKeyHelp: 'State key the node writes its output to',
   inputTemplateHelp: 'Template for the message passed into the node',
-  rawConfigToggle: 'Advanced config (JSON)',
-  rawConfigApply: 'Apply',
-  rawConfigInvalid: 'Config must be a JSON object',
   conditionSectionLabel: 'Conditional routing',
   conditionEnable: 'Route by a condition',
   conditionTypeLabel: 'Condition type',
@@ -298,6 +292,8 @@ export interface AgentMakerProps {
    * model fields give way to a line saying so.
    */
   modelFromItem?: boolean;
+  /** Hide the output key when the host names the step's value itself. @default true */
+  showOutputKey?: boolean;
 
   // ── Shared ──────────────────────────────────────────────────────────────
   /**
@@ -474,37 +470,11 @@ function ModelPreferenceFields({
 const INLINE_INSTRUCTION = '__inline__';
 const CREATE_INLINE_INSTRUCTION = '__create_inline__';
 
-/** Config keys edited with dedicated fields; everything else is "raw". */
-const KNOWN_CONFIG_KEYS = [
-  'instruction_id',
-  'instruction_version',
-  'system_prompt',
-  'input_template',
-  'model_preference',
-  'model_override',
-  'thinking_level',
-  'output_key',
-];
-
 /** Route labels of a freshly enabled condition of the given type. */
 function defaultRoutesFor(type: ConditionType): string[] {
   if (type === 'value') return [DEFAULT_ROUTE_LABEL];
   if (type === 'tool_route') return [...TOOL_ROUTE_LABELS];
   return ['true', 'false'];
-}
-
-function splitConfig(
-  config: string,
-  fieldKeys: string[]
-): { parsed: Record<string, unknown>; rest: Record<string, unknown> } {
-  const parsed = parseNodeConfig(config);
-  const rest: Record<string, unknown> = {};
-  Object.keys(parsed).forEach(key => {
-    if (!KNOWN_CONFIG_KEYS.includes(key) && !fieldKeys.includes(key)) {
-      rest[key] = parsed[key];
-    }
-  });
-  return { parsed, rest };
 }
 
 interface NodeFlavorProps {
@@ -530,6 +500,7 @@ interface NodeFlavorProps {
   showInputTemplate: boolean;
   showName: boolean;
   modelFromItem: boolean;
+  showOutputKey: boolean;
 }
 
 function NodeFlavor({
@@ -552,30 +523,9 @@ function NodeFlavor({
   showInputTemplate,
   showName,
   modelFromItem,
+  showOutputKey,
 }: NodeFlavorProps) {
-  const { parsed, rest } = useMemo(
-    () =>
-      splitConfig(
-        node.config,
-        configFields.map(f => f.key)
-      ),
-    [node.config, configFields]
-  );
-
-  // The raw config sits next to editors that change other keys of the same
-  // config (tools, rules, creativity, output fields, helpers). An untouched
-  // draft follows the config; Apply writes only what the draft changed since
-  // the text it started from, so a key set elsewhere meanwhile stays.
-  const restJson = JSON.stringify(rest, null, 2);
-  const [rawDraft, setRawDraft] = useState(restJson);
-  const [rawEdited, setRawEdited] = useState(false);
-  const rawBase = useRef(restJson);
-  const [rawError, setRawError] = useState(false);
-  useEffect(() => {
-    if (rawEdited) return;
-    rawBase.current = restJson;
-    setRawDraft(restJson);
-  }, [restJson, rawEdited]);
+  const parsed = useMemo(() => parseNodeConfig(node.config), [node.config]);
 
   const { vendorModels, loadModelsForVendor } =
     useVendorModels(getModelsForVendor);
@@ -693,41 +643,6 @@ function NodeFlavor({
       system_prompt: undefined,
     });
     setInlineOpen(false);
-  };
-
-  const applyRawConfig = () => {
-    let parsedRaw: unknown;
-    try {
-      parsedRaw = JSON.parse(rawDraft || '{}');
-    } catch {
-      setRawError(true);
-      return;
-    }
-    if (
-      typeof parsedRaw !== 'object' ||
-      parsedRaw === null ||
-      Array.isArray(parsedRaw)
-    ) {
-      setRawError(true);
-      return;
-    }
-    setRawError(false);
-    const known: Record<string, unknown> = {};
-    [...KNOWN_CONFIG_KEYS, ...configFields.map(f => f.key)].forEach(key => {
-      if (key in parsed) known[key] = parsed[key];
-    });
-    const base = JSON.parse(rawBase.current) as Record<string, unknown>;
-    const edited = parsedRaw as Record<string, unknown>;
-    const next: Record<string, unknown> = { ...rest };
-    Object.keys(base).forEach(key => {
-      if (!(key in edited)) delete next[key];
-    });
-    Object.keys(edited).forEach(key => {
-      if (JSON.stringify(edited[key]) !== JSON.stringify(base[key]))
-        next[key] = edited[key];
-    });
-    setRawEdited(false);
-    onConfigChange?.(JSON.stringify({ ...known, ...next }));
   };
 
   const conditional = node.conditional;
@@ -1022,7 +937,7 @@ function NodeFlavor({
         </>
       )}
 
-      {hasPrompt && (
+      {hasPrompt && showOutputKey && (
         <div className={styles.templateField}>
           <InputTextWithHint
             hint={strings.outputKeyHint}
@@ -1104,36 +1019,6 @@ function NodeFlavor({
           </label>
         );
       })}
-
-      <details className={styles.expando}>
-        <summary>{strings.rawConfigToggle}</summary>
-        <textarea
-          className={styles.rawTextarea}
-          value={rawDraft}
-          rows={6}
-          onChange={e => {
-            setRawDraft(e.target.value);
-            setRawEdited(true);
-          }}
-          data-testid={`${testId}-raw`}
-        />
-        {rawError && (
-          <p
-            className={`${styles.message} ${styles.error}`}
-            data-testid={`${testId}-raw-error`}
-          >
-            {strings.rawConfigInvalid}
-          </p>
-        )}
-        <div className={styles.actions}>
-          <PillButton
-            label={strings.rawConfigApply}
-            variant="secondary"
-            onClick={applyRawConfig}
-            data-testid={`${testId}-raw-apply`}
-          />
-        </div>
-      </details>
 
       <section className={styles.section}>
         <span className={styles.fieldLabel}>
@@ -1523,6 +1408,7 @@ export default function AgentMaker({
   showInputTemplate = true,
   showName = true,
   modelFromItem = false,
+  showOutputKey = true,
   newTabHref,
   strings: stringOverrides,
   className = '',
@@ -1610,6 +1496,7 @@ export default function AgentMaker({
           showInputTemplate={showInputTemplate}
           showName={showName}
           modelFromItem={modelFromItem}
+          showOutputKey={showOutputKey}
         />
       ) : (
         <AgentFlavor

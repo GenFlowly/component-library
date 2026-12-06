@@ -20,6 +20,68 @@ export interface ReadableKey {
 /** Step id → the values it can read. */
 export type ReadableKeys = Record<string, ReadableKey[]>;
 
+/**
+ * Run values every template may read that the check doesn't list (the
+ * runtime's own state), so they never show as "Not available here".
+ */
+export const UNLISTED_RUN_VALUES = [
+  'query',
+  'context',
+  'chunks_text',
+  'web_context',
+  'rewritten_query',
+  'customer_id',
+  'client',
+  'data_type',
+  'request_source',
+  'query_intent',
+  'needs_rewrite',
+  'llm_provider',
+  'llm_model',
+  'request_system_prompt',
+  'memories_block',
+  'web_search_answer',
+  'turn_id',
+  'agent_depth',
+  'error',
+  'loop_pass',
+  'item_index',
+];
+
+/** Names a step's value can't take: the run's own values. */
+export const RESERVED_KEYS = [
+  'original_query',
+  'current_date',
+  'item',
+  'generated_response',
+  'memories',
+  'loop_capped',
+  ...UNLISTED_RUN_VALUES,
+];
+
+/** A value renamed in the editor since the agent was last checked. */
+export interface KeyRename {
+  from: string;
+  to: string;
+  label: string;
+}
+
+/** The readable values with the editor's renames applied, until the next check names them. */
+export function withRenames(
+  readable: ReadableKeys | undefined,
+  renames: KeyRename[]
+): ReadableKeys | undefined {
+  if (!readable || renames.length === 0) return readable;
+  const rename = (value: ReadableKey) =>
+    renames.reduce(
+      (v, r) => (v.key === r.from ? { ...v, key: r.to, label: r.label } : v),
+      value
+    );
+  return Object.fromEntries(
+    Object.entries(readable).map(([step, values]) => [step, values.map(rename)])
+  );
+}
+
 export type TemplatePart =
   { kind: 'text'; text: string } | { kind: 'variable'; key: string };
 

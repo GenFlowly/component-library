@@ -1,5 +1,6 @@
 import { AgentGraph, AgentGraphNode } from '../GraphEditorWidget/types';
-import { keyFromLabel } from './outputContract';
+import { keyFromLabel, outputFieldsOf } from './outputContract';
+import { RESERVED_KEYS } from './variables';
 import {
   buildSteps,
   FLOW_NODE_TYPES,
@@ -273,13 +274,15 @@ export function freshKey(graph: AgentGraph, base: string): string {
   return uniqueKey(base, keysInUse(graph));
 }
 
-function keysInUse(graph: AgentGraph): Set<string> {
-  const keys = new Set<string>();
+/** The names steps write their values under, and the run's own. */
+export function keysInUse(graph: AgentGraph): Set<string> {
+  const keys = new Set<string>(RESERVED_KEYS);
   graph.nodes.forEach(n => {
     const c = parseConfig(n);
     ['output_key', 'saves'].forEach(k => {
       if (typeof c[k] === 'string') keys.add(c[k] as string);
     });
+    outputFieldsOf(c).forEach(f => keys.add(f.key));
     if (typeof c.blind === 'string') {
       keys.add(c.blind);
       keys.add(`${c.blind}_key`);
@@ -453,6 +456,32 @@ export function blindOn(graph: AgentGraph, flowId: string): AgentGraph {
   return setFlowConfig(graph, flowId, { blind: freshKey(graph, base) });
 }
 
+/**
+ * Renames the value a step writes under `from` after `label` ("Draft answer"
+ * → "draft_answer"), and every step that reads it. A blank label or one that
+ * names the same key changes nothing.
+ */
+export function renameValue(
+  graph: AgentGraph,
+  from: string,
+  label: string
+): AgentGraph {
+  if (!label.trim()) return graph;
+  return renameKeyReferences(graph, from, renamedKey(graph, from, label));
+}
+
+/** The key `label` gives a value now named `from`, clear of every other name. */
+export function renamedKey(
+  graph: AgentGraph,
+  from: string,
+  label: string,
+  alsoFree: string[] = []
+): string {
+  const free = [from, ...alsoFree];
+  const taken = Array.from(keysInUse(graph)).filter(k => !free.includes(k));
+  return keyFromLabel(label, taken);
+}
+
 /** Renames a For each step's blind results after `label` ("Answers blind" → "answers_blind")
  *  and the steps that read them, or its "_key". A blank label changes nothing. */
 export function renameBlind(
@@ -463,10 +492,7 @@ export function renameBlind(
   const node = graph.nodes.find(n => n.nodeId === flowId);
   const current = node && parseConfig(node).blind;
   if (typeof current !== 'string' || !label.trim()) return graph;
-  const taken = Array.from(keysInUse(graph)).filter(
-    k => k !== current && k !== `${current}_key`
-  );
-  const key = keyFromLabel(label, taken);
+  const key = renamedKey(graph, current, label, [`${current}_key`]);
   if (key === current) return graph;
   return renameKeyReferences(
     renameKeyReferences(

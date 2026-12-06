@@ -22,6 +22,7 @@ import {
   replaceVariable,
   sourceOf,
   variableLabel,
+  UNLISTED_RUN_VALUES,
 } from './variables';
 
 export interface TemplateFieldLabels {
@@ -79,34 +80,6 @@ export const DEFAULT_TEMPLATE_FIELD_LABELS: TemplateFieldLabels = {
 const RUN_VALUES: ReadableKey[] = [
   { key: 'original_query', label: 'Prompt', sourceType: BUILTIN_SOURCE },
   { key: 'current_date', label: 'Today’s date', sourceType: BUILTIN_SOURCE },
-];
-
-/**
- * Run values every template may read that the check doesn't list (the
- * runtime's own state), so they never show as "Not available here".
- */
-const UNLISTED_RUN_VALUES = [
-  'query',
-  'context',
-  'chunks_text',
-  'web_context',
-  'rewritten_query',
-  'customer_id',
-  'client',
-  'data_type',
-  'request_source',
-  'query_intent',
-  'needs_rewrite',
-  'llm_provider',
-  'llm_model',
-  'request_system_prompt',
-  'memories_block',
-  'web_search_answer',
-  'turn_id',
-  'agent_depth',
-  'error',
-  'loop_pass',
-  'item_index',
 ];
 
 const EDITOR_TEXT = 3; // Node.TEXT_NODE

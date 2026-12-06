@@ -373,6 +373,92 @@ describe('Response and Creativity', () => {
     fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
   }
 
+  /** The agent, with the answering step reading `template`; classify writes `classify`. */
+  const reading = (template: string, classify?: Record<string, unknown>) => {
+    const base = agent();
+    return {
+      ...base,
+      nodes: base.nodes.map(n =>
+        n.nodeId === 'agent'
+          ? {
+              ...n,
+              config: JSON.stringify({
+                ...JSON.parse(n.config),
+                input_template: template,
+              }),
+            }
+          : n.nodeId === 'classify' && classify
+            ? { ...n, config: JSON.stringify(classify) }
+            : n
+      ),
+    };
+  };
+  const rename = (testId: string, value: string) => {
+    const input = screen.getByTestId(testId);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+  };
+
+  test('a step without fields renames what it saves, and the steps that read it follow', () => {
+    const latest: { graph?: AgentGraph } = {};
+    openClassify(latest, reading('Intent: {intent}'));
+    const savedAs = screen.getByTestId('agent-steps-llm-classify-saved-as');
+    expect(savedAs).toHaveValue('Intent');
+    rename('agent-steps-llm-classify-saved-as', 'User goal');
+    expect(configOf(latest.graph, 'classify').output_key).toBe('user_goal');
+    expect(configOf(latest.graph, 'agent').input_template).toBe(
+      'Intent: {user_goal}'
+    );
+    expect(screen.getByTestId('agent-steps-llm-classify-saved-as')).toHaveValue(
+      'User goal'
+    );
+  });
+
+  test('Escape or a blank name keeps the name it had', () => {
+    const latest: { graph?: AgentGraph } = {};
+    openClassify(latest, reading('{intent}'));
+    const input = screen.getByTestId('agent-steps-llm-classify-saved-as');
+    fireEvent.change(input, { target: { value: 'Something else' } });
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input).toHaveValue('Intent');
+    rename('agent-steps-llm-classify-saved-as', '   ');
+    expect(latest.graph).toBeUndefined();
+  });
+
+  test('the step that writes the reply has no name to change', () => {
+    render(<Harness initial={agent()} latest={{}} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
+    expect(
+      screen.queryByTestId('agent-steps-llm-agent-saved-as')
+    ).not.toBeInTheDocument();
+  });
+
+  test('renaming a field renames the steps that read it once the name is left', () => {
+    const latest: { graph?: AgentGraph } = {};
+    openClassify(
+      latest,
+      reading('Use {answer} and {answer.text}', {
+        output: [{ key: 'answer', label: 'Answer', type: 'text' }],
+      })
+    );
+    expect(
+      screen.queryByTestId('agent-steps-llm-classify-saved-as')
+    ).not.toBeInTheDocument();
+    const input = screen.getByTestId(`${id}-field-answer-label`);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: 'Reply' } });
+    // While it is typed the readers keep reading the old name.
+    expect(configOf(latest.graph, 'classify').output[0].key).toBe('answer');
+    fireEvent.blur(input);
+    expect(configOf(latest.graph, 'classify').output).toEqual([
+      { key: 'reply', label: 'Reply', type: 'text' },
+    ]);
+    expect(configOf(latest.graph, 'agent').input_template).toBe(
+      'Use {reply} and {reply.text}'
+    );
+  });
+
   test('a step with no contract shows an empty "Response" with "+ Add a field"', () => {
     openClassify({});
     const editor = screen.getByTestId(id);
@@ -396,10 +482,12 @@ describe('Response and Creativity', () => {
       fireEvent.change(screen.getByTestId(`${key}-type`), {
         target: { value },
       });
-    const name = (key: string, value: string) =>
-      fireEvent.change(screen.getByTestId(`${key}-label`), {
-        target: { value },
-      });
+    const name = (key: string, value: string) => {
+      const input = screen.getByTestId(`${key}-label`);
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value } });
+      fireEvent.blur(input);
+    };
 
     fireEvent.click(screen.getByTestId(`${id}-field-add`));
     name(`${id}-field-field`, 'Answer');

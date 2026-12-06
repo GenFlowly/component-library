@@ -59,6 +59,8 @@ import {
   flowsAround,
   placeOf,
   renameBlind,
+  renamedKey,
+  renameValue,
   removeAnyStep,
   runsOnItemModel,
   setFlowConfig,
@@ -68,12 +70,15 @@ import { validateAgentGraph } from '../GraphEditorWidget/validation';
 import VariableTag, { BUILTIN_SOURCE, tagColorOf } from './VariableTag';
 import Switch from '../../common/Switch/Switch';
 import {
+  KeyRename,
   parseTemplate,
   ReadableKey,
   ReadableKeys,
   sourceOf,
   variableLabel,
+  withRenames,
 } from './variables';
+import NameInput from './NameInput';
 import type { HelperLibrary } from './helperLibrary';
 import { Check } from 'lucide-react';
 import { formatDuration } from '../ActivityPanel/activity.format';
@@ -111,6 +116,10 @@ export interface AgentStepsLabels {
   /** The switch that adds a For each step's results shuffled, without vendor names. */
   forEachBlindSwitch: string;
   forEachBlindName: string;
+  /** The name a For each step's results go under. */
+  forEachSavesName: string;
+  /** Human check: the name the person's reply goes under. */
+  savesReplyAs: string;
   repeatUntil: string;
   loopIs: string;
   /** A Loop that exits when its list is empty: "… is empty". */
@@ -220,6 +229,8 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   forEachJoinList: 'When every item finishes, the results become',
   forEachBlindSwitch: 'Remove AI Vendor and Model attribution from responses',
   forEachBlindName: 'Name of the responses without attribution',
+  forEachSavesName: 'Name of the results',
+  savesReplyAs: 'Saves the reply as',
   repeatUntil: 'Repeat until',
   loopIs: 'is',
   loopIsEmpty: 'is empty',
@@ -674,7 +685,7 @@ export default function AgentSteps({
   onExpandedChange,
   labels: labelsProp,
   llmStepLabels,
-  readableKeys,
+  readableKeys: checkedKeys,
   helperLibrary,
   run,
   'data-testid': testId = 'agent-steps',
@@ -697,6 +708,23 @@ export default function AgentSteps({
     () => new Map(graph.nodes.map(n => [n.nodeId, n])),
     [graph.nodes]
   );
+  // A renamed value reads by its new name before the next check names it.
+  const [renames, setRenames] = useState<KeyRename[]>([]);
+  useEffect(() => setRenames([]), [checkedKeys]);
+  const readableKeys = useMemo(
+    () => withRenames(checkedKeys, renames),
+    [checkedKeys, renames]
+  );
+  const renamed = (from: string, to: string, label: string) => {
+    if (from !== to || label) setRenames(r => [...r, { from, to, label }]);
+  };
+  /** Renames the value `from` after `label`, and every step that reads it. */
+  const renameWritten = (from: string, label: string, base = graph) => {
+    const key = renamedKey(base, from, label);
+    if (key === from) return;
+    change(renameValue(base, from, label));
+    renamed(from, key, variableLabel(key, []));
+  };
   /** Every value the check names, for the tags' names and colours. */
   const knownValues = useMemo(() => {
     const all: ReadableKey[] = [];
@@ -1033,6 +1061,7 @@ export default function AgentSteps({
                 instructions={instructions}
                 settings={stepSettings(id, node, info)}
                 readableKeys={readableKeys}
+                onRenamed={renamed}
                 helperLibrary={helperLibrary}
                 stepName={stepName}
                 colorOfType={colorOfType}
@@ -1040,7 +1069,12 @@ export default function AgentSteps({
                 data-testid={`${testId}-llm-${id}`}
               />
             ) : (
-              stepSettings(id, node, info)
+              <>
+                {info?.kind === 'human_input' &&
+                  !readOnly &&
+                  replyName(id, node)}
+                {stepSettings(id, node, info)}
+              </>
             )}
           </div>
         )}
@@ -1261,6 +1295,39 @@ export default function AgentSteps({
     </div>
   );
 
+  /** Human check: the name the person's reply goes under, renamed in place. */
+  const replyName = (id: string, node: AgentGraphNode) => {
+    const config = parseConfig(node);
+    const key =
+      typeof config.output_key === 'string' && config.output_key
+        ? config.output_key
+        : 'human_response';
+    return (
+      <div className={styles.joinLine}>
+        <span>{labels.savesReplyAs}</span>
+        <NameInput
+          value={variableLabel(key, knownValues)}
+          onRename={name =>
+            renameWritten(
+              key,
+              name,
+              config.output_key
+                ? graph
+                : setStepConfig(
+                    graph,
+                    id,
+                    JSON.stringify({ ...config, output_key: key })
+                  )
+            )
+          }
+          color={tagColorOf(node.nodeType, colorOfType)}
+          aria-label={labels.savesReplyAs}
+          data-testid={`${testId}-reply-name-${id}`}
+        />
+      </div>
+    );
+  };
+
   const stepSettings = (
     id: string,
     node: AgentGraphNode,
@@ -1277,7 +1344,13 @@ export default function AgentSteps({
         conditional: conditionalOf(graph, id),
         isEntry: graph.entryPoint === id,
       }}
-      configFields={settingsConfigFields(node.nodeType, nodeCatalog, info)}
+      configFields={settingsConfigFields(
+        node.nodeType,
+        nodeCatalog,
+        info
+      )?.filter(
+        field => !(info?.kind === 'human_input' && field.key === 'output_key')
+      )}
       catalogEntry={settingsCatalogEntry(node.nodeType, nodeCatalog, info)}
       instructions={instructions.map(option => ({
         id: option.instructionId,
@@ -1297,6 +1370,7 @@ export default function AgentSteps({
       onRequestCreateInstruction={onRequestCreateInstruction}
       showInputTemplate={info?.kind !== 'llm'}
       showName={false}
+      showOutputKey={info?.kind !== 'llm'}
       modelFromItem={runsOnItemModel(graph, id)}
     />
   );
@@ -1365,7 +1439,18 @@ export default function AgentSteps({
             ? labels.forEachJoinList
             : fill(labels.forEachJoin, { count: (items ?? []).length })}
         </span>
-        {saves && variableTag(saves, `${testId}-saves-${id}`)}
+        {saves &&
+          (readOnly ? (
+            variableTag(saves, `${testId}-saves-${id}`)
+          ) : (
+            <NameInput
+              value={variableLabel(saves, knownValues)}
+              onRename={name => renameWritten(saves, name)}
+              color={tagColorOf('FOR_EACH', colorOfType)}
+              aria-label={labels.forEachSavesName}
+              data-testid={`${testId}-saves-${id}`}
+            />
+          ))}
       </div>
     );
     const blind = typeof config.blind === 'string' ? config.blind : '';
@@ -1392,23 +1477,21 @@ export default function AgentSteps({
             (readOnly ? (
               variableTag(blind, `${testId}-blind-name-${id}`)
             ) : (
-              <input
-                key={blind}
-                className={styles.blindName}
-                defaultValue={blindLabel}
+              <NameInput
+                value={blindLabel}
+                onRename={name => {
+                  const key = renamedKey(graph, blind, name, [`${blind}_key`]);
+                  if (key === blind) return;
+                  change(renameBlind(graph, id, name));
+                  renamed(blind, key, variableLabel(key, []));
+                  renamed(
+                    `${blind}_key`,
+                    `${key}_key`,
+                    variableLabel(`${key}_key`, [])
+                  );
+                }}
+                color={tagColorOf('FOR_EACH', colorOfType)}
                 aria-label={labels.forEachBlindName}
-                onBlur={event => {
-                  const input = event.currentTarget;
-                  if (!input.value.trim()) input.value = blindLabel;
-                  else change(renameBlind(graph, id, input.value));
-                }}
-                onKeyDown={event => {
-                  if (event.key === 'Enter') event.currentTarget.blur();
-                  if (event.key === 'Escape') {
-                    event.currentTarget.value = blindLabel;
-                    event.currentTarget.blur();
-                  }
-                }}
                 data-testid={`${testId}-blind-name-${id}`}
               />
             ))}

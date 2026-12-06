@@ -8,6 +8,7 @@ import {
   replaceVariable,
   serializeTemplate,
   variableLabel,
+  withRenames,
 } from './variables';
 
 const question: ReadableKey = {
@@ -107,5 +108,33 @@ describe('variables', () => {
     ]);
     expect(laterValues('align', readableKeys).map(v => v.key)).toEqual([]);
     expect(laterValues('report', readableKeys)).toEqual([]);
+  });
+});
+
+describe('withRenames', () => {
+  test('values renamed since the check read by their new names', () => {
+    const readable: ReadableKeys = {
+      report: [
+        {
+          key: 'answers',
+          label: 'Answers',
+          sourceStepId: 'each',
+          sourceType: 'FOR_EACH',
+        },
+        { key: 'original_query', label: 'Question', sourceType: 'BUILTIN' },
+      ],
+    };
+    const renamed = withRenames(readable, [
+      { from: 'answers', to: 'replies', label: 'Replies' },
+      { from: 'replies', to: 'vendor_replies', label: 'Vendor replies' },
+    ]);
+    expect(renamed?.report.map(v => [v.key, v.label, v.sourceStepId])).toEqual([
+      ['vendor_replies', 'Vendor replies', 'each'],
+      ['original_query', 'Question', undefined],
+    ]);
+    expect(withRenames(readable, [])).toBe(readable);
+    expect(
+      withRenames(undefined, [{ from: 'a', to: 'b', label: 'B' }])
+    ).toBeUndefined();
   });
 });

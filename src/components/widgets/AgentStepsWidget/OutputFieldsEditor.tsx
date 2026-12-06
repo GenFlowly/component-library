@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import styles from './OutputFieldsEditor.module.scss';
 import { Icon } from '../../common/Icon/Icon';
 import { ICONS } from '../../../constants/icons';
@@ -114,9 +114,18 @@ function ChoicesInput({
   );
 }
 
+/** A field renamed in place: the value it wrote as `from` is now `to`, shown as `label`. */
+export interface FieldRename {
+  from: string;
+  to: string;
+  label: string;
+}
+
 interface FieldRowsProps {
   fields: OutputField[];
-  onChange: (fields: OutputField[]) => void;
+  onChange: (fields: OutputField[], rename?: FieldRename) => void;
+  /** Names a field can't take: values the rest of the agent writes. */
+  taken?: string[];
   depth: number;
   labels: OutputFieldsLabels;
   testId: string;
@@ -127,6 +136,7 @@ interface FieldRowsProps {
 function FieldRows({
   fields,
   onChange,
+  taken = [],
   depth,
   labels,
   testId,
@@ -134,6 +144,9 @@ function FieldRows({
 }: FieldRowsProps) {
   const update = (index: number, field: OutputField) =>
     onChange(fields.map((f, i) => (i === index ? field : f)));
+  // A field's name is what later steps read. While it is typed only its label
+  // changes; leaving the field renames the value, so steps reading it follow.
+  const editing = useRef<{ label: string; follows: boolean } | null>(null);
 
   const add = () => {
     const taken = fields.map(f => f.key);
@@ -174,13 +187,39 @@ function FieldRows({
                 value={field.label}
                 aria-label={labels.name}
                 title={field.key}
+                onFocus={() => {
+                  editing.current = {
+                    label: field.label,
+                    follows: followsLabel,
+                  };
+                }}
                 onChange={e => {
                   const label = e.target.value;
                   update(index, {
                     ...field,
                     label,
-                    key: followsLabel ? keyFromLabel(label, others) : field.key,
+                    key:
+                      depth > 0 && followsLabel
+                        ? keyFromLabel(label, others)
+                        : field.key,
                   });
+                }}
+                onBlur={() => {
+                  const before = editing.current;
+                  editing.current = null;
+                  if (depth > 0 || !before || field.label === before.label)
+                    return;
+                  if (!field.label.trim()) {
+                    update(index, { ...field, label: before.label });
+                    return;
+                  }
+                  const key = before.follows
+                    ? keyFromLabel(field.label, [...taken, ...others])
+                    : field.key;
+                  onChange(
+                    fields.map((f, i) => (i === index ? { ...field, key } : f)),
+                    { from: field.key, to: key, label: field.label }
+                  );
                 }}
                 data-testid={`${id}-label`}
               />
@@ -269,8 +308,13 @@ function FieldRows({
 
 export interface OutputFieldsEditorProps {
   fields: OutputField[];
-  /** Called with [] when the last field goes: the step then has no contract. */
-  onChange: (fields: OutputField[]) => void;
+  /**
+   * Called with [] when the last field goes: the step then has no contract.
+   * A field renamed in place comes with `rename`, for the steps that read it.
+   */
+  onChange: (fields: OutputField[], rename?: FieldRename) => void;
+  /** Names a field can't take: values the rest of the agent writes. */
+  taken?: string[];
   labels?: Partial<OutputFieldsLabels>;
   'data-testid'?: string;
 }
@@ -295,6 +339,7 @@ const schemaText = (fields: OutputField[]) =>
 export default function OutputFieldsEditor({
   fields,
   onChange,
+  taken,
   labels: labelsProp,
   'data-testid': testId = 'output-fields',
 }: OutputFieldsEditorProps): React.ReactElement {
@@ -338,6 +383,7 @@ export default function OutputFieldsEditor({
       <FieldRows
         fields={fields}
         onChange={onChange}
+        taken={taken}
         depth={0}
         labels={labels}
         testId={`${testId}-field`}

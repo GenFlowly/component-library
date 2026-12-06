@@ -98,9 +98,9 @@ describe('flow blocks in the Steps view', () => {
     expect(
       within(block).getByText('When all 0 finish, their results become')
     ).toBeInTheDocument();
-    expect(
-      screen.getByTestId(`agent-steps-saves-${flow.nodeId}`)
-    ).toHaveTextContent('Results');
+    expect(screen.getByTestId(`agent-steps-saves-${flow.nodeId}`)).toHaveValue(
+      'Results'
+    );
     // "Add a step" inside offers only LLM steps and Memory.
     fireEvent.click(screen.getByTestId(`agent-steps-add-in-${flow.nodeId}-0`));
     const menu = screen.getByTestId(`agent-steps-add-in-${flow.nodeId}-0-menu`);
@@ -462,6 +462,41 @@ describe('the editor and blind results', () => {
       screen.getByTestId('agent-editor-steps-blind-name-each')
     ).toHaveValue('Answers blind');
     expect(dirty).toHaveBeenLastCalledWith(false);
+  });
+});
+
+describe("a For each step's results", () => {
+  test('are renamed in place, and the steps that read them follow', () => {
+    const latest: { graph?: AgentGraph } = {};
+    const initial = twoSteps();
+    initial.nodes = initial.nodes.map(n =>
+      n.nodeId === 'report'
+        ? {
+            ...n,
+            config: JSON.stringify({
+              output_key: 'generated_response',
+              input_template: 'Compare {results}',
+            }),
+          }
+        : n
+    );
+    render(<Harness initial={initial} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const flow = flowOf(latest.graph, 'FOR_EACH');
+    expect(parseConfig(flow).saves).toBe('results');
+    const input = screen.getByTestId(`agent-steps-saves-${flow.nodeId}`);
+    fireEvent.change(input, { target: { value: 'Vendor answers' } });
+    fireEvent.blur(input);
+    expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).saves).toBe(
+      'vendor_answers'
+    );
+    expect(screen.getByTestId(`agent-steps-saves-${flow.nodeId}`)).toHaveValue(
+      'Vendor answers'
+    );
+    expect(
+      parseConfig(latest.graph!.nodes.find(n => n.nodeId === 'report'))
+        .input_template
+    ).toBe('Compare {vendor_answers}');
   });
 });
 

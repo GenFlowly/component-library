@@ -1,0 +1,29 @@
+@import '../../../styles/themes.scss';
+
+.name {
+  field-sizing: content;
+  min-width: 8ch;
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid
+    color-mix(in srgb, var(--name-color, #{$color-primary}) 45%, transparent);
+  border-radius: 6px;
+  background-color: color-mix(
+    in srgb,
+    var(--name-color, #{$color-primary}) 13%,
+    #{$color-surface}
+  );
+  color: $color-text-primary;
+  font: inherit;
+  font-weight: 500;
+
+  &:hover {
+    border-color: var(--name-color, #{$color-primary});
+  }
+
+  &:focus {
+    border-color: $color-primary;
+    background-color: $color-surface;
+    outline: none;
+  }
+}
