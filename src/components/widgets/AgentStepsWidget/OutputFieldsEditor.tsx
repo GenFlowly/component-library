@@ -293,7 +293,7 @@ function sortedJson(value: unknown): string {
 const schemaText = (fields: OutputField[]) =>
   fields.length ? JSON.stringify(fieldsToSchema(fields), null, 2) : '';
 
-/** "What it gives back": one row per field; lists hold fields, choices their values; JSON both ways. */
+/** "Response": one row per field; lists hold fields, choices their values; JSON both ways. */
 export default function OutputFieldsEditor({
   fields,
   onChange,

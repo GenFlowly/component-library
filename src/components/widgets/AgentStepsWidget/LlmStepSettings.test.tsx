@@ -363,7 +363,7 @@ describe('the editor', () => {
   });
 });
 
-describe('What it gives back and Creativity', () => {
+describe('Response and Creativity', () => {
   const output = (graph?: AgentGraph) => configOf(graph, 'classify').output;
   const id = 'agent-steps-llm-classify-output';
 
@@ -372,7 +372,7 @@ describe('What it gives back and Creativity', () => {
     fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
   }
 
-  test('a step with no contract shows an empty "What it gives back" with "+ Add a field"', () => {
+  test('a step with no contract shows an empty "Response" with "+ Add a field"', () => {
     openClassify({});
     const editor = screen.getByTestId(id);
     expect(
@@ -588,7 +588,7 @@ describe('variables in the Steps view', () => {
     ],
   };
 
-  test('"What it reads" shows the template as tags from the agent check and saves the placeholders', () => {
+  test('"Prompt" shows the template as tags from the agent check and saves the placeholders', () => {
     const latest: { graph?: AgentGraph } = {};
     const initial = agent();
     initial.nodes[1] = {
@@ -718,6 +718,27 @@ describe('a step’s instructions, history and what it sends', () => {
     expect(
       screen.queryByTestId('agent-steps-settings-inline-instruction')
     ).not.toBeInTheDocument();
+  });
+
+  test('a step’s sections read System Prompt, Prompt and Response', () => {
+    render(<Harness initial={withClassify({})} latest={{}} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+    fireEvent.click(screen.getByTestId('agent-steps-llm-classify-model-edit'));
+    expect(
+      screen.getByTestId('agent-steps-settings-instruction-hint')
+    ).toHaveTextContent('System Prompt');
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-reads-toggle')
+    ).toHaveTextContent(/^Prompt/);
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-output-toggle')
+    ).toHaveTextContent(/^Response/);
+    fireEvent.click(
+      screen.getByTestId('agent-steps-llm-classify-preview-toggle')
+    );
+    const preview = screen.getByTestId('agent-steps-llm-classify-preview');
+    expect(preview).toHaveTextContent('System Prompt');
+    expect(preview).not.toHaveTextContent('System message');
   });
 
   test('the earlier chat switch turns history off and back on', () => {

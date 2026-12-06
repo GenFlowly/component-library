@@ -3,7 +3,7 @@
  * runtime does (retrieval-server routes/retrieve.py and graph/nodes/llm_node.py):
  * a saved instruction replaces the step's own instructions, which replace the
  * runtime's "You are a helpful assistant."; the step that writes the answer
- * gets the agent's persona instead. The message is "What it reads" with each
+ * gets the agent's persona instead. The message is "Prompt" with each
  * value filled in, after the earlier chat when the step includes it.
  */
 import type { InstructionOption } from '../GraphEditorWidget/types';
@@ -12,7 +12,7 @@ import { parseTemplate, ReadableKey, variableLabel } from './variables';
 /** The runtime's system message for a step with no instructions. */
 export const DEFAULT_SYSTEM_PROMPT = 'You are a helpful assistant.';
 
-/** "What it reads" when a step sets none. */
+/** "Prompt" when a step sets none. */
 export const DEFAULT_INPUT_TEMPLATE = '{original_query}';
 
 /** Where a step's system message comes from. */

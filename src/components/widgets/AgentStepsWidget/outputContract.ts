@@ -1,5 +1,5 @@
 /**
- * "What it gives back": an LLM step's output contract, the config's `output`
+ * "Response": an LLM step's output contract, the config's `output`
  * list. Each field is {key, label, type, description?, choices?, fields?,
  * ids?, audit?};
  * the runtime compiles the list to a JSON schema the reply must match and

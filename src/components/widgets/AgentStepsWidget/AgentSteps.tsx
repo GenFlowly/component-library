@@ -149,7 +149,7 @@ export interface AgentStepsLabels {
   oneRule: string;
   creativity: Record<'none' | 'low' | 'medium' | 'high', string>;
   customCreativity: string;
-  /** A step with fields under What it gives back. */
+  /** A step with fields under Response. */
   formattedResponse: string;
   /** A step that runs on its For each item's model. */
   selectedModel: string;

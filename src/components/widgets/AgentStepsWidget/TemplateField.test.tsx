@@ -55,7 +55,7 @@ function Field({
       later={[agreement]}
       stepName={id => names[id] ?? id}
       colorOfType={() => 'var(--color-accent-violet)'}
-      aria-label="What it reads"
+      aria-label="Prompt"
     />
   );
 }

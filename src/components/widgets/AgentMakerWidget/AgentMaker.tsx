@@ -164,7 +164,7 @@ const DEFAULT_STRINGS: AgentMakerStrings = {
   titleEdit: agentId => `Edit agent ${agentId}`,
   nameHint: 'Name',
   namePlaceholder: 'e.g. Persona Generator v2',
-  instructionHint: 'Prompt instruction',
+  instructionHint: 'System Prompt',
   instructionPlaceholder: 'Select an instruction…',
   instructionOption: option =>
     `${option.name} (${option.id}, v${option.version})`,
