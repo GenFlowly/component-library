@@ -308,14 +308,14 @@ describe('flow blocks in the Steps view', () => {
     expect(screen.getByTestId(`agent-steps-step-${inner}`)).toBeInTheDocument();
   });
 
-  test('the blind switch adds the results shuffled, without vendor names, and takes them away', () => {
+  test('the attribution switch adds the responses without vendor and model names, and takes them away', () => {
     const latest: { graph?: AgentGraph } = {};
     render(<Harness initial={twoSteps()} latest={latest} />);
     addFlowAtStart('FOR_EACH');
     const id = flowOf(latest.graph, 'FOR_EACH').nodeId;
     const line = () => screen.getByTestId(`agent-steps-blind-${id}`);
     expect(line()).toHaveTextContent(
-      'Also give them shuffled, without vendor names'
+      /^Remove AI Vendor and Model attribution from responses$/
     );
     expect(
       screen.queryByTestId(`agent-steps-blind-name-${id}`)
@@ -325,13 +325,15 @@ describe('flow blocks in the Steps view', () => {
     expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).blind).toBe(
       'results_blind'
     );
-    expect(line()).toHaveTextContent('Shuffled, without vendor names:');
+    expect(line()).toHaveTextContent(
+      /^Remove AI Vendor and Model attribution from responses$/
+    );
     expect(screen.getByTestId(`agent-steps-blind-name-${id}`)).toHaveValue(
       'Results blind'
     );
-    expect(screen.getByTestId(`agent-steps-blind-key-${id}`)).toHaveTextContent(
-      'Results blind key'
-    );
+    expect(
+      screen.queryByTestId(`agent-steps-blind-key-${id}`)
+    ).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId(`agent-steps-blind-switch-${id}`));
     expect(parseConfig(flowOf(latest.graph, 'FOR_EACH')).blind).toBeUndefined();
@@ -382,7 +384,7 @@ describe('flow blocks in the Steps view', () => {
 
     render(<AgentSteps graph={on} onChange={jest.fn()} readOnly />);
     expect(screen.getByTestId(`agent-steps-blind-${id}`)).toHaveTextContent(
-      'Shuffled, without vendor names:'
+      /^Remove AI Vendor and Model attribution from responsesResults blind$/
     );
     expect(
       screen.queryByTestId(`agent-steps-blind-switch-${id}`)
