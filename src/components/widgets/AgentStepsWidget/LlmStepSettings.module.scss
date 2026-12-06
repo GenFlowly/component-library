@@ -376,13 +376,13 @@
 
 .creativity {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
 .creativityText {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   gap: 2px;

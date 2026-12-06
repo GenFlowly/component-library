@@ -347,11 +347,9 @@
 }
 
 .lanes {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(15rem, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 10px;
-  overflow-x: auto;
 }
 
 .lane {
