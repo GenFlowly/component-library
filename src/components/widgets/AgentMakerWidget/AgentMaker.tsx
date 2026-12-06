@@ -13,6 +13,10 @@ import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelec
 import TextEditor from '../TextEditorWidget/TextEditor';
 import { parseNodeConfig } from '../GraphEditorWidget/serialization';
 import {
+  savedInstructionText,
+  SavedInstructionTexts,
+} from './savedInstructionText';
+import {
   ConditionOption,
   ConditionType,
   DEFAULT_ROUTE_LABEL,
@@ -56,12 +60,10 @@ export const emptyAgentMakerValues = (): AgentMakerValues => ({
   inputTemplate: '',
 });
 
-export interface AgentMakerInstructionOption {
+export interface AgentMakerInstructionOption extends SavedInstructionTexts {
   id: string;
   name: string;
   version: number;
-  /** Instruction text preview shown in the node flavor's expando. */
-  preview?: string;
 }
 
 export interface AgentMakerVendorOption {
@@ -131,7 +133,8 @@ export interface AgentMakerStrings {
   instructionNone: string;
   followLatest: string;
   pinToVersion: string;
-  previewToggle: string;
+  /** A pinned version whose text the editor wasn't given; {version} is its number. */
+  versionTextMissing: string;
   createInstruction: string;
   createInlineInstruction: string;
   inlineInstruction: string;
@@ -199,7 +202,8 @@ const DEFAULT_STRINGS: AgentMakerStrings = {
   instructionNone: 'No instruction selected',
   followLatest: 'Follow latest version',
   pinToVersion: 'Pin to version',
-  previewToggle: 'Preview instruction',
+  versionTextMissing:
+    'Version {version} of this instruction isn’t available to show here.',
   createInstruction: '＋ Create new instruction…',
   createInlineInstruction: '＋ Create new inline instruction',
   inlineInstruction: 'Inline instruction',
@@ -600,6 +604,11 @@ function NodeFlavor({
     typeof parsed.output_key === 'string' ? parsed.output_key : '';
 
   const selectedInstruction = instructions.find(i => i.id === instructionId);
+  const savedText = savedInstructionText(
+    selectedInstruction,
+    selectedInstruction?.version,
+    instructionVersion
+  );
 
   // An inline instruction is text kept on the step (system_prompt). The step
   // that writes the reply runs on the agent's persona, so it has none.
@@ -863,17 +872,25 @@ function NodeFlavor({
             </div>
           )}
 
-          {selectedInstruction?.preview && (
-            <details className={styles.expando}>
-              <summary>{strings.previewToggle}</summary>
-              <pre
-                className={styles.previewText}
+          {selectedInstruction &&
+            (savedText !== undefined ? (
+              <div
+                className={styles.savedInstruction}
                 data-testid={`${testId}-instruction-preview`}
               >
-                {selectedInstruction.preview}
-              </pre>
-            </details>
-          )}
+                {savedText}
+              </div>
+            ) : (
+              <p
+                className={styles.versionTextMissing}
+                data-testid={`${testId}-instruction-preview-missing`}
+              >
+                {strings.versionTextMissing.replace(
+                  '{version}',
+                  String(instructionVersion)
+                )}
+              </p>
+            ))}
         </section>
       )}
 

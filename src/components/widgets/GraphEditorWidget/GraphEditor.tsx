@@ -100,7 +100,6 @@ const DEFAULT_LABELS: GraphEditorLabels = {
   instructionEmpty: 'No matching instructions.',
   followLatest: 'Follow latest',
   pinToVersion: 'Pin to version',
-  previewToggle: 'Preview instruction',
   createInstruction: '+ Create new instruction',
   inputTemplateLabel: 'Input template',
   inputTemplateHint:
@@ -949,6 +948,8 @@ function GraphEditorInner({
                   name: option.name,
                   version: option.latestVersion ?? 1,
                   preview: option.preview,
+                  text: option.text,
+                  versionTexts: option.versionTexts,
                 }))}
                 vendors={vendors}
                 getModelsForVendor={getModelsForVendor}

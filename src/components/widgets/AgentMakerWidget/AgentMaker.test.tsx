@@ -388,6 +388,55 @@ describe('AgentMaker', () => {
       return latest;
     };
 
+    test('a saved System Prompt shows its text: the latest, or the pinned version’s', () => {
+      const instructions = [
+        {
+          id: 'inst-a',
+          name: 'Balanced Take',
+          version: 3,
+          preview: 'Weigh…',
+          text: 'Weigh every side.\nSay where you are unsure.',
+          versionTexts: { 2: 'Weigh both sides.' },
+        },
+      ];
+      const latest = hostedNode(
+        { instruction_id: 'inst-a', output_key: 'analysis' },
+        { instructions }
+      );
+      expect(
+        screen.getByTestId('agent-maker-instruction-preview')
+      ).toHaveTextContent('Weigh every side. Say where you are unsure.');
+      expect(screen.queryByText('Preview instruction')).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('agent-maker-pin-version'));
+      fireEvent.change(screen.getByTestId('agent-maker-version-input'), {
+        target: { value: '2' },
+      });
+      expect(latest.config?.instruction_version).toBe(2);
+      expect(
+        screen.getByTestId('agent-maker-instruction-preview')
+      ).toHaveTextContent('Weigh both sides.');
+
+      fireEvent.change(screen.getByTestId('agent-maker-version-input'), {
+        target: { value: '1' },
+      });
+      expect(
+        screen.queryByTestId('agent-maker-instruction-preview')
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByTestId('agent-maker-instruction-preview-missing')
+      ).toHaveTextContent(
+        'Version 1 of this instruction isn’t available to show here.'
+      );
+    });
+
+    test('a saved System Prompt known only by its preview shows the preview; inline shows no read-only box', () => {
+      hostedNode({ instruction_id: 'inst-a', output_key: 'analysis' });
+      expect(
+        screen.getByTestId('agent-maker-instruction-preview')
+      ).toHaveTextContent('You…');
+    });
+
     test('"Create new inline instruction" is first and opens an empty inline instruction', () => {
       const latest = hostedNode({ output_key: 'analysis' });
       const dropdown = screen.getByTestId('agent-maker-instruction');

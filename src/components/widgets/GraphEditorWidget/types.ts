@@ -173,6 +173,10 @@ export interface InstructionOption {
   name: string;
   latestVersion?: number;
   preview?: string;
+  /** The latest version's full text. */
+  text?: string;
+  /** Each known version's full text, by version number. */
+  versionTexts?: Record<number, string>;
 }
 
 export interface ConditionOption {
@@ -216,7 +220,6 @@ export interface GraphEditorLabels {
   instructionEmpty: string;
   followLatest: string;
   pinToVersion: string;
-  previewToggle: string;
   createInstruction: string;
   inputTemplateLabel: string;
   inputTemplateHint: string;

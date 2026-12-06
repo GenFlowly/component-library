@@ -1466,6 +1466,8 @@ export default function AgentSteps({
         name: option.name,
         version: option.latestVersion ?? 1,
         preview: option.preview,
+        text: option.text,
+        versionTexts: option.versionTexts,
       }))}
       vendors={vendors}
       getModelsForVendor={getModelsForVendor}

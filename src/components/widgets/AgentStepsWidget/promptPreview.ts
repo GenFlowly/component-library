@@ -7,6 +7,7 @@
  * value filled in, after the earlier chat when the step includes it.
  */
 import type { InstructionOption } from '../GraphEditorWidget/types';
+import { savedInstructionText } from '../AgentMakerWidget/savedInstructionText';
 import { parseTemplate, ReadableKey, variableLabel } from './variables';
 
 /** The runtime's system message for a step with no instructions. */
@@ -62,8 +63,15 @@ export function previewOf({
     system = '';
   } else if (instructionId) {
     const saved = instructions.find(i => i.instructionId === instructionId);
+    const pinned =
+      typeof config.instruction_version === 'number'
+        ? config.instruction_version
+        : null;
     source = 'saved';
-    system = saved?.preview ?? saved?.name ?? instructionId;
+    system =
+      savedInstructionText(saved, saved?.latestVersion, pinned) ??
+      saved?.name ??
+      instructionId;
   } else if (own.trim()) {
     source = 'own';
     system = own;

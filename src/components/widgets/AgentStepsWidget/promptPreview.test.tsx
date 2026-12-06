@@ -7,7 +7,14 @@ import {
 const base = {
   answering: false,
   instructions: [
-    { instructionId: 'INS1', name: 'Careful', preview: 'Be careful.' },
+    {
+      instructionId: 'INS1',
+      name: 'Careful',
+      latestVersion: 3,
+      preview: 'Be careful.',
+      text: 'Be careful.\nCheck every number.',
+      versionTexts: { 2: 'Be careful.' },
+    },
   ],
   known: [
     { key: 'answers_blind', label: 'Answers blind', sourceType: 'FOR_EACH' },
@@ -27,6 +34,17 @@ describe('what an LLM step sends', () => {
     expect(preview.history).toBe(true);
   });
 
+  test('a saved instruction pinned to a version shows that version, or its name when the text is unknown', () => {
+    const pinned = (version: number) =>
+      previewOf({
+        ...base,
+        config: { instruction_id: 'INS1', instruction_version: version },
+      }).system;
+    expect(pinned(2)).toBe('Be careful.');
+    expect(pinned(3)).toBe('Be careful.\nCheck every number.');
+    expect(pinned(1)).toBe('Careful');
+  });
+
   test('its own instructions, and a saved instruction over them', () => {
     expect(
       previewOf({ ...base, config: { system_prompt: 'Answer briefly.' } })
@@ -36,7 +54,10 @@ describe('what an LLM step sends', () => {
         ...base,
         config: { system_prompt: 'Answer briefly.', instruction_id: 'INS1' },
       })
-    ).toMatchObject({ source: 'saved', system: 'Be careful.' });
+    ).toMatchObject({
+      source: 'saved',
+      system: 'Be careful.\nCheck every number.',
+    });
   });
 
   test('the answering step gets the agent’s persona', () => {
