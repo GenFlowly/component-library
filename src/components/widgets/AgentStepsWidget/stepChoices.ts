@@ -13,7 +13,8 @@ export const DEFAULT_STEP_CHOICES: StepChoice[] = [
   {
     nodeType: 'GENERATION',
     label: 'LLM step',
-    description: 'One model call. Writes the answer or values for later steps.',
+    description:
+      'One model call. Writes the response or values for later steps.',
     group: 'steps',
   },
   {

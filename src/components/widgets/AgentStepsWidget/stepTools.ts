@@ -29,7 +29,7 @@ export const STEP_TOOLS: StepTool[] = [
     chip: 'Knowledge',
     name: 'Knowledge search',
     names: ['search_knowledge_base'],
-    meaning: 'Searches your collections for anything related to the question.',
+    meaning: 'Searches your collections for anything related to the prompt.',
   },
   {
     id: 'web',

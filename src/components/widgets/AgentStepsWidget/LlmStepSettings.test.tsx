@@ -742,6 +742,8 @@ describe('a step’s instructions, history and what it sends', () => {
     const preview = screen.getByTestId('agent-steps-llm-classify-preview');
     expect(preview).toHaveTextContent('System Prompt');
     expect(preview).not.toHaveTextContent('System message');
+    expect(preview).toHaveTextContent('Sample prompt');
+    expect(preview).not.toHaveTextContent(/question/i);
   });
 
   test('the earlier chat switch turns history off and back on', () => {

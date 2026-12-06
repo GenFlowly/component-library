@@ -227,8 +227,8 @@ export interface CreativityPreset {
 /** "Creativity" in place of temperature. */
 export const CREATIVITY_PRESETS: CreativityPreset[] = [
   { id: 'none', label: 'None · exact', value: 0 },
-  { id: 'low', label: 'Low · steady answers', value: 0.2 },
-  { id: 'medium', label: 'Medium · varied answers', value: 0.7 },
+  { id: 'low', label: 'Low · steady responses', value: 0.2 },
+  { id: 'medium', label: 'Medium · varied responses', value: 0.7 },
   { id: 'high', label: 'High · inventive', value: 1 },
 ];
 

@@ -49,7 +49,7 @@ export const DEFAULT_AGENT_CODE_LABELS: AgentCodeLabels = {
   specVersionHint: 'Import migrates older versions.',
   validTitle: 'Valid',
   validBody:
-    'Every rule passed: one step writes the answer, every key is written before it is read, the loop has a cap.',
+    'Every rule passed: one step writes the response, every key is written before it is read, the loop has a cap.',
   issueOne: '1 issue',
   issueCount: '{count} issues',
   line: 'Line {line}',

@@ -115,7 +115,7 @@ describe('AgentSteps', () => {
   test('reads Start, a card per step with its summary, then End', () => {
     render(<AgentSteps graph={agent()} onChange={jest.fn()} />);
     expect(screen.getByText('START')).toBeInTheDocument();
-    expect(screen.getByText('Question')).toBeInTheDocument();
+    expect(screen.getByText('Prompt')).toBeInTheDocument();
     expect(screen.getByTestId('agent-steps-summary-mem')).toHaveTextContent(
       '20 core memories · recalls up to 10 related'
     );
@@ -126,7 +126,7 @@ describe('AgentSteps', () => {
       screen.queryByTestId('agent-steps-step-tools')
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText('The answer goes back to the chat')
+      screen.getByText('The response goes back to the chat')
     ).toBeInTheDocument();
     // Start, after Memory, after Agent
     expect(

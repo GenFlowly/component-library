@@ -285,7 +285,7 @@ describe('a run on the Steps view', () => {
     );
     expect(
       screen.getByTestId('agent-steps-summary-NODAGENT001')
-    ).toHaveTextContent('Wrote the answer');
+    ).toHaveTextContent('Wrote the response');
     expect(
       screen.getByTestId('agent-steps-run-answer-NODAGENT001')
     ).toHaveTextContent('Two rovers…');
@@ -358,7 +358,7 @@ describe('a run on the Steps view', () => {
       'waiting'
     );
     expect(screen.getByTestId('agent-steps-end')).toHaveTextContent(
-      'Waiting for the answer'
+      'Waiting for the response'
     );
   });
 

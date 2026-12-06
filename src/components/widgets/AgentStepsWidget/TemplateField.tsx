@@ -77,7 +77,7 @@ export const DEFAULT_TEMPLATE_FIELD_LABELS: TemplateFieldLabels = {
 
 /** The run's labelled values, for a step the agent check hasn't seen yet. */
 const RUN_VALUES: ReadableKey[] = [
-  { key: 'original_query', label: 'Question', sourceType: BUILTIN_SOURCE },
+  { key: 'original_query', label: 'Prompt', sourceType: BUILTIN_SOURCE },
   { key: 'current_date', label: 'Today’s date', sourceType: BUILTIN_SOURCE },
 ];
 

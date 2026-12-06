@@ -109,7 +109,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
     color: 'var(--color-danger)',
     hasPrompt: false,
     description:
-      'Runs the built-in tools an LLM step calls (e.g. generate_pdf, web_search), then loops back to that step for its answer.',
+      'Runs the built-in tools an LLM step calls (e.g. generate_pdf, web_search), then loops back to that step for its response.',
     requiredAttributes: [
       'No model call',
       'Wire: LLM step → (Tool calls condition, "builtin" route) → this node → the LLM step',
