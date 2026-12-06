@@ -8,7 +8,7 @@ import Switch from '../../common/Switch/Switch';
 import { ICONS } from '../../../constants/icons';
 import type { AgentGraph, InstructionOption } from '../GraphEditorWidget/types';
 import { parseConfig, setStepConfig } from './stepsModel';
-import { placeOf } from './flowModel';
+import { runsOnItemModel } from './flowModel';
 import {
   callsTools,
   harnessPromptOf,
@@ -77,7 +77,6 @@ export interface LlmStepLabels extends HelperLabels {
   creativityDefault: string;
   creativityCustom: string;
   itemModel: string;
-  itemModelHint: string;
   givesBack: string;
   reads: string;
   readsPlaceholder: string;
@@ -155,7 +154,6 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   creativityDefault: 'Vendor default',
   creativityCustom: 'Custom ({value})',
   itemModel: 'Each item’s vendor and model',
-  itemModelHint: 'The model changes for each item in the list.',
   givesBack: 'What it gives back',
   reads: 'What it reads',
   readsPlaceholder: 'What this step is given, e.g. the question',
@@ -213,11 +211,6 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   copy: 'Copy',
   copied: 'Copied',
 };
-
-/** A step's vendor and model filled from each For each item. */
-const ITEM_VENDOR = '{item.vendor}';
-/** A step inside a For each over vendors runs on the item's model. */
-export const ITEM_MODEL = '{item.model}';
 
 /** The web search cap the runtime holds every turn to (Settings → Tools). */
 const SEARCH_HARD_CAP = 5;
@@ -296,26 +289,6 @@ export default function LlmStepSettings({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sample, setSample] = useState(labels.previewSampleDefault);
   const outputFields: OutputField[] = outputFieldsOf(config);
-  // A step inside a For each over vendors can run on each item's own model.
-  const place = placeOf(graph, id);
-  const owner = place
-    ? graph.nodes.find(n => n.nodeId === place.flowId)
-    : undefined;
-  const ownerItems =
-    owner?.nodeType === 'FOR_EACH' && Array.isArray(parseConfig(owner).items)
-      ? (parseConfig(owner).items as unknown[])
-      : [];
-  const itemsHaveModels =
-    ownerItems.length > 0 &&
-    ownerItems.every(
-      item =>
-        !!item &&
-        typeof item === 'object' &&
-        'vendor' in (item as object) &&
-        'model' in (item as object)
-    );
-  const usesItemModel =
-    config.vendor === ITEM_VENDOR && config.model_override === ITEM_MODEL;
   const creativity = creativityOf(config.temperature);
   const setConfig = (patch: Record<string, unknown>) => {
     const next = { ...config };
@@ -347,7 +320,7 @@ export default function LlmStepSettings({
       ? (config.model_preference as { model?: unknown })
       : {};
   const model =
-    (config.model_override === ITEM_MODEL && labels.itemModel) ||
+    (runsOnItemModel(graph, id) && labels.itemModel) ||
     (typeof preference.model === 'string' && preference.model) ||
     (typeof config.model_override === 'string' && config.model_override) ||
     labels.platformDefault;
@@ -558,30 +531,6 @@ export default function LlmStepSettings({
             >
               {labels.edit}
             </button>
-          </div>
-        )}
-        {itemsHaveModels && (
-          <div className={styles.creativity}>
-            <span className={styles.creativityText}>
-              <span className={styles.fieldLabel}>{labels.itemModel}</span>
-              <span className={styles.hint}>{labels.itemModelHint}</span>
-            </span>
-            <Switch
-              checked={usesItemModel}
-              onChange={on =>
-                setConfig(
-                  on
-                    ? {
-                        vendor: ITEM_VENDOR,
-                        model_override: ITEM_MODEL,
-                        model_preference: undefined,
-                      }
-                    : { vendor: undefined, model_override: undefined }
-                )
-              }
-              label={labels.itemModel}
-              data-testid={`${testId}-item-model`}
-            />
           </div>
         )}
         <label className={styles.creativity}>

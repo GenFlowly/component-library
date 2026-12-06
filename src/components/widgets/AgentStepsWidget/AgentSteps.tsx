@@ -41,7 +41,7 @@ import {
   StepChoice,
   uniqueStepName,
 } from './stepChoices';
-import LlmStepSettings, { ITEM_MODEL, LlmStepLabels } from './LlmStepSettings';
+import LlmStepSettings, { LlmStepLabels } from './LlmStepSettings';
 import { isAnsweringStep, isToolOn, STEP_TOOLS } from './stepTools';
 import { isRuleOn, WORKING_RULES } from './workingRules';
 import { creativityOf, outputFieldsOf } from './outputContract';
@@ -59,6 +59,7 @@ import {
   placeOf,
   renameBlind,
   removeAnyStep,
+  runsOnItemModel,
   setFlowConfig,
   withJoin,
 } from './flowModel';
@@ -389,6 +390,7 @@ function summaryOf(
   loop: AgentGraphNode[],
   maxIterations: number,
   answering: boolean,
+  onItemModel: boolean,
   labels: AgentStepsLabels
 ): string {
   const config = parseConfig(node);
@@ -400,11 +402,10 @@ function summaryOf(
       Array.isArray(config[key])
         ? count(config[key])
         : loopConfigs.reduce((sum, c) => sum + count(c[key]), 0);
-    const model = modelOf(config);
     const parts = [
-      model === ITEM_MODEL
+      onItemModel
         ? labels.selectedModel
-        : model || labels.platformDefault,
+        : modelOf(config) || labels.platformDefault,
     ];
     const creativity = creativityOf(config.temperature);
     if (creativity === 'custom') {
@@ -1061,6 +1062,7 @@ export default function AgentSteps({
       (layout.toolsOf[id] ?? []).flatMap(t => nodeById.get(t) ?? []),
       graph.maxIterations,
       isAnsweringStep(graph, id),
+      runsOnItemModel(graph, id),
       labels
     );
 
@@ -1298,6 +1300,7 @@ export default function AgentSteps({
       onRequestCreateInstruction={onRequestCreateInstruction}
       showInputTemplate={info?.kind !== 'llm'}
       showName={false}
+      modelFromItem={runsOnItemModel(graph, id)}
     />
   );
 

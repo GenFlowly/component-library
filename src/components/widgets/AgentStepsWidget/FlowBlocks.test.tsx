@@ -464,7 +464,7 @@ describe('the editor and blind results', () => {
 });
 
 describe('a step inside a For each over vendors', () => {
-  test("can run on each item's vendor and model", () => {
+  test("always runs on each item's vendor and model", () => {
     const latest: { graph?: AgentGraph } = {};
     render(<Harness initial={twoSteps()} latest={latest} />);
     addFlowAtStart('FOR_EACH');
@@ -489,20 +489,40 @@ describe('a step inside a For each over vendors', () => {
     );
     fireEvent.click(screen.getByTestId(`agent-steps-item-add-${flow.nodeId}`));
     fireEvent.click(screen.getByTestId(`agent-steps-toggle-${inner}`));
-    fireEvent.click(screen.getByTestId(`agent-steps-llm-${inner}-item-model`));
-    const config = parseConfig(
-      latest.graph!.nodes.find(n => n.nodeId === inner)
-    );
-    expect(config.vendor).toBe('{item.vendor}');
-    expect(config.model_override).toBe('{item.model}');
+    expect(
+      screen.queryByTestId(`agent-steps-llm-${inner}-item-model`)
+    ).not.toBeInTheDocument();
     expect(
       screen.getByTestId(`agent-steps-llm-${inner}-model-summary`)
     ).toHaveTextContent('Each item’s vendor and model');
     expect(
       screen.getByTestId(`agent-steps-summary-${inner}`)
     ).toHaveTextContent(/^Selected Model/);
+    fireEvent.click(screen.getByTestId(`agent-steps-llm-${inner}-model-edit`));
+    expect(
+      screen.getByTestId('agent-steps-settings-model-from-item')
+    ).toHaveValue('Each item’s vendor and model');
+    expect(
+      screen.queryByTestId('agent-steps-settings-vendor')
+    ).not.toBeInTheDocument();
+  });
+
+  test('a step in a For each over other items keeps its own model', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={twoSteps()} latest={latest} />);
+    addFlowAtStart('FOR_EACH');
+    const flow = flowOf(latest.graph, 'FOR_EACH');
+    const inner = (parseConfig(flow).steps as string[])[0];
+    fireEvent.click(screen.getByTestId(`agent-steps-toggle-${inner}`));
     expect(
       screen.getByTestId(`agent-steps-summary-${inner}`)
-    ).not.toHaveTextContent('Item › Model');
+    ).not.toHaveTextContent('Selected Model');
+    fireEvent.click(screen.getByTestId(`agent-steps-llm-${inner}-model-edit`));
+    expect(
+      screen.queryByTestId('agent-steps-settings-model-from-item')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId('agent-steps-settings-vendor')
+    ).toBeInTheDocument();
   });
 });

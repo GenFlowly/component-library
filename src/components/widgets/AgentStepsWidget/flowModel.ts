@@ -82,6 +82,29 @@ export function flowsAround(graph: AgentGraph, id: string): string[] {
   return around;
 }
 
+/**
+ * Whether a step runs on its item's vendor and model: it sits in a For each
+ * whose items each name a vendor and a model. The runtime runs it on them,
+ * whatever the step's own model says.
+ */
+export function runsOnItemModel(graph: AgentGraph, id: string): boolean {
+  const place = placeOf(graph, id);
+  const owner = place && graph.nodes.find(n => n.nodeId === place.flowId);
+  if (owner?.nodeType !== 'FOR_EACH') return false;
+  const { items } = parseConfig(owner);
+  return (
+    Array.isArray(items) &&
+    items.length > 0 &&
+    items.every(
+      item =>
+        !!item &&
+        typeof item === 'object' &&
+        'vendor' in (item as object) &&
+        'model' in (item as object)
+    )
+  );
+}
+
 function editChains(
   graph: AgentGraph,
   flowId: string,

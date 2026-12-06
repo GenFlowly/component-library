@@ -101,6 +101,8 @@ export interface AgentMakerStrings {
   vendorHint: string;
   vendorDefaultOption: string;
   modelHint: string;
+  /** The model of a step that runs on its For each item's vendor and model. */
+  modelFromItem: string;
   modelPlaceholder: string;
   modelSelectPlaceholder: string;
   modelsLoadingPlaceholder: string;
@@ -172,6 +174,7 @@ const DEFAULT_STRINGS: AgentMakerStrings = {
   vendorHint: 'Model preference',
   vendorDefaultOption: 'Platform default',
   modelHint: 'Model',
+  modelFromItem: 'Each item’s vendor and model',
   modelPlaceholder: 'e.g. gpt-5',
   modelSelectPlaceholder: 'Select a model…',
   modelsLoadingPlaceholder: 'Loading models…',
@@ -289,6 +292,11 @@ export interface AgentMakerProps {
   showInputTemplate?: boolean;
   /** Hide the name field when the host edits the name itself. @default true */
   showName?: boolean;
+  /**
+   * The step runs on its For each item's vendor and model, so the vendor and
+   * model fields give way to a line saying so.
+   */
+  modelFromItem?: boolean;
 
   // ── Shared ──────────────────────────────────────────────────────────────
   /**
@@ -341,6 +349,8 @@ interface ModelPreferenceFieldsProps {
   disabled?: boolean;
   /** Show the model field even with no vendor (legacy bare model strings). */
   allowBareModel?: boolean;
+  /** The step runs on its For each item's vendor and model: no pickers. */
+  fromItem?: boolean;
   /**
    * Reasoning effort ('' = vendor default). Pass with its handler to render
    * the select alongside the vendor/model pair; it is vendor-agnostic — the
@@ -363,6 +373,7 @@ function ModelPreferenceFields({
   hasLoader,
   disabled = false,
   allowBareModel = false,
+  fromItem = false,
   thinkingLevel,
   onThinkingLevelChange,
   onVendorChange,
@@ -384,19 +395,30 @@ function ModelPreferenceFields({
 
   return (
     <>
-      <InputSelectWithHint
-        hint={strings.vendorHint}
-        placeholder={strings.vendorDefaultOption}
-        value={vendor}
-        onChange={onVendorChange}
-        options={[
-          { label: strings.vendorDefaultOption, value: '' },
-          ...vendors.map(v => ({ label: v.label, value: v.id })),
-        ]}
-        className={styles.vendorSelect}
-        data-testid={`${testId}-vendor`}
-      />
+      {fromItem ? (
+        <InputTextWithHint
+          hint={strings.modelHint}
+          value={strings.modelFromItem}
+          readOnly
+          className={styles.modelField}
+          data-testid={`${testId}-model-from-item`}
+        />
+      ) : (
+        <InputSelectWithHint
+          hint={strings.vendorHint}
+          placeholder={strings.vendorDefaultOption}
+          value={vendor}
+          onChange={onVendorChange}
+          options={[
+            { label: strings.vendorDefaultOption, value: '' },
+            ...vendors.map(v => ({ label: v.label, value: v.id })),
+          ]}
+          className={styles.vendorSelect}
+          data-testid={`${testId}-vendor`}
+        />
+      )}
       {showModel &&
+        !fromItem &&
         (modelOptions.length > 0 && vendor ? (
           <InputSelectWithHint
             hint={strings.modelHint}
@@ -506,6 +528,7 @@ interface NodeFlavorProps {
   onSaveAsPreset?: () => void;
   showInputTemplate: boolean;
   showName: boolean;
+  modelFromItem: boolean;
 }
 
 function NodeFlavor({
@@ -527,6 +550,7 @@ function NodeFlavor({
   onSaveAsPreset,
   showInputTemplate,
   showName,
+  modelFromItem,
 }: NodeFlavorProps) {
   const { parsed, rest } = useMemo(
     () =>
@@ -973,6 +997,7 @@ function NodeFlavor({
               vendorModels={vendorModels}
               hasLoader={Boolean(getModelsForVendor)}
               allowBareModel
+              fromItem={modelFromItem}
               thinkingLevel={thinkingLevel}
               onThinkingLevelChange={level =>
                 updateConfig({ thinking_level: level || undefined })
@@ -1486,6 +1511,7 @@ export default function AgentMaker({
   onSaveAsPreset,
   showInputTemplate = true,
   showName = true,
+  modelFromItem = false,
   newTabHref,
   strings: stringOverrides,
   className = '',
@@ -1572,6 +1598,7 @@ export default function AgentMaker({
           onSaveAsPreset={onSaveAsPreset}
           showInputTemplate={showInputTemplate}
           showName={showName}
+          modelFromItem={modelFromItem}
         />
       ) : (
         <AgentFlavor

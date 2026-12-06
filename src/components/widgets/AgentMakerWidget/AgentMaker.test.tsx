@@ -541,6 +541,24 @@ describe('AgentMaker', () => {
       expect(config.model_override).toBe('gpt-5');
     });
 
+    test("a step on its For each item's model shows that in place of the vendor and model", () => {
+      renderNode({
+        vendors: [{ id: 'OPENAI', label: 'OpenAI' }],
+        modelFromItem: true,
+      });
+      expect(screen.getByTestId('agent-maker-model-from-item')).toHaveValue(
+        'Each item’s vendor and model'
+      );
+      expect(screen.getByTestId('agent-maker-model-from-item')).toHaveAttribute(
+        'readonly'
+      );
+      expect(
+        screen.queryByTestId('agent-maker-vendor')
+      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId('agent-maker-model')).not.toBeInTheDocument();
+      expect(screen.getByTestId('agent-maker-thinking')).toBeInTheDocument();
+    });
+
     test('reasoning effort writes thinking_level and clears back to vendor default', () => {
       renderNode();
       fireEvent.change(screen.getByTestId('agent-maker-thinking'), {
