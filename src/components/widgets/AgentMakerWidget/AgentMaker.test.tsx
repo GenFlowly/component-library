@@ -249,20 +249,14 @@ describe('AgentMaker', () => {
     );
   });
 
-  test('full-height toggle expands the card and Escape collapses it', () => {
+  test('the card has no full-page toggle', () => {
     renderMaker();
-    const card = screen.getByTestId('agent-maker');
-    const toggle = screen.getByTestId('agent-maker-toggle-height');
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(card.className).not.toContain('fullHeight');
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(card.className).toContain('fullHeight');
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    expect(card.className).not.toContain('fullHeight');
+    expect(
+      screen.queryByTestId('agent-maker-toggle-height')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /full page/i })
+    ).not.toBeInTheDocument();
   });
 
   test('new-tab link renders only when newTabHref is set', () => {

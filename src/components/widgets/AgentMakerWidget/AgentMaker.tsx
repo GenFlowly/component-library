@@ -123,8 +123,6 @@ export interface AgentMakerStrings {
   modelRequired: string;
   saved: string;
   genericError: string;
-  enterFullHeight: string;
-  exitFullHeight: string;
   openInNewTab: string;
   // Node flavor
   nodeSettingsTitle: string;
@@ -193,8 +191,6 @@ const DEFAULT_STRINGS: AgentMakerStrings = {
   modelRequired: 'Pick a model for the selected vendor (or clear the vendor)',
   saved: 'Agent saved',
   genericError: 'Failed to save agent',
-  enterFullHeight: 'Expand to full page',
-  exitFullHeight: 'Exit full page',
   openInNewTab: 'Open in new tab',
   // Node flavor
   nodeSettingsTitle: 'Node settings',
@@ -1416,18 +1412,6 @@ export default function AgentMaker({
 }: AgentMakerProps) {
   const strings = { ...DEFAULT_STRINGS, ...stringOverrides };
 
-  const [fullHeight, setFullHeight] = useState(false);
-
-  // Escape leaves full-page mode
-  useEffect(() => {
-    if (!fullHeight) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFullHeight(false);
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [fullHeight]);
-
   const title = node
     ? strings.nodeSettingsTitle
     : editing
@@ -1435,30 +1419,12 @@ export default function AgentMaker({
       : strings.titleCreate;
 
   return (
-    <div
-      className={`${styles.formCard} ${fullHeight ? styles.fullHeight : ''} ${className}`}
-      data-testid={testId}
-    >
+    <div className={`${styles.formCard} ${className}`} data-testid={testId}>
       <div className={styles.header}>
         <h4 className={styles.title} data-testid={`${testId}-title`}>
           {title}
         </h4>
         <div className={styles.headerActions}>
-          <button
-            type="button"
-            className={styles.iconBtn}
-            onClick={() => setFullHeight(prev => !prev)}
-            aria-pressed={fullHeight}
-            aria-label={
-              fullHeight ? strings.exitFullHeight : strings.enterFullHeight
-            }
-            title={
-              fullHeight ? strings.exitFullHeight : strings.enterFullHeight
-            }
-            data-testid={`${testId}-toggle-height`}
-          >
-            {fullHeight ? '⤡' : '⤢'}
-          </button>
           {newTabHref && (
             <a
               href={newTabHref}
