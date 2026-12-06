@@ -17,14 +17,12 @@ import { DEFAULT_ROUTE_LABEL } from '../GraphEditorWidget/types';
 import type {
   AgentGraph,
   AgentGraphNode,
-  ConditionOption,
   InstructionOption,
   NodeCatalogEntry,
   NodeTypeInfo,
 } from '../GraphEditorWidget/types';
 import {
   addRoute,
-  applyConditional,
   buildSteps,
   conditionalOf,
   FLOW_NODE_TYPES,
@@ -331,7 +329,6 @@ export interface AgentStepsProps {
   nodeTypes?: NodeTypeInfo[];
   nodeCatalog?: NodeCatalogEntry[];
   instructions?: InstructionOption[];
-  conditionOptions?: ConditionOption[];
   vendors?: { id: string; label: string }[];
   getModelsForVendor?: (vendor: string) => Promise<string[]>;
   /** What "Add a step" offers; defaults to {@link DEFAULT_STEP_CHOICES}. */
@@ -675,7 +672,6 @@ export default function AgentSteps({
   nodeTypes,
   nodeCatalog = [],
   instructions = [],
-  conditionOptions = [],
   vendors,
   getModelsForVendor,
   stepChoices = DEFAULT_STEP_CHOICES,
@@ -1360,13 +1356,8 @@ export default function AgentSteps({
       }))}
       vendors={vendors}
       getModelsForVendor={getModelsForVendor}
-      conditionOptions={conditionOptions}
       onRename={name => change(renameStep(graph, id, name))}
       onConfigChange={config => change(setStepConfig(graph, id, config))}
-      onConditionalChange={(conditional, renames) =>
-        change(applyConditional(graph, id, conditional, renames))
-      }
-      onDeleteNode={() => remove(id)}
       onRequestCreateInstruction={onRequestCreateInstruction}
       showInputTemplate={info?.kind !== 'llm'}
       showName={false}

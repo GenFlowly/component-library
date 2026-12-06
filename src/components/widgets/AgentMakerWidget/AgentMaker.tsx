@@ -1016,141 +1016,151 @@ function NodeFlavor({
         );
       })}
 
-      <section className={styles.section}>
-        <span className={styles.fieldLabel}>
-          {strings.conditionSectionLabel}
-        </span>
-        <label className={styles.checkboxLabel}>
-          <input
-            type="checkbox"
-            checked={conditional !== null}
-            onChange={e => {
-              if (!e.target.checked) {
-                onConditionalChange?.(null);
-                return;
-              }
-              // Seed from the first suggestion when available; arbitrary
-              // keys are legal, so no suggestions is fine too.
-              const first: ConditionOption | undefined = conditionOptions[0];
-              const type = first?.type ?? 'bool';
-              onConditionalChange?.({
-                key: first?.key ?? '',
-                type,
-                routes: defaultRoutesFor(type),
-              });
-            }}
-            data-testid={`${testId}-conditional-toggle`}
-          />
-          {strings.conditionEnable}
-        </label>
-        {conditional && (
-          <>
-            <InputSelectWithHint
-              hint={strings.conditionTypeLabel}
-              value={conditional.type}
-              onChange={changeConditionType}
-              options={[
-                { label: strings.conditionTypeBool, value: 'bool' },
-                { label: strings.conditionTypeListEmpty, value: 'list_empty' },
-                { label: strings.conditionTypeValue, value: 'value' },
-                { label: strings.conditionTypeToolRoute, value: 'tool_route' },
-              ]}
-              data-testid={`${testId}-condition-type`}
+      {onConditionalChange && (
+        <section className={styles.section}>
+          <span className={styles.fieldLabel}>
+            {strings.conditionSectionLabel}
+          </span>
+          <label className={styles.checkboxLabel}>
+            <input
+              type="checkbox"
+              checked={conditional !== null}
+              onChange={e => {
+                if (!e.target.checked) {
+                  onConditionalChange?.(null);
+                  return;
+                }
+                // Seed from the first suggestion when available; arbitrary
+                // keys are legal, so no suggestions is fine too.
+                const first: ConditionOption | undefined = conditionOptions[0];
+                const type = first?.type ?? 'bool';
+                onConditionalChange?.({
+                  key: first?.key ?? '',
+                  type,
+                  routes: defaultRoutesFor(type),
+                });
+              }}
+              data-testid={`${testId}-conditional-toggle`}
             />
+            {strings.conditionEnable}
+          </label>
+          {conditional && (
+            <>
+              <InputSelectWithHint
+                hint={strings.conditionTypeLabel}
+                value={conditional.type}
+                onChange={changeConditionType}
+                options={[
+                  { label: strings.conditionTypeBool, value: 'bool' },
+                  {
+                    label: strings.conditionTypeListEmpty,
+                    value: 'list_empty',
+                  },
+                  { label: strings.conditionTypeValue, value: 'value' },
+                  {
+                    label: strings.conditionTypeToolRoute,
+                    value: 'tool_route',
+                  },
+                ]}
+                data-testid={`${testId}-condition-type`}
+              />
 
-            {/* tool_route inspects tool_calls directly — no condition key. */}
-            {conditional.type !== 'tool_route' && (
-              <label className={styles.fieldLabel}>
-                {strings.conditionPickLabel}
-                <input
-                  className={styles.plainInput}
-                  list={conditionKeyListId}
-                  value={conditional.key}
-                  onChange={e => changeConditionKey(e.target.value)}
-                  data-testid={`${testId}-condition-key`}
-                />
-                <datalist id={conditionKeyListId}>
-                  {conditionOptions.map(option => (
-                    <option key={option.key} value={option.key}>
-                      {option.label}
-                    </option>
-                  ))}
-                </datalist>
-              </label>
-            )}
-
-            {conditional.type === 'value' && (
-              <>
-                <span className={styles.fieldLabel}>
-                  {strings.routeListLabel}
-                </span>
-                {valueRoutes.map((label, index) => (
-                  <div
-                    // Index keys keep focus stable while a label is typed.
-                    // eslint-disable-next-line react/no-array-index-key
-                    key={index}
-                    className={styles.routeRow}
-                  >
-                    <input
-                      className={styles.plainInput}
-                      value={label}
-                      onChange={e => renameRoute(label, e.target.value)}
-                      data-testid={`${testId}-route-${index}`}
-                    />
-                    <button
-                      type="button"
-                      className={styles.iconBtn}
-                      onClick={() => removeRoute(label)}
-                      disabled={conditional.routes.length <= 1}
-                      aria-label={strings.removeRoute}
-                      title={strings.removeRoute}
-                      data-testid={`${testId}-route-${index}-remove`}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <button
-                  type="button"
-                  className={styles.linkButton}
-                  onClick={addRoute}
-                  data-testid={`${testId}-route-add`}
-                >
-                  {strings.addRoute}
-                </button>
-                <label className={styles.checkboxLabel}>
+              {/* tool_route inspects tool_calls directly — no condition key. */}
+              {conditional.type !== 'tool_route' && (
+                <label className={styles.fieldLabel}>
+                  {strings.conditionPickLabel}
                   <input
-                    type="checkbox"
-                    checked={hasDefaultRoute}
-                    onChange={e => toggleDefaultRoute(e.target.checked)}
-                    data-testid={`${testId}-route-default-toggle`}
+                    className={styles.plainInput}
+                    list={conditionKeyListId}
+                    value={conditional.key}
+                    onChange={e => changeConditionKey(e.target.value)}
+                    data-testid={`${testId}-condition-key`}
                   />
-                  {strings.includeDefaultRoute}
+                  <datalist id={conditionKeyListId}>
+                    {conditionOptions.map(option => (
+                      <option key={option.key} value={option.key}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </datalist>
                 </label>
-              </>
-            )}
-          </>
-        )}
-      </section>
+              )}
 
-      <div className={styles.actions}>
-        {onSaveAsPreset && (
-          <PillButton
-            label={strings.saveAsPreset}
-            variant="secondary"
-            onClick={onSaveAsPreset}
-            data-testid={`${testId}-save-preset`}
-          />
-        )}
-        {onDeleteNode && (
-          <PillButton
-            label={strings.deleteNode}
-            variant="danger"
-            onClick={onDeleteNode}
-            data-testid={`${testId}-delete`}
-          />
-        )}
-      </div>
+              {conditional.type === 'value' && (
+                <>
+                  <span className={styles.fieldLabel}>
+                    {strings.routeListLabel}
+                  </span>
+                  {valueRoutes.map((label, index) => (
+                    <div
+                      // Index keys keep focus stable while a label is typed.
+                      // eslint-disable-next-line react/no-array-index-key
+                      key={index}
+                      className={styles.routeRow}
+                    >
+                      <input
+                        className={styles.plainInput}
+                        value={label}
+                        onChange={e => renameRoute(label, e.target.value)}
+                        data-testid={`${testId}-route-${index}`}
+                      />
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        onClick={() => removeRoute(label)}
+                        disabled={conditional.routes.length <= 1}
+                        aria-label={strings.removeRoute}
+                        title={strings.removeRoute}
+                        data-testid={`${testId}-route-${index}-remove`}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  <button
+                    type="button"
+                    className={styles.linkButton}
+                    onClick={addRoute}
+                    data-testid={`${testId}-route-add`}
+                  >
+                    {strings.addRoute}
+                  </button>
+                  <label className={styles.checkboxLabel}>
+                    <input
+                      type="checkbox"
+                      checked={hasDefaultRoute}
+                      onChange={e => toggleDefaultRoute(e.target.checked)}
+                      data-testid={`${testId}-route-default-toggle`}
+                    />
+                    {strings.includeDefaultRoute}
+                  </label>
+                </>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+      {(onSaveAsPreset || onDeleteNode) && (
+        <div className={styles.actions}>
+          {onSaveAsPreset && (
+            <PillButton
+              label={strings.saveAsPreset}
+              variant="secondary"
+              onClick={onSaveAsPreset}
+              data-testid={`${testId}-save-preset`}
+            />
+          )}
+          {onDeleteNode && (
+            <PillButton
+              label={strings.deleteNode}
+              variant="danger"
+              onClick={onDeleteNode}
+              data-testid={`${testId}-delete`}
+            />
+          )}
+        </div>
+      )}
     </>
   );
 }

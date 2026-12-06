@@ -621,6 +621,17 @@ describe('AgentMaker', () => {
       expect(screen.queryByTestId('agent-maker-raw')).not.toBeInTheDocument();
     });
 
+    test('without a routing handler or delete handler, neither shows', () => {
+      renderNode({
+        onConditionalChange: undefined,
+        onDeleteNode: undefined,
+      });
+      expect(screen.queryByText('Conditional routing')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('agent-maker-delete')
+      ).not.toBeInTheDocument();
+    });
+
     test('delete button fires onDeleteNode', () => {
       renderNode();
       fireEvent.click(screen.getByTestId('agent-maker-delete'));

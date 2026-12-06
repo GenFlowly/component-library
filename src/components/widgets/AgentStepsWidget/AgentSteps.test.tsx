@@ -234,6 +234,22 @@ describe('AgentSteps', () => {
     expect(toggle('mem')).toHaveAttribute('aria-expanded', 'true');
   });
 
+  test("a step's settings have no routing or delete button: the trash icon deletes it", () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={agent()} latest={latest} />);
+    for (const id of ['mem', 'agent']) {
+      fireEvent.click(screen.getByTestId(`agent-steps-toggle-${id}`));
+      expect(screen.queryByText('Conditional routing')).not.toBeInTheDocument();
+      expect(screen.queryByText('Delete node')).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('agent-steps-settings-delete')
+      ).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId(`agent-steps-toggle-${id}`));
+    }
+    fireEvent.click(screen.getByTestId('agent-steps-remove-mem'));
+    expect(latest.graph!.nodes.some(n => n.nodeId === 'mem')).toBe(false);
+  });
+
   test('the chevron is the button that opens and closes a step; the header opens it too', () => {
     render(<Harness initial={agent()} latest={{}} />);
     const toggle = screen.getByTestId('agent-steps-toggle-mem');

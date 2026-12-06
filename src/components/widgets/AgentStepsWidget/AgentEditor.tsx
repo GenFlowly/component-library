@@ -785,7 +785,6 @@ export default function AgentEditor({
                 nodeTypes={nodeTypes}
                 nodeCatalog={nodeCatalog}
                 instructions={instructions}
-                conditionOptions={conditionOptions}
                 vendors={vendors}
                 getModelsForVendor={getModelsForVendor}
                 stepChoices={stepChoices}
