@@ -8,6 +8,7 @@ interface NameInputProps {
   onRename: (name: string) => void;
   /** The color of the step that writes the value, as its variable tags show it. */
   color?: string;
+  maxLength?: number;
   'aria-label': string;
   'data-testid'?: string;
 }
@@ -17,6 +18,7 @@ export default function NameInput({
   value,
   onRename,
   color,
+  maxLength,
   'aria-label': ariaLabel,
   'data-testid': testId,
 }: NameInputProps) {
@@ -26,6 +28,7 @@ export default function NameInput({
       className={styles.name}
       style={color ? ({ '--name-color': color } as React.CSSProperties) : {}}
       defaultValue={value}
+      maxLength={maxLength}
       aria-label={ariaLabel}
       onBlur={event => {
         const input = event.currentTarget;

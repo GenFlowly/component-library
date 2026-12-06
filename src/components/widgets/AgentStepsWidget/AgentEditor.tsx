@@ -821,6 +821,7 @@ export default function AgentEditor({
                   ...next,
                   name: d.name,
                   maxIterations: d.maxIterations,
+                  inputName: d.inputName,
                 }))
               }
               onRequestCreateInstruction={onRequestCreateInstruction}

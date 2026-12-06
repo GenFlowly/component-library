@@ -112,10 +112,68 @@ function Harness({
 const edges = (graph: AgentGraph) => JSON.parse(graph.edges);
 
 describe('AgentSteps', () => {
+  test('the person’s message is renamed at Start; the default name stores nothing', () => {
+    const onChange = jest.fn();
+    const { rerender } = render(
+      <AgentSteps graph={agent()} onChange={onChange} />
+    );
+    const name = screen.getByTestId('agent-steps-start-name');
+    fireEvent.change(name, { target: { value: '  User   question ' } });
+    fireEvent.keyDown(name, { key: 'Enter' });
+    fireEvent.blur(name);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    const renamed: AgentGraph = onChange.mock.calls[0][0];
+    expect(renamed.inputName).toBe('User question');
+
+    rerender(<AgentSteps graph={renamed} onChange={onChange} />);
+    const again = screen.getByTestId('agent-steps-start-name');
+    expect(again).toHaveValue('User question');
+    fireEvent.change(again, { target: { value: ' ' } });
+    fireEvent.blur(again);
+    expect(again).toHaveValue('User question');
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(again, { target: { value: 'Prompt' } });
+    fireEvent.blur(again);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    expect('inputName' in onChange.mock.calls[1][0]).toBe(false);
+  });
+
+  test('the person’s message reads the agent’s name wherever a step is offered it', () => {
+    const readableKeys = {
+      agent: [
+        { key: 'original_query', label: 'Prompt', sourceType: 'BUILTIN' },
+        { key: 'current_date', label: 'Today’s date', sourceType: 'BUILTIN' },
+      ],
+    };
+    const graph = { ...agent(), inputName: 'User question' };
+    const { unmount } = render(
+      <AgentSteps
+        graph={graph}
+        onChange={jest.fn()}
+        readableKeys={readableKeys}
+      />
+    );
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
+    fireEvent.click(screen.getByTestId('agent-steps-llm-agent-model-edit'));
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-reads-use-original_query')
+    ).toHaveTextContent('User question');
+    unmount();
+
+    render(<AgentSteps graph={graph} onChange={jest.fn()} readOnly />);
+    expect(screen.getByTestId('agent-steps-start-name')).toHaveTextContent(
+      'User question'
+    );
+    expect(
+      screen.queryByRole('textbox', { name: 'Name of the person’s message' })
+    ).not.toBeInTheDocument();
+  });
+
   test('reads Start, a card per step with its summary, then End', () => {
     render(<AgentSteps graph={agent()} onChange={jest.fn()} />);
     expect(screen.getByText('START')).toBeInTheDocument();
-    expect(screen.getByText('Prompt')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-steps-start-name')).toHaveValue('Prompt');
     expect(screen.getByTestId('agent-steps-summary-mem')).toHaveTextContent(
       '20 core memories · recalls up to 10 related'
     );

@@ -223,6 +223,22 @@ describe('AgentEditor', () => {
     expect(screen.getByTestId('graph-editor-node-new-1')).toBeInTheDocument();
   });
 
+  test('a renamed Start marks the agent changed and saves with its name, from either view', () => {
+    const { onSave } = renderEditor();
+    expect(screen.getByTestId('agent-editor-save')).toBeDisabled();
+    const name = screen.getByTestId('agent-editor-steps-start-name');
+    fireEvent.change(name, { target: { value: 'User question' } });
+    fireEvent.blur(name);
+    expect(screen.getByTestId('agent-editor-save')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('agent-editor-view-graph'));
+    fireEvent.click(screen.getByTestId('agent-editor-view-steps'));
+    expect(screen.getByTestId('agent-editor-steps-start-name')).toHaveValue(
+      'User question'
+    );
+    fireEvent.click(screen.getByTestId('agent-editor-save'));
+    expect(onSave.mock.calls[0][0].inputName).toBe('User question');
+  });
+
   test('Save from Steps sends the same payload the Graph view would', () => {
     const { onSave: stepsSave, unmount } = renderEditor();
     addHumanCheck();

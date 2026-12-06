@@ -185,6 +185,12 @@ describe('round-trip', () => {
     expect(rebuilt.name).toBe(original.name);
     expect(rebuilt.entryPoint).toBe(original.entryPoint);
     expect(rebuilt.maxIterations).toBe(original.maxIterations);
+    expect(rebuilt.inputName).toBeUndefined();
+    expect(
+      editorStateToGraph(
+        graphToEditorState({ ...original, inputName: 'User question' }).state
+      ).inputName
+    ).toBe('User question');
     expect(rebuilt.nodes).toEqual(original.nodes);
     expect(JSON.parse(rebuilt.edges)).toEqual(JSON.parse(original.edges));
     expect(JSON.parse(rebuilt.layout!)).toEqual(JSON.parse(original.layout!));

@@ -75,6 +75,7 @@ import {
   sourceOf,
   variableLabel,
   withRenames,
+  withInputName,
 } from './variables';
 import NameInput from './NameInput';
 import type { HelperLibrary } from './helperLibrary';
@@ -87,6 +88,8 @@ export interface AgentStepsLabels {
   start: string;
   startText: string;
   question: string;
+  /** The Start name's input, where the agent names the person's message. */
+  inputName: string;
   end: string;
   endText: string;
   addStep: string;
@@ -201,6 +204,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   start: 'START',
   startText: 'The person’s message becomes',
   question: 'Prompt',
+  inputName: 'Name of the person’s message',
   end: 'END',
   endText: 'The response goes back to the chat',
   addStep: 'Add a step',
@@ -362,6 +366,19 @@ function fill(
     (out, [key, value]) => out.split(`{${key}}`).join(String(value)),
     template
   );
+}
+
+/** The longest name the person's message takes. */
+const INPUT_NAME_MAX = 40;
+
+/** The agent with the person's message under `name`; the default name stores nothing. */
+function renameInput(
+  graph: AgentGraph,
+  name: string,
+  defaultName: string
+): AgentGraph {
+  const { inputName: _previous, ...rest } = graph;
+  return name === defaultName ? rest : { ...rest, inputName: name };
 }
 
 function count(value: unknown): number {
@@ -721,16 +738,21 @@ export default function AgentSteps({
     change(renameValue(base, from, label));
     renamed(from, key, variableLabel(key, []));
   };
+  const inputName = graph.inputName || labels.question;
+  const keys = useMemo(
+    () => withInputName(readableKeys, graph.inputName),
+    [readableKeys, graph.inputName]
+  );
   /** Every value the check names, for the tags' names and colours. */
   const knownValues = useMemo(() => {
     const all: ReadableKey[] = [];
-    Object.values(readableKeys ?? {}).forEach(values =>
+    Object.values(keys ?? {}).forEach(values =>
       values.forEach(v => {
         if (!all.some(a => a.key === v.key)) all.push(v);
       })
     );
     return all;
-  }, [readableKeys]);
+  }, [keys]);
   const colorOfType = (nodeType: string) =>
     colorForNodeType(nodeType, infoOf(nodeType));
   const stepName = (stepId: string) => nodeById.get(stepId)?.name ?? stepId;
@@ -1056,8 +1078,9 @@ export default function AgentSteps({
                 onUpdate={update}
                 instructions={instructions}
                 settings={stepSettings(id, node, info)}
-                readableKeys={readableKeys}
+                readableKeys={keys}
                 onRenamed={renamed}
+                inputName={graph.inputName}
                 helperLibrary={helperLibrary}
                 stepName={stepName}
                 colorOfType={colorOfType}
@@ -1404,7 +1427,7 @@ export default function AgentSteps({
     const items = Array.isArray(config.items) ? config.items : null;
     const from = typeof config.itemsFrom === 'string' ? config.itemsFrom : '';
     const saves = typeof config.saves === 'string' ? config.saves : '';
-    const lists = (readableKeys?.[id] ?? []).filter(
+    const lists = (keys?.[id] ?? []).filter(
       v => v.sourceType !== BUILTIN_SOURCE && v.key !== 'item'
     );
     const adding = addingItem?.flowId === id ? addingItem : null;
@@ -1996,7 +2019,26 @@ export default function AgentSteps({
         <span className={styles.startPill}>{labels.start}</span>
         <span className={styles.rowText}>
           {labels.startText}{' '}
-          <span className={styles.variableTag}>{labels.question}</span>
+          {readOnly ? (
+            <span
+              className={styles.variableTag}
+              data-testid={`${testId}-start-name`}
+            >
+              {inputName}
+            </span>
+          ) : (
+            <NameInput
+              value={inputName}
+              maxLength={INPUT_NAME_MAX}
+              onRename={name => {
+                const single = name.replace(/\s+/g, ' ');
+                if (single !== inputName)
+                  onChange(renameInput(graph, single, labels.question));
+              }}
+              aria-label={labels.inputName}
+              data-testid={`${testId}-start-name`}
+            />
+          )}
         </span>
       </div>
       {addStep({ at: 'start' }, 'start')}

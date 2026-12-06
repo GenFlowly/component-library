@@ -15,6 +15,8 @@ export interface SpecGraph {
   name: string;
   category?: string | null;
   maxIterations: number;
+  /** The agent's name for the person's message; absent reads "Prompt". */
+  inputName?: string | null;
   entryPoint: string;
   edges: string;
   nodes: { nodeId: string; nodeType: string; name: string; config: string }[];
@@ -58,8 +60,10 @@ export function graphFromSpec(
   current: AgentGraph,
   spec: SpecGraph
 ): AgentGraph {
+  const { inputName: _previous, ...rest } = current;
   return {
-    ...current,
+    ...rest,
+    ...(spec.inputName ? { inputName: spec.inputName } : {}),
     name: spec.name,
     maxIterations: spec.maxIterations,
     entryPoint: spec.entryPoint,

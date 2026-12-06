@@ -23,6 +23,7 @@ import {
   sourceOf,
   variableLabel,
   UNLISTED_RUN_VALUES,
+  INPUT_KEY,
 } from './variables';
 
 export interface TemplateFieldLabels {
@@ -77,8 +78,8 @@ export const DEFAULT_TEMPLATE_FIELD_LABELS: TemplateFieldLabels = {
 };
 
 /** The run's labelled values, for a step the agent check hasn't seen yet. */
-const RUN_VALUES: ReadableKey[] = [
-  { key: 'original_query', label: 'Prompt', sourceType: BUILTIN_SOURCE },
+const runValues = (inputName: string): ReadableKey[] => [
+  { key: INPUT_KEY, label: inputName, sourceType: BUILTIN_SOURCE },
   { key: 'current_date', label: 'Today’s date', sourceType: BUILTIN_SOURCE },
 ];
 
@@ -126,6 +127,8 @@ export interface TemplateFieldProps {
   readable: ReadableKey[] | null;
   /** Values only later steps can read, greyed in the picker. */
   later?: ReadableKey[];
+  /** The agent's name for the person's message, for a step the check hasn't seen. */
+  inputName?: string;
   stepName: (stepId: string) => string;
   colorOfType: (nodeType: string) => string | undefined;
   placeholder?: string;
@@ -151,6 +154,7 @@ export default function TemplateField({
   onChange,
   readable,
   later = [],
+  inputName = 'Prompt',
   stepName,
   colorOfType,
   placeholder,
@@ -159,7 +163,10 @@ export default function TemplateField({
   'data-testid': testId = 'template-field',
 }: TemplateFieldProps): React.ReactElement {
   const labels = { ...DEFAULT_TEMPLATE_FIELD_LABELS, ...labelsProp };
-  const offered = readable ?? RUN_VALUES;
+  const offered = useMemo(
+    () => readable ?? runValues(inputName),
+    [readable, inputName]
+  );
   const known = useMemo(() => [...offered, ...later], [offered, later]);
   const editorRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);

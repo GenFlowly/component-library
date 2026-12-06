@@ -255,6 +255,8 @@ export interface LlmStepSettingsProps {
   readableKeys?: ReadableKeys;
   /** A value this step writes was renamed: `from` is now `to`, shown as `label`. */
   onRenamed?: (from: string, to: string, label: string) => void;
+  /** The agent's name for the person's message. */
+  inputName?: string;
   /** The account's helpers; without it the Helpers switch has no cards. */
   helperLibrary?: HelperLibrary;
   stepName?: (stepId: string) => string;
@@ -280,6 +282,7 @@ export default function LlmStepSettings({
   settings,
   readableKeys,
   onRenamed,
+  inputName,
   helperLibrary,
   stepName = stepId => stepId,
   colorOfType = () => undefined,
@@ -635,6 +638,7 @@ export default function LlmStepSettings({
             onChange={text => setConfig({ input_template: text || undefined })}
             readable={readableKeys?.[id] ?? null}
             later={readableKeys?.[id] ? laterValues(id, readableKeys) : []}
+            inputName={inputName}
             stepName={stepName}
             colorOfType={colorOfType}
             placeholder={labels.readsPlaceholder}

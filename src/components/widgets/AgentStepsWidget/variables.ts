@@ -82,6 +82,23 @@ export function withRenames(
   );
 }
 
+/** The run value that holds the person's message. */
+export const INPUT_KEY = 'original_query';
+
+/** The check's values, with the person's message under the agent's own name. */
+export function withInputName(
+  keys: ReadableKeys | undefined,
+  inputName: string | undefined
+): ReadableKeys | undefined {
+  if (!keys || !inputName) return keys;
+  return Object.fromEntries(
+    Object.entries(keys).map(([id, values]) => [
+      id,
+      values.map(v => (v.key === INPUT_KEY ? { ...v, label: inputName } : v)),
+    ])
+  );
+}
+
 export type TemplatePart =
   { kind: 'text'; text: string } | { kind: 'variable'; key: string };
 

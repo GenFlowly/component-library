@@ -214,6 +214,7 @@ export function graphToEditorState(
       name: graph.name,
       entryPoint: graph.entryPoint,
       maxIterations: graph.maxIterations,
+      inputName: graph.inputName,
       nodes,
       edges,
     },
@@ -288,5 +289,6 @@ export function editorStateToGraph(state: EditorGraphState): AgentGraph {
   };
   if (state.graphId !== undefined) graph.graphId = state.graphId;
   if (state.isDefault !== undefined) graph.isDefault = state.isDefault;
+  if (state.inputName) graph.inputName = state.inputName;
   return graph;
 }

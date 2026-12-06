@@ -38,6 +38,8 @@ export interface AgentGraph {
   /** A nodeId. */
   entryPoint: string;
   maxIterations: number;
+  /** The agent's name for the person's message ({original_query}); unset reads "Prompt". */
+  inputName?: string;
   /** JSON string, see {@link EdgesJson}. */
   edges: string;
   /** JSON string, see {@link LayoutJson}. */
@@ -363,6 +365,7 @@ export interface EditorGraphState {
   /** Empty string when unset (validation error until assigned). */
   entryPoint: string;
   maxIterations: number;
+  inputName?: string;
   /** Includes the permanent END node (type `end`). */
   nodes: EditorFlowNode[];
   edges: EditorFlowEdge[];
