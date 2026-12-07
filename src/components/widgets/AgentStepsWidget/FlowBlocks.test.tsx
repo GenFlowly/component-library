@@ -106,12 +106,12 @@ describe('flow blocks in the Steps view', () => {
       within(block).queryByTestId('agent-steps-settings')
     ).not.toBeInTheDocument();
     expect(screen.queryByText('Node settings')).not.toBeInTheDocument();
-    // "Add a step" inside offers only LLM steps and Memory.
+    // "Add a step" inside offers only LLM Loops and Memory.
     fireEvent.click(screen.getByTestId(`agent-steps-add-in-${flow.nodeId}-0`));
     const menu = screen.getByTestId(`agent-steps-add-in-${flow.nodeId}-0-menu`);
     expect(within(menu).queryByText('Flow')).not.toBeInTheDocument();
     expect(within(menu).queryByText('Human check')).not.toBeInTheDocument();
-    expect(within(menu).getByText('LLM step')).toBeInTheDocument();
+    expect(within(menu).getByText('LLM Loop')).toBeInTheDocument();
   });
 
   test('adding a vendor item adds an object to the items list', async () => {

@@ -121,9 +121,18 @@ describe('AgentEditor', () => {
     ).toHaveAttribute('aria-label', help);
     expect(screen.getByTestId('agent-editor-tools-info-icon')).toHaveAttribute(
       'aria-label',
-      'Tools aren’t a step. Turn them on inside any LLM step.'
+      'Tools aren’t a step. Turn them on inside any LLM Loop.'
     );
     expect(screen.getByTestId('agent-editor-palette-GENERATION')).toBeEnabled();
+    expect(
+      screen.getByTestId('agent-editor-palette-GENERATION')
+    ).toHaveTextContent(/^LLM Loop/);
+    expect(
+      screen.getByTestId('agent-editor-palette-GENERATION-info-icon')
+    ).toHaveAttribute(
+      'aria-label',
+      'Calls the model. When it asks for tools, runs them and calls it again, until it answers (at most Max rounds). Writes the response or values for later steps.'
+    );
     expect(screen.getByTestId('agent-editor-palette-FOR_EACH')).toBeEnabled();
     expect(screen.getByTestId('agent-editor-palette-PARALLEL')).toBeEnabled();
     expect(screen.getByTestId('agent-editor-palette-LOOP')).toBeEnabled();
@@ -311,7 +320,7 @@ describe('AgentEditor', () => {
     const { onSave } = renderEditor();
     fireEvent.click(screen.getByTestId('agent-editor-palette-GENERATION'));
     expect(screen.getByTestId('agent-editor-steps-name-new-1')).toHaveValue(
-      'LLM step'
+      'LLM Loop'
     );
     fireEvent.click(screen.getByTestId('agent-editor-view-graph'));
     fireEvent.click(screen.getByTestId('agent-editor-palette-MEMORY'));

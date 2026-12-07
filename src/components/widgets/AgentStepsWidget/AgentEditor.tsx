@@ -117,7 +117,7 @@ export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
   savedGroup: 'Saved steps',
   flowSoon: 'Coming soon',
   noMatches: 'No steps match.',
-  toolsNote: 'Tools aren’t a step. Turn them on inside any LLM step.',
+  toolsNote: 'Tools aren’t a step. Turn them on inside any LLM Loop.',
   addStepTitle: 'Add at the end, or drag onto the graph',
   addInsideRoute: 'The routes never meet again: add the step inside a route.',
   codeSoonTitle: 'Coming soon',

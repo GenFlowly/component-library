@@ -12,9 +12,9 @@ export interface StepChoice {
 export const DEFAULT_STEP_CHOICES: StepChoice[] = [
   {
     nodeType: 'GENERATION',
-    label: 'LLM step',
+    label: 'LLM Loop',
     description:
-      'One model call. Writes the response or values for later steps.',
+      'Calls the model. When it asks for tools, runs them and calls it again, until it answers (at most Max rounds). Writes the response or values for later steps.',
     group: 'steps',
   },
   {

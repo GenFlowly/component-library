@@ -155,7 +155,7 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   toolsTitle: 'Tools it may call',
   stepToolsTitle: 'Tools this step may call',
   stepToolsNote:
-    'Any LLM step can call tools now. Each step keeps its own tool history.',
+    'Any LLM Loop can call tools. Each one keeps its own tool history.',
   toolsCount: '{on} of {total} on',
   toolsBlockedRoutes:
     'A step that routes by a value can’t call tools. Call them in the step before, or in each route.',
