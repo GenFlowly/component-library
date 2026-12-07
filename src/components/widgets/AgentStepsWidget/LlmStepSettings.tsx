@@ -1,9 +1,15 @@
-import React, { ReactNode, useContext, useEffect, useState } from 'react';
+import React, {
+  ReactNode,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { createPortal } from 'react-dom';
 import styles from './LlmStepSettings.module.scss';
-import Chip from '../../common/Chip/Chip';
 import { Icon } from '../../common/Icon/Icon';
 import InfoTip from '../../common/InfoTip/InfoTip';
+import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelectWithHint';
 import PillButton from '../../common/PillButton/PillButton';
 import Switch from '../../common/Switch/Switch';
 import { ICONS } from '../../../constants/icons';
@@ -63,16 +69,12 @@ import {
 } from './outputContract';
 
 export interface LlmStepLabels extends HelperLabels {
-  modelAndInstruction: string;
+  /** The tab list's accessible name. */
+  tabs: string;
+  tabInstruction: string;
+  tabTools: string;
   noInstruction: string;
   platformDefault: string;
-  vendorDefaultReasoning: string;
-  reasoningNone: string;
-  reasoningLow: string;
-  reasoningMedium: string;
-  reasoningHigh: string;
-  rounds: string;
-  edit: string;
   personaNote: string;
   toolsTitle: string;
   stepToolsTitle: string;
@@ -86,12 +88,15 @@ export interface LlmStepLabels extends HelperLabels {
   creativityCustom: string;
   itemModel: string;
   givesBack: string;
+  givesBackTitle: string;
   givesBackNote: string;
+  answerHasNoFields: string;
   savedAs: string;
   savedAsNote: string;
   reads: string;
+  promptTitle: string;
   readsPlaceholder: string;
-  /** The summary's word for an instruction kept on the step. */
+  /** The digest's word for an instruction kept on the step. */
   inlineInstruction: string;
   history: string;
   historyHint: string;
@@ -136,22 +141,23 @@ export interface LlmStepLabels extends HelperLabels {
   cancel: string;
   copy: string;
   copied: string;
+  digestHistory: string;
+  digestNoTools: string;
+  digestRules: string;
+  digestGivesBack: string;
+  digestSavedAs: string;
+  digestAnswers: string;
 }
 
 export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   ...DEFAULT_HELPER_LABELS,
-  modelAndInstruction: 'Model & instruction',
+  tabs: 'Step settings',
+  tabInstruction: 'Instruction',
+  tabTools: 'Tools',
   noInstruction: 'No instruction',
   platformDefault: 'Platform default',
-  vendorDefaultReasoning: 'Vendor default reasoning',
-  reasoningNone: 'No reasoning',
-  reasoningLow: 'Low reasoning',
-  reasoningMedium: 'Medium reasoning',
-  reasoningHigh: 'High reasoning',
-  rounds: 'up to {count} rounds',
-  edit: 'Edit',
   personaNote:
-    'The instruction is the agent’s persona. The working rules below are sent before it.',
+    'The instruction is the agent’s persona. The working rules under How it works are sent before it.',
   toolsTitle: 'Tools it may call',
   stepToolsTitle: 'Tools this step may call',
   stepToolsNote:
@@ -166,12 +172,15 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   creativityCustom: 'Custom ({value})',
   itemModel: 'Each item’s vendor and model',
   givesBack: 'Response',
+  givesBackTitle: 'What it gives back',
+  answerHasNoFields: 'No fields: the reply is the answer the person sees.',
   givesBackNote:
     'Checked on every run. If a reply doesn’t fit, the step tries once more.',
   savedAs: 'Saved as',
   savedAsNote:
     'Later steps read the reply by this name. Renaming it renames it there too.',
   reads: 'Prompt',
+  promptTitle: 'What this step is given',
   readsPlaceholder: 'What this step is given, e.g. the prompt',
   inlineInstruction: 'Inline instruction',
   history: 'Includes the earlier chat',
@@ -226,6 +235,12 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   cancel: 'Cancel',
   copy: 'Copy',
   copied: 'Copied',
+  digestHistory: 'earlier chat',
+  digestNoTools: 'no tools',
+  digestRules: '{on} of {total} rules',
+  digestGivesBack: 'gives back {fields}',
+  digestSavedAs: 'saved as {name}',
+  digestAnswers: 'answers the person',
 };
 
 /** The web search cap the runtime holds every turn to (Settings → Tools). */
@@ -249,8 +264,11 @@ export interface LlmStepSettingsProps {
   /** A change applied to the agent as it is when it lands (see HelperCards). */
   onUpdate?: (change: (graph: AgentGraph) => AgentGraph) => void;
   instructions?: InstructionOption[];
-  /** The step's full settings form, under "Model & instruction". */
-  settings: ReactNode;
+  /**
+   * The step's instruction and model form, on the Instruction tab. It is
+   * given the Creativity field to place beside the model fields.
+   */
+  settings: (creativity: ReactNode) => ReactNode;
   /** The agent check's values per step; undefined until the agent is saved. */
   readableKeys?: ReadableKeys;
   /** A value this step writes was renamed: `from` is now `to`, shown as `label`. */
@@ -265,6 +283,8 @@ export interface LlmStepSettingsProps {
   'data-testid'?: string;
 }
 
+type StepTab = 'instruction' | 'prompt' | 'tools' | 'response' | 'rules';
+
 const GROUP_LABEL: Record<RuleGroup, keyof LlmStepLabels> = {
   before: 'groupBefore',
   while: 'groupWhile',
@@ -272,7 +292,11 @@ const GROUP_LABEL: Record<RuleGroup, keyof LlmStepLabels> = {
   answer: 'groupAnswer',
 };
 
-/** An LLM step opened in the Steps view: model, tools, working rules and the round cap. */
+/**
+ * An LLM step opened in the Steps view: its settings on tabs (instruction
+ * and model, prompt, tools, response, and the answering step's working
+ * rules), the round cap, and a line that sums up the tabs.
+ */
 export default function LlmStepSettings({
   graph,
   id,
@@ -303,11 +327,10 @@ export default function LlmStepSettings({
   const toolOn = (tool: ToolId) =>
     isToolOn(names, STEP_TOOLS.find(t => t.id === tool) as StepTool);
 
-  const [modelOpen, setModelOpen] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const [rulesOpen, setRulesOpen] = useState(true);
-  const [givesBackOpen, setGivesBackOpen] = useState(true);
-  const [readsOpen, setReadsOpen] = useState(true);
+  const [tab, setTab] = useState<StepTab>('prompt');
+  const tabRefs = useRef<Partial<Record<StepTab, HTMLButtonElement | null>>>(
+    {}
+  );
   const [previewOpen, setPreviewOpen] = useState(false);
   const [sample, setSample] = useState(labels.previewSampleDefault);
   const outputFields: OutputField[] = outputFieldsOf(config);
@@ -365,58 +388,11 @@ export default function LlmStepSettings({
     (typeof preference.model === 'string' && preference.model) ||
     (typeof config.model_override === 'string' && config.model_override) ||
     labels.platformDefault;
-  const reasoning =
-    {
-      none: labels.reasoningNone,
-      low: labels.reasoningLow,
-      medium: labels.reasoningMedium,
-      high: labels.reasoningHigh,
-    }[String(config.thinking_level)] ?? labels.vendorDefaultReasoning;
   const ownPrompt =
     typeof config.system_prompt === 'string' ? config.system_prompt : '';
   const instructionName =
     instructions.find(i => i.instructionId === instructionId)?.name ??
     instructionId;
-  const modelSummary = [
-    instructionId
-      ? instructionName
-      : ownPrompt.trim() && !answering
-        ? labels.inlineInstruction
-        : labels.noInstruction,
-    model,
-    reasoning,
-    ...(loops ? [fill(labels.rounds, { count: rounds })] : []),
-  ].join(' · ');
-
-  const sectionHead = (
-    title: string,
-    open: boolean,
-    toggle: () => void,
-    key: string,
-    aside?: string,
-    info?: string
-  ) => (
-    <button
-      type="button"
-      className={styles.sectionHead}
-      aria-expanded={open}
-      onClick={toggle}
-      data-testid={`${testId}-${key}-toggle`}
-    >
-      <Icon
-        src={ICONS.ALT_ARROW_RIGHT}
-        size={12}
-        className={open ? styles.chevronOpen : styles.chevron}
-      />
-      <span className={styles.sectionTitle}>
-        {title}
-        {info && (
-          <InfoTip text={info} inButton data-testid={`${testId}-${key}-info`} />
-        )}
-      </span>
-      {aside && <span className={styles.sectionAside}>{aside}</span>}
-    </button>
-  );
 
   const onCount = offered.filter(t => isToolOn(names, t)).length;
   const blocked =
@@ -425,6 +401,118 @@ export default function LlmStepSettings({
         ? labels.toolsBlockedRoutes
         : labels.toolsBlockedParallel
       : null;
+  const rulesOnCount = WORKING_RULES.filter(r => isRuleOn(prompt, r.id)).length;
+  const toolsOn = STEP_TOOLS.filter(t => isToolOn(names, t)).map(t => t.name);
+
+  const digest = [
+    instructionId
+      ? instructionName
+      : ownPrompt.trim() && !answering
+        ? labels.inlineInstruction
+        : labels.noInstruction,
+    model,
+    includesHistory(config) ? labels.digestHistory : null,
+    blocked
+      ? null
+      : toolsOn.length > 0
+        ? toolsOn.join(', ')
+        : labels.digestNoTools,
+    answering
+      ? fill(labels.digestRules, {
+          on: rulesOnCount,
+          total: WORKING_RULES.length,
+        })
+      : null,
+    outputFields.length > 0
+      ? fill(labels.digestGivesBack, {
+          fields: outputFields.map(f => f.label).join(', '),
+        })
+      : answering
+        ? labels.digestAnswers
+        : savedAs
+          ? fill(labels.digestSavedAs, {
+              name: variableLabel(savedAs, readableKeys?.[id] ?? []),
+            })
+          : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  const tabs: { id: StepTab; label: string; count?: number }[] = [
+    { id: 'instruction', label: labels.tabInstruction },
+    { id: 'prompt', label: labels.reads },
+    {
+      id: 'tools',
+      label: labels.tabTools,
+      count: blocked ? undefined : onCount,
+    },
+    {
+      id: 'response',
+      label: labels.givesBack,
+      count: outputFields.length || undefined,
+    },
+    ...(answering
+      ? [
+          {
+            id: 'rules' as const,
+            label: labels.howItWorks,
+            count: rulesOnCount,
+          },
+        ]
+      : []),
+  ];
+  const current = tabs.some(t => t.id === tab) ? tab : 'prompt';
+  const selectTab = (next: StepTab) => {
+    setTab(next);
+    tabRefs.current[next]?.focus();
+  };
+  const onTabKey = (e: React.KeyboardEvent) => {
+    const ids = tabs.map(t => t.id);
+    const at = ids.indexOf(current);
+    const next =
+      e.key === 'ArrowRight'
+        ? ids[(at + 1) % ids.length]
+        : e.key === 'ArrowLeft'
+          ? ids[(at - 1 + ids.length) % ids.length]
+          : e.key === 'Home'
+            ? ids[0]
+            : e.key === 'End'
+              ? ids[ids.length - 1]
+              : null;
+    if (!next) return;
+    e.preventDefault();
+    selectTab(next);
+  };
+
+  const creativityField = (
+    <InputSelectWithHint
+      layout="stacked"
+      hint={labels.creativity}
+      info={labels.creativityHint}
+      placeholder={labels.creativityDefault}
+      value={creativity}
+      onChange={value => {
+        const preset = CREATIVITY_PRESETS.find(p => p.id === value);
+        if (preset) setConfig({ temperature: preset.value });
+        else if (value === 'default') setConfig({ temperature: undefined });
+      }}
+      options={[
+        { label: labels.creativityDefault, value: 'default' },
+        ...CREATIVITY_PRESETS.map(p => ({ label: p.label, value: p.id })),
+        ...(creativity === 'custom'
+          ? [
+              {
+                label: fill(labels.creativityCustom, {
+                  value: String(config.temperature),
+                }),
+                value: 'custom',
+              },
+            ]
+          : []),
+      ]}
+      data-testid={`${testId}-creativity`}
+    />
+  );
 
   const searchesRow = (
     <div className={styles.searches}>
@@ -457,8 +545,6 @@ export default function LlmStepSettings({
     </div>
   );
 
-  const rulesOnCount = WORKING_RULES.filter(r => isRuleOn(prompt, r.id)).length;
-
   const rulesText = (
     <WorkingRulesText
       prompt={prompt}
@@ -480,7 +566,6 @@ export default function LlmStepSettings({
     sample,
     today: new Date().toISOString().slice(0, 10),
   });
-  const toolsOn = STEP_TOOLS.filter(t => isToolOn(names, t)).map(t => t.name);
   const previewPanel = (
     <div className={styles.preview} data-testid={`${testId}-preview`}>
       <label className={styles.previewSample}>
@@ -549,372 +634,311 @@ export default function LlmStepSettings({
     </div>
   );
 
-  return (
-    <div className={styles.settings} data-testid={testId}>
-      <div className={styles.section}>
-        {sectionHead(
-          labels.modelAndInstruction,
-          modelOpen,
-          () => setModelOpen(o => !o),
-          'model',
-          undefined,
-          answering ? labels.personaNote : undefined
-        )}
-        {modelOpen ? (
-          <div className={styles.modelBody}>{settings}</div>
-        ) : (
-          <div className={styles.summaryBox}>
-            <span
-              className={styles.summaryText}
-              data-testid={`${testId}-model-summary`}
-            >
-              {modelSummary}
-            </span>
-            <button
-              type="button"
-              className={styles.link}
-              onClick={() => setModelOpen(true)}
-              data-testid={`${testId}-model-edit`}
-            >
-              {labels.edit}
-            </button>
-          </div>
-        )}
-        <label className={styles.creativity}>
-          <span className={styles.creativityText}>
-            <span className={styles.fieldLabel}>
-              {labels.creativity}
-              <InfoTip
-                text={labels.creativityHint}
-                data-testid={`${testId}-creativity-info`}
-              />
-            </span>
-          </span>
-          <select
-            className={styles.select}
-            value={creativity}
-            onChange={e => {
-              const preset = CREATIVITY_PRESETS.find(
-                p => p.id === e.target.value
-              );
-              if (preset) setConfig({ temperature: preset.value });
-              else if (e.target.value === 'default') {
-                setConfig({ temperature: undefined });
-              }
-            }}
-            data-testid={`${testId}-creativity`}
-          >
-            <option value="default">{labels.creativityDefault}</option>
-            {CREATIVITY_PRESETS.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-            {creativity === 'custom' && (
-              <option value="custom">
-                {fill(labels.creativityCustom, {
-                  value: String(config.temperature),
-                })}
-              </option>
-            )}
-          </select>
-        </label>
-      </div>
+  const instructionPane = (
+    <>
+      {answering && <span className={styles.hint}>{labels.personaNote}</span>}
+      {settings(creativityField)}
+    </>
+  );
 
-      <div className={styles.section}>
-        {sectionHead(
-          labels.reads,
-          readsOpen,
-          () => setReadsOpen(o => !o),
-          'reads'
-        )}
-        {readsOpen && (
-          <TemplateField
-            value={
-              typeof config.input_template === 'string'
-                ? config.input_template
-                : ''
-            }
-            onChange={text => setConfig({ input_template: text || undefined })}
-            readable={readableKeys?.[id] ?? null}
-            later={readableKeys?.[id] ? laterValues(id, readableKeys) : []}
-            inputName={inputName}
-            stepName={stepName}
-            colorOfType={colorOfType}
-            placeholder={labels.readsPlaceholder}
-            aria-label={labels.reads}
-            data-testid={`${testId}-reads`}
+  const promptPane = (
+    <>
+      <TemplateField
+        value={
+          typeof config.input_template === 'string' ? config.input_template : ''
+        }
+        onChange={text => setConfig({ input_template: text || undefined })}
+        readable={readableKeys?.[id] ?? null}
+        later={readableKeys?.[id] ? laterValues(id, readableKeys) : []}
+        inputName={inputName}
+        stepName={stepName}
+        colorOfType={colorOfType}
+        label={labels.promptTitle}
+        placeholder={labels.readsPlaceholder}
+        aria-label={labels.reads}
+        data-testid={`${testId}-reads`}
+      />
+      <div className={styles.row}>
+        <Switch
+          checked={includesHistory(config)}
+          onChange={on =>
+            setConfig({ include_conversation_history: on ? undefined : false })
+          }
+          label={labels.history}
+          data-testid={`${testId}-history`}
+        />
+        <span className={styles.fieldLabel}>
+          {labels.history}
+          <InfoTip
+            text={labels.historyHint}
+            data-testid={`${testId}-history-info`}
           />
+        </span>
+        <span className={styles.spacer} />
+        <button
+          type="button"
+          className={styles.link}
+          aria-expanded={previewOpen}
+          onClick={() => setPreviewOpen(o => !o)}
+          data-testid={`${testId}-preview-toggle`}
+        >
+          {previewOpen ? labels.hideWhatsSent : labels.seeWhatsSent}
+        </button>
+      </div>
+      {previewOpen && previewPanel}
+    </>
+  );
+
+  const toolsPane = (
+    <>
+      <div className={styles.paneHead}>
+        <span className={styles.fieldLabel}>
+          {answering ? labels.toolsTitle : labels.stepToolsTitle}
+        </span>
+        {!blocked && !answering && (
+          <span className={styles.hint}>{labels.stepToolsNote}</span>
         )}
-        {readsOpen && (
-          <>
-            <div className={styles.creativity}>
-              <span className={styles.creativityText}>
-                <span className={styles.fieldLabel}>
-                  {labels.history}
-                  <InfoTip
-                    text={labels.historyHint}
-                    data-testid={`${testId}-history-info`}
-                  />
-                </span>
-              </span>
-              <Switch
-                checked={includesHistory(config)}
-                onChange={on =>
-                  setConfig({
-                    include_conversation_history: on ? undefined : false,
-                  })
-                }
-                label={labels.history}
-                data-testid={`${testId}-history`}
-              />
-            </div>
-            <button
-              type="button"
-              className={`${styles.link} ${styles.previewToggle}`}
-              aria-expanded={previewOpen}
-              onClick={() => setPreviewOpen(o => !o)}
-              data-testid={`${testId}-preview-toggle`}
-            >
-              {previewOpen ? labels.hideWhatsSent : labels.seeWhatsSent}
-            </button>
-            {previewOpen && previewPanel}
-          </>
+        <span className={styles.spacer} />
+        {!blocked && (
+          <span className={styles.aside} data-testid={`${testId}-tools-count`}>
+            {fill(labels.toolsCount, { on: onCount, total: offered.length })}
+          </span>
         )}
       </div>
-
-      <div className={styles.section}>
-        {sectionHead(
-          answering ? labels.toolsTitle : labels.stepToolsTitle,
-          toolsOpen,
-          () => setToolsOpen(o => !o),
-          'tools',
-          blocked
-            ? undefined
-            : fill(labels.toolsCount, { on: onCount, total: offered.length }),
-          blocked || answering ? undefined : labels.stepToolsNote
-        )}
-        {blocked ? (
-          <span className={styles.hint} data-testid={`${testId}-tools-blocked`}>
-            {blocked}
-          </span>
-        ) : toolsOpen ? (
-          <div className={styles.toolRows}>
-            {offered.map(tool => {
-              const on = isToolOn(names, tool);
-              return (
-                <div key={tool.id} className={styles.toolRow}>
-                  <div className={styles.toolLine}>
-                    <span className={styles.toolText}>
-                      <span className={styles.toolHead}>
-                        <span className={styles.toolLabel}>
-                          {tool.label}
-                          <InfoTip
-                            text={tool.meaning}
-                            data-testid={`${testId}-tool-${tool.id}-info`}
-                          />
-                        </span>
-                        <code className={styles.toolCode}>
-                          {tool.names.join(' · ')}
-                        </code>
+      {blocked ? (
+        <span className={styles.hint} data-testid={`${testId}-tools-blocked`}>
+          {blocked}
+        </span>
+      ) : (
+        <div className={styles.toolRows}>
+          {offered.map(tool => {
+            const on = isToolOn(names, tool);
+            return (
+              <div key={tool.id} className={styles.toolRow}>
+                <div className={styles.toolLine}>
+                  <span className={styles.toolText}>
+                    <span className={styles.toolHead}>
+                      <span className={styles.toolLabel}>
+                        {tool.label}
+                        <InfoTip
+                          text={tool.meaning}
+                          data-testid={`${testId}-tool-${tool.id}-info`}
+                        />
                       </span>
+                      <code className={styles.toolCode}>
+                        {tool.names.join(' · ')}
+                      </code>
                     </span>
-                    <Switch
-                      checked={on}
-                      onChange={value => toggleTool(tool, value)}
-                      label={tool.label}
-                      data-testid={`${testId}-tool-${tool.id}`}
-                    />
-                  </div>
-                  {tool.id === 'web' && on && searchesRow}
-                  {tool.id === 'helpers' && on && helperLibrary && (
-                    <HelperCards
-                      graph={graph}
-                      id={id}
-                      onChange={onChange}
-                      onUpdate={onUpdate}
-                      library={helperLibrary}
-                      instructions={instructions}
-                      labels={labels}
-                      data-testid={`${testId}-helpers`}
-                    />
-                  )}
+                  </span>
+                  <Switch
+                    checked={on}
+                    onChange={value => toggleTool(tool, value)}
+                    label={tool.label}
+                    data-testid={`${testId}-tool-${tool.id}`}
+                  />
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className={styles.toolChips}>
-            {offered.map(tool => {
-              const on = isToolOn(names, tool);
-              return (
-                <Chip
-                  key={tool.id}
-                  label={on ? `✓ ${tool.chip}` : tool.chip}
-                  selected={on}
-                  onClick={() => toggleTool(tool, !on)}
-                  data-testid={`${testId}-tool-chip-${tool.id}`}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
-
-      <div className={styles.section}>
-        {sectionHead(
-          labels.givesBack,
-          givesBackOpen,
-          () => setGivesBackOpen(o => !o),
-          'output',
-          undefined,
-          labels.givesBackNote
-        )}
-        {givesBackOpen && savedAs && (
-          <div className={styles.savedAs}>
-            <span className={styles.fieldLabel}>
-              {labels.savedAs}
-              <InfoTip
-                text={labels.savedAsNote}
-                data-testid={`${testId}-saved-as-info`}
-              />
-            </span>
-            <NameInput
-              value={variableLabel(savedAs, readableKeys?.[id] ?? [])}
-              onRename={name => {
-                const key = renamedKey(graph, savedAs, name);
-                if (key === savedAs) return;
-                onChange(renameValue(graph, savedAs, name));
-                onRenamed?.(savedAs, key, variableLabel(key, []));
-              }}
-              color={colorOfType(node?.nodeType ?? '')}
-              aria-label={labels.savedAs}
-              data-testid={`${testId}-saved-as`}
-            />
-          </div>
-        )}
-        {givesBackOpen && (
-          <OutputFieldsEditor
-            fields={outputFields}
-            onChange={setOutputFields}
-            taken={Array.from(keysInUse(graph)).filter(
-              k => !outputFields.some(f => f.key === k)
-            )}
-            data-testid={`${testId}-output`}
-          />
-        )}
-      </div>
-
-      {answering && (
-        <div className={styles.section}>
-          {sectionHead(
-            labels.howItWorks,
-            rulesOpen,
-            () => setRulesOpen(o => !o),
-            'rules',
-            undefined,
-            labels.howItWorksIntro
-          )}
-          {rulesOpen && (
-            <>
-              <div className={styles.ruleGroups}>
-                {RULE_COLUMNS.map(column => (
-                  <div key={column.join()} className={styles.ruleColumn}>
-                    {column.map(group => (
-                      <div key={group} className={styles.ruleGroup}>
-                        <div className={styles.groupTitle}>
-                          {labels[GROUP_LABEL[group]]}
-                        </div>
-                        {WORKING_RULES.filter(r => r.group === group).map(
-                          rule => {
-                            const tool = STEP_TOOLS.find(
-                              t => t.id === rule.needs
-                            );
-                            const available = !rule.needs || toolOn(rule.needs);
-                            return (
-                              <div
-                                key={rule.id}
-                                className={`${styles.ruleRow} ${
-                                  hovered === rule.id
-                                    ? styles.ruleRowHovered
-                                    : ''
-                                }`}
-                                onMouseEnter={() => setHovered(rule.id)}
-                                onMouseLeave={() => setHovered(null)}
-                                onFocus={() => setHovered(rule.id)}
-                                onBlur={() => setHovered(null)}
-                                data-testid={`${testId}-rule-row-${rule.id}`}
-                              >
-                                <span className={styles.ruleText}>
-                                  <span className={styles.ruleLabel}>
-                                    {rule.label}
-                                    {tool && (
-                                      <InfoTip
-                                        text={fill(
-                                          available
-                                            ? labels.usesTool
-                                            : labels.needsTool,
-                                          { tool: tool.name }
-                                        )}
-                                        data-testid={`${testId}-rule-${rule.id}-info`}
-                                      />
-                                    )}
-                                  </span>
-                                </span>
-                                <Switch
-                                  checked={
-                                    available && isRuleOn(prompt, rule.id)
-                                  }
-                                  disabled={!available}
-                                  onChange={on =>
-                                    setPrompt(setRule(prompt, rule.id, on))
-                                  }
-                                  label={rule.label}
-                                  data-testid={`${testId}-rule-${rule.id}`}
-                                />
-                              </div>
-                            );
-                          }
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ))}
+                {tool.id === 'web' && on && searchesRow}
+                {tool.id === 'helpers' && on && helperLibrary && (
+                  <HelperCards
+                    graph={graph}
+                    id={id}
+                    onChange={onChange}
+                    onUpdate={onUpdate}
+                    library={helperLibrary}
+                    instructions={instructions}
+                    labels={labels}
+                    data-testid={`${testId}-helpers`}
+                  />
+                )}
               </div>
-              <div className={styles.rulesFooter}>
-                <button
-                  type="button"
-                  className={styles.link}
-                  aria-expanded={showText}
-                  onClick={() => setShowText(s => !s)}
-                  data-testid={`${testId}-view-text`}
-                >
-                  {showText ? labels.hideText : labels.viewAsText}
-                </button>
-                <button
-                  type="button"
-                  className={styles.link}
-                  onClick={() => setPrompt(recommendedRules(prompt, toolOn))}
-                  data-testid={`${testId}-reset-rules`}
-                >
-                  {labels.resetRules}
-                </button>
-                <span className={styles.spacer} />
-                <span
-                  className={styles.sectionAside}
-                  data-testid={`${testId}-rules-count`}
-                >
-                  {fill(labels.rulesCount, {
-                    on: rulesOnCount,
-                    total: WORKING_RULES.length,
-                  })}
-                </span>
-              </div>
-              {showText && (dock ? createPortal(rulesText, dock) : rulesText)}
-            </>
-          )}
+            );
+          })}
         </div>
       )}
+    </>
+  );
+
+  const responsePane = (
+    <>
+      <div className={styles.paneHead}>
+        <span className={styles.fieldLabel}>{labels.givesBackTitle}</span>
+        <span className={styles.hint}>{labels.givesBackNote}</span>
+      </div>
+      {answering && outputFields.length === 0 && (
+        <span className={styles.hint} data-testid={`${testId}-answer-note`}>
+          {labels.answerHasNoFields}
+        </span>
+      )}
+      {savedAs && (
+        <div className={styles.row}>
+          <span className={styles.fieldLabel}>
+            {labels.savedAs}
+            <InfoTip
+              text={labels.savedAsNote}
+              data-testid={`${testId}-saved-as-info`}
+            />
+          </span>
+          <NameInput
+            value={variableLabel(savedAs, readableKeys?.[id] ?? [])}
+            onRename={name => {
+              const key = renamedKey(graph, savedAs, name);
+              if (key === savedAs) return;
+              onChange(renameValue(graph, savedAs, name));
+              onRenamed?.(savedAs, key, variableLabel(key, []));
+            }}
+            color={colorOfType(node?.nodeType ?? '')}
+            aria-label={labels.savedAs}
+            data-testid={`${testId}-saved-as`}
+          />
+        </div>
+      )}
+      <OutputFieldsEditor
+        fields={outputFields}
+        onChange={setOutputFields}
+        taken={Array.from(keysInUse(graph)).filter(
+          k => !outputFields.some(f => f.key === k)
+        )}
+        data-testid={`${testId}-output`}
+      />
+    </>
+  );
+
+  const rulesPane = (
+    <>
+      <span className={styles.hint}>{labels.howItWorksIntro}</span>
+      <div className={styles.ruleGroups}>
+        {RULE_COLUMNS.map(column => (
+          <div key={column.join()} className={styles.ruleColumn}>
+            {column.map(group => (
+              <div key={group} className={styles.ruleGroup}>
+                <div className={styles.groupTitle}>
+                  {labels[GROUP_LABEL[group]]}
+                </div>
+                {WORKING_RULES.filter(r => r.group === group).map(rule => {
+                  const tool = STEP_TOOLS.find(t => t.id === rule.needs);
+                  const available = !rule.needs || toolOn(rule.needs);
+                  return (
+                    <div
+                      key={rule.id}
+                      className={`${styles.ruleRow} ${
+                        hovered === rule.id ? styles.ruleRowHovered : ''
+                      }`}
+                      onMouseEnter={() => setHovered(rule.id)}
+                      onMouseLeave={() => setHovered(null)}
+                      onFocus={() => setHovered(rule.id)}
+                      onBlur={() => setHovered(null)}
+                      data-testid={`${testId}-rule-row-${rule.id}`}
+                    >
+                      <span className={styles.ruleText}>
+                        <span className={styles.ruleLabel}>
+                          {rule.label}
+                          {tool && (
+                            <InfoTip
+                              text={fill(
+                                available ? labels.usesTool : labels.needsTool,
+                                { tool: tool.name }
+                              )}
+                              data-testid={`${testId}-rule-${rule.id}-info`}
+                            />
+                          )}
+                        </span>
+                      </span>
+                      <Switch
+                        checked={available && isRuleOn(prompt, rule.id)}
+                        disabled={!available}
+                        onChange={on => setPrompt(setRule(prompt, rule.id, on))}
+                        label={rule.label}
+                        data-testid={`${testId}-rule-${rule.id}`}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className={styles.rulesFooter}>
+        <button
+          type="button"
+          className={styles.link}
+          aria-expanded={showText}
+          onClick={() => setShowText(s => !s)}
+          data-testid={`${testId}-view-text`}
+        >
+          {showText ? labels.hideText : labels.viewAsText}
+        </button>
+        <button
+          type="button"
+          className={styles.link}
+          onClick={() => setPrompt(recommendedRules(prompt, toolOn))}
+          data-testid={`${testId}-reset-rules`}
+        >
+          {labels.resetRules}
+        </button>
+        <span className={styles.spacer} />
+        <span className={styles.aside} data-testid={`${testId}-rules-count`}>
+          {fill(labels.rulesCount, {
+            on: rulesOnCount,
+            total: WORKING_RULES.length,
+          })}
+        </span>
+      </div>
+      {showText && !dock && rulesText}
+    </>
+  );
+
+  const panes: Record<StepTab, ReactNode> = {
+    instruction: instructionPane,
+    prompt: promptPane,
+    tools: toolsPane,
+    response: responsePane,
+    rules: rulesPane,
+  };
+
+  return (
+    <div className={styles.settings} data-testid={testId}>
+      <div
+        className={styles.tabs}
+        role="tablist"
+        aria-label={labels.tabs}
+        onKeyDown={onTabKey}
+      >
+        {tabs.map(t => (
+          <button
+            key={t.id}
+            ref={el => {
+              tabRefs.current[t.id] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`${testId}-tab-${t.id}`}
+            aria-selected={current === t.id}
+            aria-controls={`${testId}-panel`}
+            tabIndex={current === t.id ? 0 : -1}
+            className={`${styles.tab} ${current === t.id ? styles.tabOn : ''}`}
+            onClick={() => selectTab(t.id)}
+            data-testid={`${testId}-tab-${t.id}`}
+          >
+            {t.label}
+            {t.count !== undefined && (
+              <span className={styles.tabCount}>{t.count}</span>
+            )}
+          </button>
+        ))}
+      </div>
+
+      <div
+        className={styles.panel}
+        role="tabpanel"
+        id={`${testId}-panel`}
+        aria-labelledby={`${testId}-tab-${current}`}
+        data-testid={`${testId}-panel-${current}`}
+      >
+        {panes[current]}
+      </div>
+
+      {answering && showText && dock && createPortal(rulesText, dock)}
 
       {loops && (
         <div className={styles.loopBox} data-testid={`${testId}-loop`}>
@@ -931,6 +955,10 @@ export default function LlmStepSettings({
           </span>
         </div>
       )}
+
+      <div className={styles.digest} data-testid={`${testId}-digest`}>
+        {digest}
+      </div>
     </div>
   );
 }

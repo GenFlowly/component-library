@@ -115,9 +115,20 @@ const configOf = (graph: AgentGraph | undefined, id: string) =>
 const promptOf = (graph: AgentGraph | undefined) =>
   configOf(graph, 'agent').harness_prompt as string;
 
-function openAgent(latest: { graph?: AgentGraph }, initial = agent()) {
+type Tab = 'instruction' | 'prompt' | 'tools' | 'response' | 'rules';
+
+/** Opens a step's tab in the Steps view (`prefix` is the AgentSteps test id). */
+const openTab = (step: string, tab: Tab, prefix = 'agent-steps') =>
+  fireEvent.click(screen.getByTestId(`${prefix}-llm-${step}-tab-${tab}`));
+
+function openAgent(
+  latest: { graph?: AgentGraph },
+  initial = agent(),
+  tab?: Tab
+) {
   render(<Harness initial={initial} latest={latest} />);
   fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
+  if (tab) openTab('agent', tab);
 }
 
 /** The saved text "View as text" shows: everything but the struck rules and the runtime line. */
@@ -130,48 +141,88 @@ function shownText(): string {
 }
 
 describe('LLM step settings', () => {
-  test('the answering step opens on its model summary, tool chips, How it works and the loop box', () => {
+  test('the answering step opens on Prompt, with counts on its tabs, the loop box and a digest', () => {
     const latest: { graph?: AgentGraph } = {};
     openAgent(latest);
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map(t => t.textContent)).toEqual([
+      'Instruction',
+      'Prompt',
+      'Tools4',
+      'Response',
+      'How it works9',
+    ]);
     expect(
-      screen.getByTestId('agent-steps-llm-agent-model-summary')
-    ).toHaveTextContent(
-      'No instruction · Platform default · Vendor default reasoning · up to 40 rounds'
-    );
-    expect(screen.getByText('Tools it may call')).toBeInTheDocument();
-    expect(screen.getByText('4 of 8 on')).toBeInTheDocument();
+      screen.getByTestId('agent-steps-llm-agent-tab-prompt')
+    ).toHaveAttribute('aria-selected', 'true');
     expect(
-      screen.getByTestId('agent-steps-llm-agent-tool-chip-knowledge')
-    ).toHaveTextContent('✓ Knowledge');
-    expect(
-      screen.getByTestId('agent-steps-llm-agent-tool-chip-helpers')
-    ).toHaveTextContent('Helpers');
-    expect(
-      screen.getByTestId('agent-steps-llm-agent-rules-count')
-    ).toHaveTextContent('9 of 10 rules on');
+      screen.getByTestId('agent-steps-llm-agent-panel-prompt')
+    ).toHaveAttribute('aria-labelledby', 'agent-steps-llm-agent-tab-prompt');
     expect(screen.getByTestId('agent-steps-llm-agent-loop')).toHaveTextContent(
       'Calls tools while the model asks for them, then answers · up to 40 rounds'
+    );
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-digest')
+    ).toHaveTextContent(
+      'No instruction · Platform default · earlier chat · Knowledge search, Web search, Todos, Files · 9 of 10 rules · answers the person'
     );
     expect(screen.getByTestId('agent-steps-summary-agent')).toHaveTextContent(
       'Platform default · 4 tools · 9 rules · up to 40 rounds'
     );
 
-    fireEvent.click(screen.getByTestId('agent-steps-llm-agent-model-edit'));
+    openTab('agent', 'tools');
+    expect(screen.getByText('Tools it may call')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-tools-count')
+    ).toHaveTextContent('4 of 8 on');
+    expect(
+      screen.queryByTestId('agent-steps-llm-agent-panel-prompt')
+    ).not.toBeInTheDocument();
+
+    openTab('agent', 'rules');
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-rules-count')
+    ).toHaveTextContent('9 of 10 rules on');
+
+    openTab('agent', 'instruction');
     expect(screen.getByTestId('agent-steps-name-agent')).toHaveValue('Agent');
     expect(
       screen.queryByTestId('agent-steps-settings-name')
     ).not.toBeInTheDocument();
-    const persona =
-      'The instruction is the agent’s persona. The working rules below are sent before it.';
-    expect(screen.queryByText(persona)).not.toBeInTheDocument();
     expect(
-      screen.getByTestId('agent-steps-llm-agent-model-info-icon')
-    ).toHaveAttribute('aria-label', persona);
+      screen.getByText(
+        'The instruction is the agent’s persona. The working rules under How it works are sent before it.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  test('arrow keys, Home and End move between the tabs', () => {
+    openAgent({});
+    const prompt = screen.getByTestId('agent-steps-llm-agent-tab-prompt');
+    prompt.focus();
+    fireEvent.keyDown(prompt, { key: 'ArrowRight' });
+    const tools = screen.getByTestId('agent-steps-llm-agent-tab-tools');
+    expect(tools).toHaveAttribute('aria-selected', 'true');
+    expect(tools).toHaveFocus();
+    expect(tools).toHaveAttribute('tabIndex', '0');
+    expect(prompt).toHaveAttribute('tabIndex', '-1');
+    fireEvent.keyDown(tools, { key: 'End' });
+    expect(screen.getByTestId('agent-steps-llm-agent-tab-rules')).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-tab-instruction')
+    ).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    expect(screen.getByTestId('agent-steps-llm-agent-tab-rules')).toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Home' });
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-panel-instruction')
+    ).toBeInTheDocument();
   });
 
   test('turning a switch on or off changes harness_prompt by exactly one sentence', () => {
     const latest: { graph?: AgentGraph } = {};
-    openAgent(latest);
+    openAgent(latest, agent(), 'rules');
     fireEvent.click(screen.getByTestId('agent-steps-llm-agent-rule-cite'));
     const off = promptOf(latest.graph);
     expect(off).toBe(RULES.replace(` ${sentence('cite')}`, ''));
@@ -187,11 +238,11 @@ describe('LLM step settings', () => {
 
   test('a rule that needs web search is disabled while web search is off', () => {
     const latest: { graph?: AgentGraph } = {};
-    openAgent(latest);
-    fireEvent.click(screen.getByTestId('agent-steps-llm-agent-tools-toggle'));
+    openAgent(latest, agent(), 'tools');
     fireEvent.click(screen.getByTestId('agent-steps-llm-agent-tool-web'));
 
     expect(configOf(latest.graph, 'tools').tools).not.toContain('web_search');
+    openTab('agent', 'rules');
     const rule = screen.getByTestId('agent-steps-llm-agent-rule-web');
     expect(rule).toBeDisabled();
     expect(rule).toHaveAttribute('aria-checked', 'false');
@@ -203,20 +254,23 @@ describe('LLM step settings', () => {
     // Its sentence went with the tool.
     expect(promptOf(latest.graph)).not.toContain(sentence('web'));
 
+    openTab('agent', 'tools');
     fireEvent.click(screen.getByTestId('agent-steps-llm-agent-tool-web'));
-    expect(rule).toBeEnabled();
+    openTab('agent', 'rules');
+    const ruleAgain = screen.getByTestId('agent-steps-llm-agent-rule-web');
+    expect(ruleAgain).toBeEnabled();
     expect(
       within(
         screen.getByTestId('agent-steps-llm-agent-rule-row-web')
       ).getByLabelText('Uses Web search')
     ).toBeInTheDocument();
-    fireEvent.click(rule);
+    fireEvent.click(ruleAgain);
     expect(promptOf(latest.graph)).toBe(RULES);
   });
 
   test('"View as text" shows the saved harness_prompt, strikes the off rules and marks the hovered one', () => {
     const latest: { graph?: AgentGraph } = {};
-    openAgent(latest);
+    openAgent(latest, agent(), 'rules');
     fireEvent.click(screen.getByTestId('agent-steps-llm-agent-view-text'));
     expect(shownText()).toBe(RULES);
     const body = screen.getByTestId('agent-steps-llm-agent-rules-text-body');
@@ -244,7 +298,7 @@ describe('LLM step settings', () => {
 
   test('a custom rule is kept as typed, and Reset to recommended leaves it', () => {
     const latest: { graph?: AgentGraph } = {};
-    openAgent(latest);
+    openAgent(latest, agent(), 'rules');
     fireEvent.click(screen.getByTestId('agent-steps-llm-agent-view-text'));
     fireEvent.click(
       screen.getByTestId('agent-steps-llm-agent-rules-text-custom')
@@ -272,17 +326,28 @@ describe('LLM step settings', () => {
     const latest: { graph?: AgentGraph } = {};
     render(<Harness initial={agent()} latest={latest} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+    expect(
+      screen.queryByTestId('agent-steps-llm-classify-tab-rules')
+    ).not.toBeInTheDocument();
+    openTab('classify', 'tools');
     expect(screen.getByText('Tools this step may call')).toBeInTheDocument();
-    expect(screen.queryByText('How it works')).not.toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Any LLM Loop can call tools. Each one keeps its own tool history.'
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-tab-tools')
+    ).toHaveTextContent('Tools0');
     fireEvent.click(
-      screen.getByTestId('agent-steps-llm-classify-tool-chip-similarity')
+      screen.getByTestId('agent-steps-llm-classify-tool-similarity')
     );
     expect(configOf(latest.graph, 'classify').tools).toEqual(['similarity']);
     expect(configOf(latest.graph, 'tools')).toEqual(configOf(agent(), 'tools'));
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-tab-tools')
+    ).toHaveTextContent('Tools1');
 
-    fireEvent.click(
-      screen.getByTestId('agent-steps-llm-classify-tools-toggle')
-    );
     fireEvent.click(screen.getByTestId('agent-steps-llm-classify-tool-web'));
     expect(configOf(latest.graph, 'classify').tools).toEqual([
       'similarity',
@@ -314,8 +379,15 @@ describe('LLM step settings', () => {
     render(<AgentSteps graph={graph} onChange={jest.fn()} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
     expect(
+      screen.getByTestId('agent-steps-llm-classify-tab-tools')
+    ).toHaveTextContent(/^Tools$/);
+    openTab('classify', 'tools');
+    expect(
       screen.getByTestId('agent-steps-llm-classify-tools-blocked')
     ).toHaveTextContent('A step that routes by a value can’t call tools.');
+    expect(
+      screen.queryByTestId('agent-steps-llm-classify-tools-count')
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -335,6 +407,7 @@ describe('the editor', () => {
 
     const dock = screen.getByTestId('agent-editor-dock');
     expect(dock).toBeEmptyDOMElement();
+    openTab('agent', 'rules', 'agent-editor-steps');
     fireEvent.click(
       screen.getByTestId('agent-editor-steps-llm-agent-view-text')
     );
@@ -344,12 +417,18 @@ describe('the editor', () => {
     expect(
       within(dock).getByText(/This is round n of 12\./)
     ).toBeInTheDocument();
+    // The text stays docked while another tab is open.
+    openTab('agent', 'tools', 'agent-editor-steps');
+    expect(
+      within(dock).getByTestId('agent-editor-steps-llm-agent-rules-text')
+    ).toBeInTheDocument();
   });
 
   test('a switch makes the draft dirty and Save sends the changed rules', () => {
     const onSave = jest.fn();
     render(<AgentEditor graph={agent()} onSave={onSave} />);
     fireEvent.click(screen.getByTestId('agent-editor-steps-toggle-agent'));
+    openTab('agent', 'rules', 'agent-editor-steps');
     fireEvent.click(
       screen.getByTestId('agent-editor-steps-llm-agent-rule-helpers')
     );
@@ -368,9 +447,14 @@ describe('Response and Creativity', () => {
   const output = (graph?: AgentGraph) => configOf(graph, 'classify').output;
   const id = 'agent-steps-llm-classify-output';
 
-  function openClassify(latest: { graph?: AgentGraph }, initial = agent()) {
+  function openClassify(
+    latest: { graph?: AgentGraph },
+    initial = agent(),
+    tab: Tab = 'response'
+  ) {
     render(<Harness initial={initial} latest={latest} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
+    openTab('classify', tab);
   }
 
   /** The agent, with the answering step reading `template`; classify writes `classify`. */
@@ -427,11 +511,13 @@ describe('Response and Creativity', () => {
   });
 
   test('the step that writes the reply has no name to change', () => {
-    render(<Harness initial={agent()} latest={{}} />);
-    fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
+    openAgent({}, agent(), 'response');
     expect(
       screen.queryByTestId('agent-steps-llm-agent-saved-as')
     ).not.toBeInTheDocument();
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-answer-note')
+    ).toHaveTextContent('No fields: the reply is the answer the person sees.');
   });
 
   test('renaming a field renames the steps that read it once the name is left', () => {
@@ -465,10 +551,11 @@ describe('Response and Creativity', () => {
     const note =
       'Checked on every run. If a reply doesn’t fit, the step tries once more.';
     expect(within(editor).queryByText(note)).not.toBeInTheDocument();
-    expect(screen.getByTestId(`${id}-info-icon`)).toHaveAttribute(
-      'aria-label',
-      note
-    );
+    expect(screen.getByText('What it gives back')).toBeInTheDocument();
+    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-tab-response')
+    ).toHaveTextContent(/^Response$/);
     expect(within(editor).queryAllByLabelText('Name')).toHaveLength(0);
     expect(screen.getByTestId(`${id}-field-add`)).toHaveTextContent(
       '+ Add a field'
@@ -537,6 +624,12 @@ describe('Response and Creativity', () => {
     expect(
       screen.getByTestId('agent-steps-summary-classify')
     ).toHaveTextContent('Formatted Response');
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-tab-response')
+    ).toHaveTextContent('Response2');
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-digest')
+    ).toHaveTextContent('gives back Answer, Claims');
 
     fireEvent.click(screen.getByTestId(`${id}-field-answer-remove`));
     fireEvent.click(screen.getByTestId(`${id}-field-claims-remove`));
@@ -629,7 +722,22 @@ describe('Response and Creativity', () => {
       ...initial.nodes[0],
       config: '{"output_key":"intent","temperature":0.4}',
     };
-    openClassify(latest, initial);
+    openClassify(latest, initial, 'instruction');
+    // A stacked field in the model grid, after reasoning effort.
+    const row = screen.getByTestId('agent-steps-settings-model-row');
+    expect(
+      within(row).getByTestId('agent-steps-llm-classify-creativity-container')
+        .className
+    ).toMatch(/stacked/);
+    expect(
+      within(row).getByTestId('agent-steps-settings-vendor-container').className
+    ).toMatch(/stacked/);
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-creativity-info-icon')
+    ).toHaveAttribute(
+      'aria-label',
+      'How much the wording may vary from run to run.'
+    );
     const select = screen.getByTestId(
       'agent-steps-llm-classify-creativity'
     ) as HTMLSelectElement;
@@ -712,13 +820,17 @@ describe('variables in the Steps view', () => {
     ).toEqual(['Question', 'Intent']);
     expect(editor).not.toHaveTextContent('{');
     // The step settings form doesn't show the template a second time.
-    fireEvent.click(screen.getByTestId('agent-steps-llm-agent-model-edit'));
+    openTab('agent', 'instruction');
     expect(
       screen.queryByTestId('agent-steps-settings-input-template')
     ).not.toBeInTheDocument();
 
+    openTab('agent', 'prompt');
     fireEvent.click(
-      screen.getByTestId('agent-steps-llm-agent-reads-use-original_query')
+      screen.getByTestId('agent-steps-llm-agent-reads-picker-toggle')
+    );
+    fireEvent.click(
+      screen.getByTestId('agent-steps-llm-agent-reads-pick-original_query')
     );
     expect(configOf(latest.graph, 'agent').input_template).toBe(
       'Answer {original_query} for {intent}.{original_query}'
@@ -791,9 +903,7 @@ describe('a step’s instructions, history and what it sends', () => {
       />
     );
     fireEvent.click(screen.getByTestId('agent-editor-steps-toggle-classify'));
-    fireEvent.click(
-      screen.getByTestId('agent-editor-steps-llm-classify-model-edit')
-    );
+    openTab('classify', 'instruction', 'agent-editor-steps');
     const edit = screen.getByTestId(
       'agent-editor-steps-settings-instruction-edit'
     );
@@ -817,9 +927,9 @@ describe('a step’s instructions, history and what it sends', () => {
     );
     fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
     expect(
-      screen.getByTestId('agent-steps-llm-classify-model-summary')
+      screen.getByTestId('agent-steps-llm-classify-digest')
     ).toHaveTextContent(/^Inline instruction · /);
-    fireEvent.click(screen.getByTestId('agent-steps-llm-classify-model-edit'));
+    openTab('classify', 'instruction');
     const dropdown = screen.getByTestId('agent-steps-settings-instruction');
     expect(dropdown).toHaveValue('__inline__');
     expect(within(dropdown).getAllByRole('option')[1]).toHaveTextContent(
@@ -837,7 +947,7 @@ describe('a step’s instructions, history and what it sends', () => {
   test('the answering step offers no inline instruction', () => {
     render(<Harness initial={withClassify({})} latest={{}} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
-    fireEvent.click(screen.getByTestId('agent-steps-llm-agent-model-edit'));
+    openTab('agent', 'instruction');
     expect(
       screen.queryByText('＋ Create new inline instruction')
     ).not.toBeInTheDocument();
@@ -846,19 +956,25 @@ describe('a step’s instructions, history and what it sends', () => {
     ).not.toBeInTheDocument();
   });
 
-  test('a step’s sections read System Prompt, Prompt and Response', () => {
+  test('a step’s tabs read Instruction, Prompt, Tools and Response; the form reads System Prompt', () => {
     render(<Harness initial={withClassify({})} latest={{}} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-classify'));
-    fireEvent.click(screen.getByTestId('agent-steps-llm-classify-model-edit'));
+    expect(
+      within(screen.getByRole('tablist', { name: 'Step settings' }))
+        .getAllByRole('tab')
+        .map(t => t.textContent)
+    ).toEqual(['Instruction', 'Prompt', 'Tools0', 'Response']);
+    expect(screen.getByText('What this step is given')).toBeInTheDocument();
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-digest')
+    ).toHaveTextContent(
+      'No instruction · Platform default · earlier chat · no tools · saved as Intent'
+    );
+    openTab('classify', 'instruction');
     expect(
       screen.getByTestId('agent-steps-settings-instruction-hint')
     ).toHaveTextContent('System Prompt');
-    expect(
-      screen.getByTestId('agent-steps-llm-classify-reads-toggle')
-    ).toHaveTextContent(/^Prompt/);
-    expect(
-      screen.getByTestId('agent-steps-llm-classify-output-toggle')
-    ).toHaveTextContent(/^Response/);
+    openTab('classify', 'prompt');
     fireEvent.click(
       screen.getByTestId('agent-steps-llm-classify-preview-toggle')
     );

@@ -155,9 +155,11 @@ describe('AgentSteps', () => {
       />
     );
     fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
-    fireEvent.click(screen.getByTestId('agent-steps-llm-agent-model-edit'));
+    fireEvent.click(
+      screen.getByTestId('agent-steps-llm-agent-reads-picker-toggle')
+    );
     expect(
-      screen.getByTestId('agent-steps-llm-agent-reads-use-original_query')
+      screen.getByTestId('agent-steps-llm-agent-reads-pick-original_query')
     ).toHaveTextContent('User question');
     unmount();
 

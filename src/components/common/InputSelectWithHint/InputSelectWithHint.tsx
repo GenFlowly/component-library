@@ -2,6 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from './InputSelectWithHint.module.scss';
 import { Icon } from '../Icon/Icon';
+import InfoTip from '../InfoTip/InfoTip';
 
 export interface SelectOption {
   /** Visible text of the option. */
@@ -25,6 +26,8 @@ export interface SelectOption {
 interface InputSelectWithHintProps {
   /** Label text shown in the prefix area before the select. */
   hint: string;
+  /** An explanation of the field, behind an (i) beside the hint. */
+  info?: string;
   /** Optional icon source rendered before the hint text (decorative). */
   icon?: string;
   /** Currently selected value (controlled). Empty/undefined shows the placeholder. */
@@ -63,6 +66,7 @@ interface InputSelectWithHintProps {
  */
 export const InputSelectWithHint: React.FC<InputSelectWithHintProps> = ({
   hint,
+  info,
   icon,
   value,
   onChange,
@@ -108,6 +112,12 @@ export const InputSelectWithHint: React.FC<InputSelectWithHintProps> = ({
           data-testid={testId ? `${testId}-hint` : undefined}
         >
           {hint}
+          {info && (
+            <InfoTip
+              text={info}
+              data-testid={testId ? `${testId}-info` : undefined}
+            />
+          )}
         </span>
       </div>
       <select

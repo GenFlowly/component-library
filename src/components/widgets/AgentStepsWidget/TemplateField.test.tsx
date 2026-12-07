@@ -64,6 +64,12 @@ const editor = () => screen.getByTestId('template-field-editor');
 const tags = () =>
   Array.from(editor().querySelectorAll<HTMLElement>('[data-key]'));
 
+/** Opens "+ Variable" and picks `key`. */
+function pick(key: string) {
+  fireEvent.click(screen.getByTestId('template-field-picker-toggle'));
+  fireEvent.click(screen.getByTestId(`template-field-pick-${key}`));
+}
+
 function caretAfter(node: Node) {
   const range = document.createRange();
   range.setStartAfter(node);
@@ -133,7 +139,36 @@ describe('TemplateField', () => {
     ).not.toBeInTheDocument();
   });
 
-  test('a value under the field goes in at the cursor', () => {
+  test('"+ Variable" sits above the field beside its label, with no list of values under it', () => {
+    render(
+      <TemplateField
+        value="Hi"
+        onChange={jest.fn()}
+        readable={[question, claims]}
+        stepName={id => names[id] ?? id}
+        colorOfType={() => undefined}
+        label="What this step is given"
+        aria-label="Prompt"
+      />
+    );
+    const field = screen.getByTestId('template-field');
+    const toggle = screen.getByTestId('template-field-picker-toggle');
+    expect(toggle).toHaveTextContent('+ Variable');
+    expect(toggle.parentElement).toHaveTextContent('What this step is given');
+    expect(
+      toggle.compareDocumentPosition(editor()) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(within(field).queryByText('Claims')).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      within(screen.getByTestId('template-field-picker')).getByText('Claims')
+    ).toBeInTheDocument();
+  });
+
+  test('a value picked from "+ Variable" goes in at the cursor', () => {
     const latest: { value?: string } = {};
     render(<Field initial="Before  after" latest={latest} />);
     const text = editor().firstChild!;
@@ -143,11 +178,11 @@ describe('TemplateField', () => {
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
     fireEvent.mouseUp(editor());
-    fireEvent.click(screen.getByTestId('template-field-use-original_query'));
+    pick('original_query');
     expect(latest.value).toBe('Before {original_query} after');
   });
 
-  test('leaving the field keeps the cursor: a value tapped after typing goes where the typing ended', () => {
+  test('leaving the field keeps the cursor: a value picked after typing goes where the typing ended', () => {
     const latest: { value?: string } = {};
     render(<Field initial="Ask {original_query} as " latest={latest} />);
     // The cursor as the browser leaves it after typing: on the field itself, at its end.
@@ -158,7 +193,7 @@ describe('TemplateField', () => {
     window.getSelection()!.addRange(range);
     fireEvent.keyUp(editor());
     fireEvent.blur(editor());
-    fireEvent.click(screen.getByTestId('template-field-use-item.model'));
+    pick('item.model');
     expect(latest.value).toBe('Ask {original_query} as {item.model}');
   });
 
@@ -175,7 +210,7 @@ describe('TemplateField', () => {
     fireEvent.keyUp(editor());
     fireEvent.blur(editor());
     expect(tags().map(t => t.dataset.key)).toEqual(['claims']);
-    fireEvent.click(screen.getByTestId('template-field-use-original_query'));
+    pick('original_query');
     expect(latest.value).toBe('Ask {claims} now {original_query}');
   });
 
@@ -226,11 +261,12 @@ describe('TemplateField', () => {
     expect(
       screen.getByText('Save the agent to see the values from earlier steps.')
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('template-field-picker-toggle'));
     expect(
-      screen.getByTestId('template-field-use-original_query')
+      screen.getByTestId('template-field-pick-original_query')
     ).toBeInTheDocument();
     expect(
-      screen.queryByTestId('template-field-use-claims')
+      screen.queryByTestId('template-field-pick-claims')
     ).not.toBeInTheDocument();
   });
 

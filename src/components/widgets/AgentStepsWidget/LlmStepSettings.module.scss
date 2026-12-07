@@ -5,49 +5,94 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding-top: 8px;
+  padding-top: 10px;
 }
 
-.section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+// The step's tabs: the activity panel's segmented switch, sized to its labels.
+.tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-self: flex-start;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 10px;
+  background-color: $color-surface-inset;
 }
 
-.sectionHead {
-  display: flex;
+.tab {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 4px 0 0;
-  border: none;
+  gap: 6px;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
   background: none;
   color: $color-text-primary;
-  text-align: left;
+  font: inherit;
+  font-size: 0.8125rem;
   cursor: pointer;
+
+  &:hover {
+    background-color: $color-overlay-hover;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 1px;
+  }
 }
 
-.chevron,
-.chevronOpen {
-  flex: none;
+.tabOn,
+.tabOn:hover {
+  background-color: $color-primary-subtle;
+  border-color: $color-primary;
+}
+
+.tabCount {
+  padding: 0 6px;
+  border-radius: 8px;
+  background-color: $color-surface;
+  font-size: 0.6875rem;
+  line-height: 16px;
   color: $color-text-muted;
-  transition: transform 0.15s ease;
+  font-variant-numeric: tabular-nums;
 }
 
-.chevronOpen {
-  transform: rotate(90deg);
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
-.sectionTitle {
-  flex: 1;
-  font-size: 0.78rem;
-  font-weight: 600;
+.paneHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
 }
 
-.sectionAside {
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.aside {
   flex: none;
   font-size: 0.6875rem;
   color: $color-text-muted;
+}
+
+.digest {
+  padding-top: 8px;
+  border-top: 1px solid $color-border-subtle;
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: $color-text-muted;
+  overflow-wrap: anywhere;
 }
 
 .hint {
@@ -73,36 +118,6 @@
 
 .spacer {
   flex: 1;
-}
-
-.summaryBox {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid $color-border;
-  border-radius: 8px;
-  background-color: $color-background;
-}
-
-.summaryText {
-  @include ellipsis;
-  flex: 1;
-  min-width: 0;
-  font-size: 0.78rem;
-  color: $color-text-primary;
-}
-
-.modelBody {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.toolChips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 .toolRows {
@@ -368,65 +383,10 @@
   min-width: 0;
 }
 
-.savedAs {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.creativity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.creativityText {
-  flex: 1 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .fieldLabel {
   font-size: 0.75rem;
   font-weight: 500;
   color: $color-text-primary;
-}
-
-.select {
-  flex: none;
-  min-width: 12rem;
-  height: 32px;
-  padding: 0 8px;
-  border: 1px solid $color-border;
-  border-radius: 6px;
-  background-color: $color-surface;
-  color: $color-text-primary;
-  font-size: 0.8125rem;
-}
-
-.instructions {
-  width: 100%;
-  min-height: 5.5rem;
-  padding: 8px 10px;
-  border: 1px solid $color-border;
-  border-radius: 8px;
-  background-color: $color-background;
-  color: $color-text-primary;
-  font: inherit;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  resize: vertical;
-
-  &:focus {
-    border-color: $color-primary;
-    outline: none;
-  }
-}
-
-.previewToggle {
-  align-self: flex-start;
 }
 
 .preview {

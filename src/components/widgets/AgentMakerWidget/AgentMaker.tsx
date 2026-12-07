@@ -311,6 +311,13 @@ export interface AgentMakerProps {
   modelFromItem?: boolean;
   /** Hide the output key when the host names the step's value itself. @default true */
   showOutputKey?: boolean;
+  /**
+   * 'stacked' puts each model field's label above it, two fields to a row.
+   * @default 'inline'
+   */
+  modelFieldsLayout?: 'inline' | 'stacked';
+  /** One more cell in the model fields' grid, after reasoning effort. */
+  modelFieldsExtra?: React.ReactNode;
 
   // ── Shared ──────────────────────────────────────────────────────────────
   /**
@@ -374,6 +381,10 @@ interface ModelPreferenceFieldsProps {
   onThinkingLevelChange?: (level: string) => void;
   onVendorChange: (vendor: string) => void;
   onModelChange: (model: string) => void;
+  /** 'stacked': labels above the fields, at most two fields to a row. */
+  layout?: 'inline' | 'stacked';
+  /** A further cell after reasoning effort. */
+  extra?: React.ReactNode;
   strings: AgentMakerStrings;
   testId: string;
 }
@@ -381,7 +392,8 @@ interface ModelPreferenceFieldsProps {
 /**
  * The vendor dropdown + model picker (+ reasoning effort), identical in both
  * flavors: each in its own cell of the caller's Grid, so a label never
- * squeezes its value (one per row when narrow, two from 640px, three from 1024px).
+ * squeezes its value (one per row when narrow, two from 640px, three from
+ * 1024px; stacked fields stay at two).
  */
 function ModelPreferenceFields({
   vendor,
@@ -396,9 +408,15 @@ function ModelPreferenceFields({
   onThinkingLevelChange,
   onVendorChange,
   onModelChange,
+  layout = 'inline',
+  extra,
   strings,
   testId,
 }: ModelPreferenceFieldsProps) {
+  const cell =
+    layout === 'stacked'
+      ? ({ span: 12, md: 6 } as const)
+      : ({ span: 12, md: 6, lg: 4 } as const);
   const models = vendor ? (vendorModels[vendor] ?? []) : [];
   const modelOptions = [
     // Keep the current model visible even if it's missing from the fetched
@@ -413,9 +431,10 @@ function ModelPreferenceFields({
 
   return (
     <>
-      <GridCol span={12} md={6} lg={4}>
+      <GridCol {...cell}>
         {fromItem ? (
           <InputTextWithHint
+            layout={layout}
             hint={strings.modelHint}
             value={strings.modelFromItem}
             readOnly
@@ -423,6 +442,7 @@ function ModelPreferenceFields({
           />
         ) : (
           <InputSelectWithHint
+            layout={layout}
             hint={strings.vendorHint}
             placeholder={strings.vendorDefaultOption}
             value={vendor}
@@ -436,9 +456,10 @@ function ModelPreferenceFields({
         )}
       </GridCol>
       {showModel && !fromItem && (
-        <GridCol span={12} md={6} lg={4}>
+        <GridCol {...cell}>
           {modelOptions.length > 0 && vendor ? (
             <InputSelectWithHint
+              layout={layout}
               hint={strings.modelHint}
               placeholder={strings.modelSelectPlaceholder}
               value={model}
@@ -448,6 +469,7 @@ function ModelPreferenceFields({
             />
           ) : (
             <InputTextWithHint
+              layout={layout}
               hint={strings.modelHint}
               placeholder={
                 modelsKnown || !hasLoader || !vendor
@@ -463,8 +485,9 @@ function ModelPreferenceFields({
         </GridCol>
       )}
       {onThinkingLevelChange && (
-        <GridCol span={12} md={6} lg={4}>
+        <GridCol {...cell}>
           <InputSelectWithHint
+            layout={layout}
             hint={strings.reasoningHint}
             placeholder={strings.reasoningDefaultOption}
             value={thinkingLevel ?? ''}
@@ -480,6 +503,7 @@ function ModelPreferenceFields({
           />
         </GridCol>
       )}
+      {extra && <GridCol {...cell}>{extra}</GridCol>}
     </>
   );
 }
@@ -525,6 +549,8 @@ interface NodeFlavorProps {
   showName: boolean;
   modelFromItem: boolean;
   showOutputKey: boolean;
+  modelFieldsLayout: 'inline' | 'stacked';
+  modelFieldsExtra?: React.ReactNode;
 }
 
 /**
@@ -584,6 +610,8 @@ function NodeFlavor({
   showName,
   modelFromItem,
   showOutputKey,
+  modelFieldsLayout,
+  modelFieldsExtra,
 }: NodeFlavorProps) {
   const parsed = useMemo(() => parseNodeConfig(node.config), [node.config]);
   const [refresh, setRefresh] = useState<'idle' | 'busy' | 'failed'>('idle');
@@ -1054,6 +1082,8 @@ function NodeFlavor({
                 setModelPref(prev => ({ ...prev, model }));
                 applyModelPreference(modelPref.vendor, model);
               }}
+              layout={modelFieldsLayout}
+              extra={modelFieldsExtra}
               strings={strings}
               testId={testId}
             />
@@ -1546,6 +1576,8 @@ export default function AgentMaker({
   showName = true,
   modelFromItem = false,
   showOutputKey = true,
+  modelFieldsLayout = 'inline',
+  modelFieldsExtra,
   newTabHref,
   strings: stringOverrides,
   className = '',
@@ -1621,6 +1653,8 @@ export default function AgentMaker({
           showName={showName}
           modelFromItem={modelFromItem}
           showOutputKey={showOutputKey}
+          modelFieldsLayout={modelFieldsLayout}
+          modelFieldsExtra={modelFieldsExtra}
         />
       ) : (
         <AgentFlavor

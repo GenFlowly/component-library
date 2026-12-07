@@ -535,12 +535,14 @@ describe('a step inside a For each over vendors', () => {
       screen.queryByTestId(`agent-steps-llm-${inner}-item-model`)
     ).not.toBeInTheDocument();
     expect(
-      screen.getByTestId(`agent-steps-llm-${inner}-model-summary`)
+      screen.getByTestId(`agent-steps-llm-${inner}-digest`)
     ).toHaveTextContent('Each item’s vendor and model');
     expect(
       screen.getByTestId(`agent-steps-summary-${inner}`)
     ).toHaveTextContent(/^Selected Model/);
-    fireEvent.click(screen.getByTestId(`agent-steps-llm-${inner}-model-edit`));
+    fireEvent.click(
+      screen.getByTestId(`agent-steps-llm-${inner}-tab-instruction`)
+    );
     expect(
       screen.getByTestId('agent-steps-settings-model-from-item')
     ).toHaveValue('Each item’s vendor and model');
@@ -559,7 +561,9 @@ describe('a step inside a For each over vendors', () => {
     expect(
       screen.getByTestId(`agent-steps-summary-${inner}`)
     ).not.toHaveTextContent('Selected Model');
-    fireEvent.click(screen.getByTestId(`agent-steps-llm-${inner}-model-edit`));
+    fireEvent.click(
+      screen.getByTestId(`agent-steps-llm-${inner}-tab-instruction`)
+    );
     expect(
       screen.queryByTestId('agent-steps-settings-model-from-item')
     ).not.toBeInTheDocument();

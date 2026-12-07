@@ -1169,7 +1169,9 @@ export default function AgentSteps({
                 onChange={change}
                 onUpdate={update}
                 instructions={instructions}
-                settings={stepSettings(id, node, info)}
+                settings={creativity =>
+                  stepSettings(id, node, info, creativity)
+                }
                 readableKeys={keys}
                 onRenamed={renamed}
                 inputName={graph.inputName}
@@ -1443,10 +1445,12 @@ export default function AgentSteps({
     );
   };
 
+  /** A step's settings form; an LLM step's places `creativity` beside its model fields. */
   const stepSettings = (
     id: string,
     node: AgentGraphNode,
-    info: NodeTypeInfo | undefined
+    info: NodeTypeInfo | undefined,
+    creativity?: React.ReactNode
   ) => (
     <AgentMaker
       key={id}
@@ -1486,6 +1490,8 @@ export default function AgentSteps({
       showName={false}
       showOutputKey={info?.kind !== 'llm'}
       modelFromItem={runsOnItemModel(graph, id)}
+      modelFieldsLayout={creativity ? 'stacked' : 'inline'}
+      modelFieldsExtra={creativity}
     />
   );
 

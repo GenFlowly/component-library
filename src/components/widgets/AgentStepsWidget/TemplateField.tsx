@@ -27,11 +27,8 @@ import {
 } from './variables';
 
 export interface TemplateFieldLabels {
-  variables: string;
   addVariable: string;
-  tapToAdd: string;
   start: string;
-  fromStep: string;
   pickerTitle: string;
   search: string;
   earlier: string;
@@ -51,11 +48,8 @@ export interface TemplateFieldLabels {
 }
 
 export const DEFAULT_TEMPLATE_FIELD_LABELS: TemplateFieldLabels = {
-  variables: 'Variables',
-  addVariable: '+ Variables',
-  tapToAdd: 'Tap a variable to add it.',
+  addVariable: '+ Variable',
   start: 'Start',
-  fromStep: 'From {step}',
   pickerTitle: 'Choose a variable',
   search: 'Search variables',
   earlier: 'Values from earlier steps',
@@ -132,6 +126,8 @@ export interface TemplateFieldProps {
   stepName: (stepId: string) => string;
   colorOfType: (nodeType: string) => string | undefined;
   placeholder?: string;
+  /** Shown above the field, beside the link that adds a variable. */
+  label?: string;
   labels?: Partial<TemplateFieldLabels>;
   'aria-label': string;
   'data-testid'?: string;
@@ -147,7 +143,8 @@ interface OpenTag {
 /**
  * A template as text with tags: `{key}` placeholders show as the values'
  * names and are deleted, copied and pasted whole; the text it gives back
- * keeps the placeholders exactly. Under it, the values this step can use.
+ * keeps the placeholders exactly. "+ Variable" above it picks a value this
+ * step can use.
  */
 export default function TemplateField({
   value,
@@ -158,6 +155,7 @@ export default function TemplateField({
   stepName,
   colorOfType,
   placeholder,
+  label,
   labels: labelsProp,
   'aria-label': ariaLabel,
   'data-testid': testId = 'template-field',
@@ -490,6 +488,22 @@ export default function TemplateField({
 
   return (
     <div className={styles.field} ref={boxRef} data-testid={testId}>
+      <div className={styles.head}>
+        {label && <span className={styles.label}>{label}</span>}
+        <span className={styles.spacer} />
+        <button
+          type="button"
+          className={styles.link}
+          aria-expanded={pickerOpen}
+          onClick={() => {
+            setOpenTag(null);
+            setPickerOpen(o => !o);
+          }}
+          data-testid={`${testId}-picker-toggle`}
+        >
+          {labels.addVariable}
+        </button>
+      </div>
       <div
         ref={editorRef}
         className={styles.editor}
@@ -518,53 +532,9 @@ export default function TemplateField({
         data-testid={`${testId}-editor`}
       />
 
-      <div className={styles.variables}>
-        <div className={styles.variablesHead}>
-          <span className={styles.variablesTitle}>
-            {labels.variables}
-            <InfoTip
-              text={labels.tapToAdd}
-              data-testid={`${testId}-variables-info`}
-            />
-          </span>
-          <span className={styles.spacer} />
-          <button
-            type="button"
-            className={styles.link}
-            aria-expanded={pickerOpen}
-            onClick={() => {
-              setOpenTag(null);
-              setPickerOpen(o => !o);
-            }}
-            data-testid={`${testId}-picker-toggle`}
-          >
-            {labels.addVariable}
-          </button>
-        </div>
-        {groups.map(group => (
-          <div
-            key={group.sourceStepId ?? 'run'}
-            className={styles.group}
-            data-testid={`${testId}-group-${group.sourceStepId ?? 'run'}`}
-          >
-            <span className={styles.groupTitle}>
-              {labels.fromStep.replace(
-                '{step}',
-                group.sourceStepId ? stepName(group.sourceStepId) : labels.start
-              )}
-            </span>
-            {group.values.flatMap(choicesOf).map(key =>
-              tagFor(key, {
-                onClick: () => insertVariable(key),
-                testId: `${testId}-use-${key}`,
-              })
-            )}
-          </div>
-        ))}
-        {readable === null && (
-          <span className={styles.hint}>{labels.saveToSee}</span>
-        )}
-      </div>
+      {readable === null && (
+        <span className={styles.hint}>{labels.saveToSee}</span>
+      )}
 
       {pickerOpen && (
         <div

@@ -50,25 +50,18 @@
   -webkit-mask-position: center;
 }
 
-.variables {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.variablesHead {
+.head {
   display: flex;
   align-items: baseline;
   gap: 8px;
 }
 
-.variablesTitle {
+.label {
   font-size: 0.75rem;
-  font-weight: 600;
+  font-weight: 500;
   color: $color-text-primary;
 }
 
-.group,
 .pickerGroup {
   display: flex;
   flex-wrap: wrap;

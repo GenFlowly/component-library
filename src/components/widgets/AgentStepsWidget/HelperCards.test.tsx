@@ -475,7 +475,7 @@ describe('LlmStepSettings with a helper library', () => {
           setG(next);
           onGraph(next);
         }}
-        settings={null}
+        settings={() => null}
         helperLibrary={lib}
       />
     );
@@ -490,7 +490,7 @@ describe('LlmStepSettings with a helper library', () => {
         onGraph={g => seen.push(g)}
       />
     );
-    fireEvent.click(screen.getByTestId('llm-step-tools-toggle'));
+    fireEvent.click(screen.getByTestId('llm-step-tab-tools'));
     expect(
       screen.getByTestId('llm-step-helpers-card-HLP1')
     ).toBeInTheDocument();
