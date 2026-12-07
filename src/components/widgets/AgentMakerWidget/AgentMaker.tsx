@@ -9,6 +9,8 @@ import styles from './AgentMaker.module.scss';
 import PillButton from '../../common/PillButton/PillButton';
 import { InputTextWithHint } from '../../common/InputTextWithHint/InputTextWithHint';
 import InfoTip from '../../common/InfoTip/InfoTip';
+import { Icon } from '../../common/Icon/Icon';
+import { ICONS } from '../../../constants/icons';
 import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelectWithHint';
 import TextEditor from '../TextEditorWidget/TextEditor';
 import { parseNodeConfig } from '../GraphEditorWidget/serialization';
@@ -134,6 +136,10 @@ export interface AgentMakerStrings {
   pinToVersion: string;
   /** A pinned version whose text the editor wasn't given; {version} is its number. */
   versionTextMissing: string;
+  editInstruction: string;
+  refreshInstructions: string;
+  refreshingInstructions: string;
+  refreshInstructionsFailed: string;
   createInstruction: string;
   createInlineInstruction: string;
   inlineInstruction: string;
@@ -202,6 +208,10 @@ const DEFAULT_STRINGS: AgentMakerStrings = {
   pinToVersion: 'Pin to version',
   versionTextMissing:
     'Version {version} of this instruction isn’t available to show here.',
+  editInstruction: 'Edit in Instructions ↗',
+  refreshInstructions: 'Refresh',
+  refreshingInstructions: 'Refreshing…',
+  refreshInstructionsFailed: 'Couldn’t refresh the instructions. Try again.',
   createInstruction: '＋ Create new instruction…',
   createInlineInstruction: '＋ Create new inline instruction',
   inlineInstruction: 'Inline instruction',
@@ -280,6 +290,14 @@ export interface AgentMakerProps {
   ) => void;
   onDeleteNode?: () => void;
   onRequestCreateInstruction?: () => void;
+  /** Where a saved instruction is edited; adds a link that opens it in a new tab. */
+  instructionEditHref?: (instructionId: string) => string;
+  /**
+   * Reloads `instructions`, e.g. after one was edited in another tab; adds a
+   * Refresh button next to a saved instruction. A rejection shows
+   * `refreshInstructionsFailed`.
+   */
+  onRefreshInstructions?: () => Promise<void> | void;
   onSaveAsPreset?: () => void;
   /** Hide the input template when the host edits it itself. @default true */
   showInputTemplate?: boolean;
@@ -494,6 +512,8 @@ interface NodeFlavorProps {
   ) => void;
   onDeleteNode?: () => void;
   onRequestCreateInstruction?: () => void;
+  instructionEditHref?: (instructionId: string) => string;
+  onRefreshInstructions?: () => Promise<void> | void;
   onSaveAsPreset?: () => void;
   showInputTemplate: boolean;
   showName: boolean;
@@ -551,6 +571,8 @@ function NodeFlavor({
   onConditionalChange,
   onDeleteNode,
   onRequestCreateInstruction,
+  instructionEditHref,
+  onRefreshInstructions,
   onSaveAsPreset,
   showInputTemplate,
   showName,
@@ -558,6 +580,17 @@ function NodeFlavor({
   showOutputKey,
 }: NodeFlavorProps) {
   const parsed = useMemo(() => parseNodeConfig(node.config), [node.config]);
+  const [refresh, setRefresh] = useState<'idle' | 'busy' | 'failed'>('idle');
+
+  const refreshInstructions = async () => {
+    setRefresh('busy');
+    try {
+      await onRefreshInstructions?.();
+      setRefresh('idle');
+    } catch {
+      setRefresh('failed');
+    }
+  };
 
   const { vendorModels, loadModelsForVendor } =
     useVendorModels(getModelsForVendor);
@@ -923,6 +956,46 @@ function NodeFlavor({
                 )}
               </p>
             ))}
+
+          {selectedInstruction &&
+            (instructionEditHref || onRefreshInstructions) && (
+              <div className={styles.instructionActions}>
+                {instructionEditHref && (
+                  <a
+                    href={instructionEditHref(selectedInstruction.id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.linkButton}
+                    data-testid={`${testId}-instruction-edit`}
+                  >
+                    {strings.editInstruction}
+                  </a>
+                )}
+                {onRefreshInstructions && (
+                  <button
+                    type="button"
+                    className={styles.linkButton}
+                    onClick={refreshInstructions}
+                    disabled={refresh === 'busy'}
+                    data-testid={`${testId}-instruction-refresh`}
+                  >
+                    <Icon src={ICONS.REFRESH_ICON} size={14} />
+                    {refresh === 'busy'
+                      ? strings.refreshingInstructions
+                      : strings.refreshInstructions}
+                  </button>
+                )}
+                {refresh === 'failed' && (
+                  <span
+                    className={styles.refreshFailed}
+                    role="alert"
+                    data-testid={`${testId}-instruction-refresh-failed`}
+                  >
+                    {strings.refreshInstructionsFailed}
+                  </span>
+                )}
+              </div>
+            )}
         </section>
       )}
 
@@ -1459,6 +1532,8 @@ export default function AgentMaker({
   onConditionalChange,
   onDeleteNode,
   onRequestCreateInstruction,
+  instructionEditHref,
+  onRefreshInstructions,
   onSaveAsPreset,
   showInputTemplate = true,
   showName = true,
@@ -1532,6 +1607,8 @@ export default function AgentMaker({
           onConditionalChange={onConditionalChange}
           onDeleteNode={onDeleteNode}
           onRequestCreateInstruction={onRequestCreateInstruction}
+          instructionEditHref={instructionEditHref}
+          onRefreshInstructions={onRefreshInstructions}
           onSaveAsPreset={onSaveAsPreset}
           showInputTemplate={showInputTemplate}
           showName={showName}

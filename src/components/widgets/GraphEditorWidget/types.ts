@@ -291,6 +291,10 @@ export interface GraphEditorProps {
   onNodeSelect?: (node: AgentGraphNode | null) => void;
   /** Renders a "create new instruction" link when provided. */
   onRequestCreateInstruction?: () => void;
+  /** Where a saved instruction is edited; adds a link that opens it in a new tab. */
+  instructionEditHref?: (instructionId: string) => string;
+  /** Reloads `instructions` (after one was edited elsewhere); adds a Refresh button. */
+  onRefreshInstructions?: () => Promise<void> | void;
   /**
    * Renders a "save as pre-made node" action in the config panel (admin
    * surfaces): called with the selected node's current type/name/config.

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import AgentSteps from './AgentSteps';
 import AgentEditor from './AgentEditor';
@@ -771,6 +771,41 @@ describe('a step’s instructions, history and what it sends', () => {
   };
   const configOf = (graph: AgentGraph | undefined, id: string) =>
     JSON.parse(graph!.nodes.find(n => n.nodeId === id)!.config);
+
+  test('a saved instruction opens its edit page in a new tab and refreshes from the host', async () => {
+    const onRefresh = jest.fn();
+    render(
+      <AgentEditor
+        graph={withClassify({ instruction_id: 'inst-a' })}
+        onSave={jest.fn()}
+        instructions={[
+          {
+            instructionId: 'inst-a',
+            name: 'Balanced Take',
+            latestVersion: 2,
+            text: 'Weigh every side.',
+          },
+        ]}
+        instructionEditHref={id => `/instructions/${id}/edit`}
+        onRefreshInstructions={onRefresh}
+      />
+    );
+    fireEvent.click(screen.getByTestId('agent-editor-steps-toggle-classify'));
+    fireEvent.click(
+      screen.getByTestId('agent-editor-steps-llm-classify-model-edit')
+    );
+    const edit = screen.getByTestId(
+      'agent-editor-steps-settings-instruction-edit'
+    );
+    expect(edit).toHaveAttribute('href', '/instructions/inst-a/edit');
+    expect(edit).toHaveAttribute('target', '_blank');
+    await act(async () => {
+      fireEvent.click(
+        screen.getByTestId('agent-editor-steps-settings-instruction-refresh')
+      );
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
 
   test('an inline instruction is picked, written and named in the one instruction dropdown', () => {
     const latest: { graph?: AgentGraph } = {};

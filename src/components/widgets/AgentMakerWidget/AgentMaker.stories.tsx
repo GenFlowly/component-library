@@ -45,7 +45,7 @@ const meta: Meta<typeof AgentMaker> = {
 
 ### Node flavor
 
-Pass \`node\` to switch the same component into the GraphEditor's node-settings panel. The visible fields adapt to the node's type — a **Generation node** (\`catalogEntry.hasPrompt\`) gets the instruction picker (with version pinning and preview) and output key, while a **Memory node** (\`catalogEntry.kind: 'memory'\`) gets only its type-declared \`configFields\` — no template, model or reasoning fields; everything else lands in the raw-JSON expando. Conditional routing, entry point, save-as-preset and delete round it out. Changes apply immediately through the node callbacks — no submit lifecycle.
+Pass \`node\` to switch the same component into the GraphEditor's node-settings panel. The visible fields adapt to the node's type — a **Generation node** (\`catalogEntry.hasPrompt\`) gets the instruction picker (with version pinning and preview) and output key, while a **Memory node** (\`catalogEntry.kind: 'memory'\`) gets only its type-declared \`configFields\` — no template, model or reasoning fields; everything else lands in the raw-JSON expando. Conditional routing, entry point, save-as-preset and delete round it out. A saved instruction gets "Edit in Instructions ↗" (\`instructionEditHref\`, a new tab) and Refresh (\`onRefreshInstructions\`, which reloads \`instructions\`). Changes apply immediately through the node callbacks — no submit lifecycle.
 
 ### When to use
 

@@ -363,6 +363,10 @@ export interface AgentStepsProps {
   stepChoices?: StepChoice[];
   readOnly?: boolean;
   onRequestCreateInstruction?: () => void;
+  /** Where a saved instruction is edited; adds a link that opens it in a new tab. */
+  instructionEditHref?: (instructionId: string) => string;
+  /** Reloads `instructions` (after one was edited elsewhere); adds a Refresh button. */
+  onRefreshInstructions?: () => Promise<void> | void;
   /** The steps open for editing; omit to let the list keep its own. Opening one leaves the
    *  others open. */
   expandedIds?: string[];
@@ -725,6 +729,8 @@ export default function AgentSteps({
   stepChoices = DEFAULT_STEP_CHOICES,
   readOnly = false,
   onRequestCreateInstruction,
+  instructionEditHref,
+  onRefreshInstructions,
   expandedIds: expandedProp,
   onExpandedChange,
   labels: labelsProp,
@@ -1474,6 +1480,8 @@ export default function AgentSteps({
       onRename={name => change(renameStep(graph, id, name))}
       onConfigChange={config => change(setStepConfig(graph, id, config))}
       onRequestCreateInstruction={onRequestCreateInstruction}
+      instructionEditHref={instructionEditHref}
+      onRefreshInstructions={onRefreshInstructions}
       showInputTemplate={info?.kind !== 'llm'}
       showName={false}
       showOutputKey={info?.kind !== 'llm'}

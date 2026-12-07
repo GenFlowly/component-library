@@ -173,6 +173,8 @@ function GraphEditorInner({
   embedded = false,
   onNodeSelect,
   onRequestCreateInstruction,
+  instructionEditHref,
+  onRefreshInstructions,
   onSaveAsPreset,
   labels: labelsProp,
   'data-testid': testId = 'graph-editor',
@@ -973,6 +975,8 @@ function GraphEditorInner({
                   deleteElements({ nodes: [{ id: selectedNode.id }] })
                 }
                 onRequestCreateInstruction={onRequestCreateInstruction}
+                instructionEditHref={instructionEditHref}
+                onRefreshInstructions={onRefreshInstructions}
               />
               {selectedNode.data.nodeType === ROUTE_NODE_TYPE && (
                 <RouteSettings

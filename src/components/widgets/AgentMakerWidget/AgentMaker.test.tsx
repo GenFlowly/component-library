@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  act,
   render,
   screen,
   fireEvent,
@@ -445,6 +446,114 @@ describe('AgentMaker', () => {
       ).toHaveTextContent(
         'Version 1 of this instruction isn’t available to show here.'
       );
+    });
+
+    test('a saved System Prompt opens its edit page in a new tab and refreshes in place', async () => {
+      let finish = () => {};
+      function Host() {
+        const [instructions, setInstructions] = React.useState([
+          {
+            id: 'inst-a',
+            name: 'Balanced Take',
+            version: 3,
+            preview: 'Weigh…',
+            text: 'Weigh every side.',
+          },
+        ]);
+        return (
+          <AgentMaker
+            node={{
+              ...generationNode,
+              config: JSON.stringify({
+                instruction_id: 'inst-a',
+                instruction_version: null,
+                output_key: 'analysis',
+              }),
+            }}
+            catalogEntry={{
+              nodeType: 'GENERATION',
+              label: 'Generation Node',
+              defaultConfig: '{}',
+              hasPrompt: true,
+            }}
+            instructions={instructions}
+            instructionEditHref={id => `/instructions/${id}/edit`}
+            onRefreshInstructions={() =>
+              new Promise<void>(resolve => {
+                finish = () => {
+                  setInstructions([
+                    {
+                      ...instructions[0],
+                      version: 4,
+                      text: 'Weigh every side, then decide.',
+                    },
+                  ]);
+                  resolve();
+                };
+              })
+            }
+          />
+        );
+      }
+      render(<Host />);
+
+      const edit = screen.getByTestId('agent-maker-instruction-edit');
+      expect(edit).toHaveTextContent('Edit in Instructions ↗');
+      expect(edit).toHaveAttribute('href', '/instructions/inst-a/edit');
+      expect(edit).toHaveAttribute('target', '_blank');
+
+      const refresh = screen.getByTestId('agent-maker-instruction-refresh');
+      fireEvent.click(refresh);
+      expect(refresh).toBeDisabled();
+      expect(refresh).toHaveTextContent('Refreshing…');
+      await act(async () => finish());
+      expect(refresh).toBeEnabled();
+      expect(refresh).toHaveTextContent('Refresh');
+      expect(
+        screen.getByTestId('agent-maker-instruction-preview')
+      ).toHaveTextContent('Weigh every side, then decide.');
+    });
+
+    test('a failed refresh says so and keeps the text shown', async () => {
+      hostedNode(
+        { instruction_id: 'inst-a', output_key: 'analysis' },
+        { onRefreshInstructions: () => Promise.reject(new Error('503')) }
+      );
+      fireEvent.click(screen.getByTestId('agent-maker-instruction-refresh'));
+      expect(
+        await screen.findByTestId('agent-maker-instruction-refresh-failed')
+      ).toHaveTextContent('Couldn’t refresh the instructions. Try again.');
+      expect(
+        screen.getByTestId('agent-maker-instruction-refresh')
+      ).toBeEnabled();
+      expect(
+        screen.getByTestId('agent-maker-instruction-preview')
+      ).toHaveTextContent('You…');
+    });
+
+    test('Edit and Refresh need a saved System Prompt and the host’s callbacks', () => {
+      const { unmount } = renderNode();
+      expect(
+        screen.queryByTestId('agent-maker-instruction-edit')
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('agent-maker-instruction-refresh')
+      ).not.toBeInTheDocument();
+      unmount();
+
+      hostedNode(
+        { output_key: 'analysis', system_prompt: 'Be brief.' },
+        {
+          instructionEditHref: id => `/instructions/${id}/edit`,
+          onRefreshInstructions: jest.fn(),
+        }
+      );
+      expect(
+        screen.queryByTestId('agent-maker-instruction-edit')
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('agent-maker-instruction-refresh')
+      ).not.toBeInTheDocument();
     });
 
     test('a saved System Prompt known only by its preview shows the preview; inline shows no read-only box', () => {

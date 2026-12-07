@@ -153,6 +153,10 @@ export interface AgentEditorProps {
   onSave: (graph: AgentGraph) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onRequestCreateInstruction?: () => void;
+  /** Where a saved instruction is edited; adds a link that opens it in a new tab. */
+  instructionEditHref?: (instructionId: string) => string;
+  /** Reloads `instructions` (after one was edited elsewhere); adds a Refresh button. */
+  onRefreshInstructions?: () => Promise<void> | void;
   /** Import and Export are disabled until these (or specApi) are given. */
   onImport?: () => void;
   onExport?: (graph: AgentGraph) => void;
@@ -249,6 +253,8 @@ export default function AgentEditor({
   onSave,
   onDirtyChange,
   onRequestCreateInstruction,
+  instructionEditHref,
+  onRefreshInstructions,
   onImport,
   onExport,
   specApi,
@@ -804,6 +810,8 @@ export default function AgentEditor({
                 stepChoices={stepChoices}
                 readOnly={readOnly}
                 onRequestCreateInstruction={onRequestCreateInstruction}
+                instructionEditHref={instructionEditHref}
+                onRefreshInstructions={onRefreshInstructions}
                 expandedIds={expandedIds}
                 onExpandedChange={setExpandedIds}
                 labels={stepsLabels}
@@ -840,6 +848,8 @@ export default function AgentEditor({
                 }))
               }
               onRequestCreateInstruction={onRequestCreateInstruction}
+              instructionEditHref={instructionEditHref}
+              onRefreshInstructions={onRefreshInstructions}
               labels={graphLabels}
               data-testid={`${testId}-graph`}
             />
