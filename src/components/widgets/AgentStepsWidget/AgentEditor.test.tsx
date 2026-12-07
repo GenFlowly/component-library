@@ -223,6 +223,20 @@ describe('AgentEditor', () => {
     expect(screen.getByTestId('graph-editor-node-new-1')).toBeInTheDocument();
   });
 
+  test('reports the agent as edited so far: once at the start, then after each edit, before any save', () => {
+    const onDraftChange = jest.fn();
+    const { onSave } = renderEditor({ onDraftChange });
+    expect(onDraftChange).toHaveBeenCalledTimes(1);
+    expect(onDraftChange.mock.calls[0][0].graphId).toBe('g1');
+
+    addHumanCheck();
+    const drafted = onDraftChange.mock.calls.at(-1)[0];
+    expect(drafted.nodes.map((n: { nodeId: string }) => n.nodeId)).toContain(
+      'new-1'
+    );
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
   test('a renamed Start marks the agent changed and saves with its name, from either view', () => {
     const { onSave } = renderEditor();
     expect(screen.getByTestId('agent-editor-save')).toBeDisabled();

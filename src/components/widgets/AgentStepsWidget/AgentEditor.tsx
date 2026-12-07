@@ -152,6 +152,8 @@ export interface AgentEditorProps {
   /** Called with the edited agent, the same from every view. */
   onSave: (graph: AgentGraph) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  /** Called with the agent as edited so far, saved or not, whenever it changes (and once at the start). */
+  onDraftChange?: (graph: AgentGraph) => void;
   onRequestCreateInstruction?: () => void;
   /** Where a saved instruction is edited; adds a link that opens it in a new tab. */
   instructionEditHref?: (instructionId: string) => string;
@@ -252,6 +254,7 @@ export default function AgentEditor({
   errorMessage = null,
   onSave,
   onDirtyChange,
+  onDraftChange,
   onRequestCreateInstruction,
   instructionEditHref,
   onRefreshInstructions,
@@ -353,6 +356,11 @@ export default function AgentEditor({
   useEffect(() => {
     onDirtyChangeRef.current?.(dirty);
   }, [dirty]);
+  const onDraftChangeRef = useRef(onDraftChange);
+  onDraftChangeRef.current = onDraftChange;
+  useEffect(() => {
+    onDraftChangeRef.current?.(draft);
+  }, [draft]);
 
   const issues = useMemo(() => validateAgentGraph(draft), [draft]);
   // In Code the spec's own check counts: its text may be wrong while the agent is still the last valid one.
