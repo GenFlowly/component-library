@@ -548,11 +548,7 @@ describe('Response and Creativity', () => {
   test('a step with no contract shows an empty "Response" with "+ Add a field"', () => {
     openClassify({});
     const editor = screen.getByTestId(id);
-    const note =
-      'Checked on every run. If a reply doesn’t fit, the step tries once more.';
-    expect(within(editor).queryByText(note)).not.toBeInTheDocument();
-    expect(screen.getByText('What it gives back')).toBeInTheDocument();
-    expect(screen.getByText(note)).toBeInTheDocument();
+    expect(screen.queryByText('What it gives back')).not.toBeInTheDocument();
     expect(
       screen.getByTestId('agent-steps-llm-classify-tab-response')
     ).toHaveTextContent(/^Response$/);

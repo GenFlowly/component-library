@@ -88,8 +88,6 @@ export interface LlmStepLabels extends HelperLabels {
   creativityCustom: string;
   itemModel: string;
   givesBack: string;
-  givesBackTitle: string;
-  givesBackNote: string;
   answerHasNoFields: string;
   savedAs: string;
   savedAsNote: string;
@@ -172,10 +170,7 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   creativityCustom: 'Custom ({value})',
   itemModel: 'Each item’s vendor and model',
   givesBack: 'Response',
-  givesBackTitle: 'What it gives back',
   answerHasNoFields: 'No fields: the reply is the answer the person sees.',
-  givesBackNote:
-    'Checked on every run. If a reply doesn’t fit, the step tries once more.',
   savedAs: 'Saved as',
   savedAsNote:
     'Later steps read the reply by this name. Renaming it renames it there too.',
@@ -760,10 +755,6 @@ export default function LlmStepSettings({
 
   const responsePane = (
     <>
-      <div className={styles.paneHead}>
-        <span className={styles.fieldLabel}>{labels.givesBackTitle}</span>
-        <span className={styles.hint}>{labels.givesBackNote}</span>
-      </div>
       {answering && outputFields.length === 0 && (
         <span className={styles.hint} data-testid={`${testId}-answer-note`}>
           {labels.answerHasNoFields}
