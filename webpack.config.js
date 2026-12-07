@@ -65,6 +65,18 @@ module.exports = {
   },
   resolve: {
     extensions: ['.tsx', '.ts', '.js', '.jsx'],
+    alias: {
+      // The markdown editor's code fences: only the languages chat responses
+      // highlight. Every language-data language would ship otherwise, since
+      // the single chunk inlines their import()s (UA-85).
+      '@codemirror/language-data$': path.resolve(
+        __dirname,
+        'src/components/widgets/TextEditorWidget/codeLanguages.ts'
+      ),
+      // The editor never shows its preview (enablePreview is off), so the
+      // preview needs no highlighter: no refractor at all.
+      '@uiw/react-markdown-preview$': '@uiw/react-markdown-preview/nohighlight',
+    },
   },
   plugins: [
     new CleanWebpackPlugin(),
