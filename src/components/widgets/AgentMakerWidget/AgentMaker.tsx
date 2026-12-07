@@ -10,6 +10,7 @@ import PillButton from '../../common/PillButton/PillButton';
 import { InputTextWithHint } from '../../common/InputTextWithHint/InputTextWithHint';
 import InfoTip from '../../common/InfoTip/InfoTip';
 import { Icon } from '../../common/Icon/Icon';
+import { Grid, GridCol } from '../../common/Grid/Grid';
 import { ICONS } from '../../../constants/icons';
 import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelectWithHint';
 import TextEditor from '../TextEditorWidget/TextEditor';
@@ -377,7 +378,11 @@ interface ModelPreferenceFieldsProps {
   testId: string;
 }
 
-/** The vendor dropdown + model picker (+ reasoning effort), identical in both flavors. */
+/**
+ * The vendor dropdown + model picker (+ reasoning effort), identical in both
+ * flavors: each in its own cell of the caller's Grid, so a label never
+ * squeezes its value (one per row when narrow, two from 640px, three from 1024px).
+ */
 function ModelPreferenceFields({
   vendor,
   model,
@@ -408,71 +413,72 @@ function ModelPreferenceFields({
 
   return (
     <>
-      {fromItem ? (
-        <InputTextWithHint
-          hint={strings.modelHint}
-          value={strings.modelFromItem}
-          readOnly
-          className={styles.modelField}
-          data-testid={`${testId}-model-from-item`}
-        />
-      ) : (
-        <InputSelectWithHint
-          hint={strings.vendorHint}
-          placeholder={strings.vendorDefaultOption}
-          value={vendor}
-          onChange={onVendorChange}
-          options={[
-            { label: strings.vendorDefaultOption, value: '' },
-            ...vendors.map(v => ({ label: v.label, value: v.id })),
-          ]}
-          className={styles.vendorSelect}
-          data-testid={`${testId}-vendor`}
-        />
-      )}
-      {showModel &&
-        !fromItem &&
-        (modelOptions.length > 0 && vendor ? (
-          <InputSelectWithHint
-            hint={strings.modelHint}
-            placeholder={strings.modelSelectPlaceholder}
-            value={model}
-            onChange={onModelChange}
-            options={modelOptions}
-            className={styles.modelField}
-            data-testid={`${testId}-model`}
-          />
-        ) : (
+      <GridCol span={12} md={6} lg={4}>
+        {fromItem ? (
           <InputTextWithHint
             hint={strings.modelHint}
-            placeholder={
-              modelsKnown || !hasLoader || !vendor
-                ? strings.modelPlaceholder
-                : strings.modelsLoadingPlaceholder
-            }
-            value={model}
-            disabled={disabled}
-            onChange={e => onModelChange(e.target.value)}
-            className={styles.modelField}
-            data-testid={`${testId}-model`}
+            value={strings.modelFromItem}
+            readOnly
+            data-testid={`${testId}-model-from-item`}
           />
-        ))}
+        ) : (
+          <InputSelectWithHint
+            hint={strings.vendorHint}
+            placeholder={strings.vendorDefaultOption}
+            value={vendor}
+            onChange={onVendorChange}
+            options={[
+              { label: strings.vendorDefaultOption, value: '' },
+              ...vendors.map(v => ({ label: v.label, value: v.id })),
+            ]}
+            data-testid={`${testId}-vendor`}
+          />
+        )}
+      </GridCol>
+      {showModel && !fromItem && (
+        <GridCol span={12} md={6} lg={4}>
+          {modelOptions.length > 0 && vendor ? (
+            <InputSelectWithHint
+              hint={strings.modelHint}
+              placeholder={strings.modelSelectPlaceholder}
+              value={model}
+              onChange={onModelChange}
+              options={modelOptions}
+              data-testid={`${testId}-model`}
+            />
+          ) : (
+            <InputTextWithHint
+              hint={strings.modelHint}
+              placeholder={
+                modelsKnown || !hasLoader || !vendor
+                  ? strings.modelPlaceholder
+                  : strings.modelsLoadingPlaceholder
+              }
+              value={model}
+              disabled={disabled}
+              onChange={e => onModelChange(e.target.value)}
+              data-testid={`${testId}-model`}
+            />
+          )}
+        </GridCol>
+      )}
       {onThinkingLevelChange && (
-        <InputSelectWithHint
-          hint={strings.reasoningHint}
-          placeholder={strings.reasoningDefaultOption}
-          value={thinkingLevel ?? ''}
-          onChange={onThinkingLevelChange}
-          options={[
-            { label: strings.reasoningDefaultOption, value: '' },
-            { label: strings.reasoningNone, value: 'none' },
-            { label: strings.reasoningLow, value: 'low' },
-            { label: strings.reasoningMedium, value: 'medium' },
-            { label: strings.reasoningHigh, value: 'high' },
-          ]}
-          className={styles.modelField}
-          data-testid={`${testId}-thinking`}
-        />
+        <GridCol span={12} md={6} lg={4}>
+          <InputSelectWithHint
+            hint={strings.reasoningHint}
+            placeholder={strings.reasoningDefaultOption}
+            value={thinkingLevel ?? ''}
+            onChange={onThinkingLevelChange}
+            options={[
+              { label: strings.reasoningDefaultOption, value: '' },
+              { label: strings.reasoningNone, value: 'none' },
+              { label: strings.reasoningLow, value: 'low' },
+              { label: strings.reasoningMedium, value: 'medium' },
+              { label: strings.reasoningHigh, value: 'high' },
+            ]}
+            data-testid={`${testId}-thinking`}
+          />
+        </GridCol>
       )}
     </>
   );
@@ -1024,7 +1030,7 @@ function NodeFlavor({
             </div>
           )}
 
-          <div className={styles.configRow}>
+          <Grid gap="sm" data-testid={`${testId}-model-row`}>
             <ModelPreferenceFields
               vendor={modelPref.vendor}
               model={modelPref.model}
@@ -1051,7 +1057,7 @@ function NodeFlavor({
               strings={strings}
               testId={testId}
             />
-          </div>
+          </Grid>
         </>
       )}
 
@@ -1389,20 +1395,21 @@ function AgentFlavor({
         data-testid={`${testId}-instruction`}
       />
 
-      <div className={styles.configRow}>
-        <InputSelectWithHint
-          hint={strings.outputFormatHint}
-          value={form.outputFormat}
-          onChange={value =>
-            updateForm({ outputFormat: value === 'json' ? 'json' : 'text' })
-          }
-          options={[
-            { label: strings.outputFormatText, value: 'text' },
-            { label: strings.outputFormatJson, value: 'json' },
-          ]}
-          className={styles.outputFormat}
-          data-testid={`${testId}-output-format`}
-        />
+      <Grid gap="sm" data-testid={`${testId}-model-row`}>
+        <GridCol span={12} md={6} lg={4}>
+          <InputSelectWithHint
+            hint={strings.outputFormatHint}
+            value={form.outputFormat}
+            onChange={value =>
+              updateForm({ outputFormat: value === 'json' ? 'json' : 'text' })
+            }
+            options={[
+              { label: strings.outputFormatText, value: 'text' },
+              { label: strings.outputFormatJson, value: 'json' },
+            ]}
+            data-testid={`${testId}-output-format`}
+          />
+        </GridCol>
         <ModelPreferenceFields
           vendor={form.vendor}
           model={form.model}
@@ -1422,7 +1429,7 @@ function AgentFlavor({
           strings={strings}
           testId={testId}
         />
-      </div>
+      </Grid>
 
       <div className={styles.templateField}>
         <span className={styles.fieldLabel}>

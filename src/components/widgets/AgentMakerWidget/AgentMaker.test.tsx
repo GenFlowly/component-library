@@ -331,6 +331,31 @@ describe('AgentMaker', () => {
         />
       );
 
+    test('model preference, model and reasoning effort each get a grid cell', () => {
+      renderNode({
+        node: {
+          ...generationNode,
+          config: JSON.stringify({
+            output_key: 'analysis',
+            model_preference: { vendor: 'OPENAI', model: 'gpt-5.4-nano' },
+          }),
+        },
+        vendors: [{ id: 'OPENAI', label: 'OpenAI' }],
+      });
+      const row = screen.getByTestId('agent-maker-model-row');
+      expect(row).toHaveClass('grid');
+      [
+        'agent-maker-vendor',
+        'agent-maker-model',
+        'agent-maker-thinking',
+      ].forEach(id => {
+        const cell = screen.getByTestId(id).closest('.col')!;
+        expect(cell.parentElement).toBe(row);
+        // One per row when narrow, two from 640px, three from 1024px.
+        expect(cell).toHaveClass('col-12', 'col-md-6', 'col-lg-4');
+      });
+    });
+
     test('a step with nothing to set renders no card', () => {
       const { container } = render(
         <AgentMaker

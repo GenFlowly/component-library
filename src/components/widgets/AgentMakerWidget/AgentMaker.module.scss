@@ -66,25 +66,6 @@
   }
 }
 
-.configRow {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-}
-
-.outputFormat {
-  flex: 1 1 160px;
-}
-
-.vendorSelect {
-  flex: 1 1 220px;
-}
-
-.modelField {
-  flex: 2 1 220px;
-}
-
 .templateField {
   display: flex;
   flex-direction: column;
