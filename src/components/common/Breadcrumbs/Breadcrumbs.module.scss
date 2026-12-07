@@ -43,27 +43,3 @@
   font-size: 0.9rem;
   user-select: none;
 }
-
-// On the PageHeader band: crumbs take the header's text color instead of
-// the body text tokens, which fail contrast on the band in both themes
-.onHeader {
-  .crumb {
-    color: var(--color-text-on-primary);
-    opacity: 0.85;
-
-    &:is(button):hover {
-      color: var(--color-text-on-primary);
-      opacity: 1;
-    }
-  }
-
-  .current {
-    color: var(--color-text-on-primary);
-    opacity: 1;
-  }
-
-  .separator {
-    color: var(--color-text-on-primary);
-    opacity: 0.7;
-  }
-}

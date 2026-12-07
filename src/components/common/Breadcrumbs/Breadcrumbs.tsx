@@ -11,8 +11,8 @@ export interface BreadcrumbItem {
 interface BreadcrumbsProps {
   items: BreadcrumbItem[];
   /**
-   * 'onHeader' renders in the header band's text color for use inside
-   * PageHeader; 'default' uses the regular body text tokens.
+   * @deprecated Both values render the same: the PageHeader band uses the
+   * body text colors.
    */
   variant?: 'default' | 'onHeader';
   className?: string;
@@ -26,14 +26,13 @@ interface BreadcrumbsProps {
  */
 export default function Breadcrumbs({
   items,
-  variant = 'default',
   className = '',
   'data-testid': testId,
 }: BreadcrumbsProps) {
   const { t } = useTranslation();
   return (
     <nav
-      className={`${styles.breadcrumbs} ${variant === 'onHeader' ? styles.onHeader : ''} ${className}`}
+      className={`${styles.breadcrumbs} ${className}`}
       aria-label={t('common.breadcrumbs.ariaLabel')}
       data-testid={testId || 'breadcrumbs'}
     >

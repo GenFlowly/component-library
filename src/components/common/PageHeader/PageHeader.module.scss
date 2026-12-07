@@ -4,7 +4,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem 1rem;
-  background-color: var(--color-canvas);
+  background-color: var(--color-background);
   gap: 1rem;
   min-height: 3rem;
   flex: 0 0 auto;
@@ -43,7 +43,7 @@
   font-size: 0.95rem;
   font-weight: 500;
   margin: 0;
-  color: var(--color-text-on-primary);
+  color: var(--color-text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -52,8 +52,7 @@
 
 .subtitle {
   font-size: 0.75rem;
-  color: var(--color-text-on-primary);
-  opacity: 0.75;
+  color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -74,21 +73,13 @@
 
 .saveStatus {
   font-size: 0.8rem;
-  // On the header band; --color-text-primary fails contrast here in both themes.
-  color: var(--color-text-on-primary);
+  color: var(--color-text-muted);
   white-space: nowrap;
 }
 
 .saveStatusError {
-  // The light header band (#687077) is too dark for the saturated red (near
-  // 1.5:1), so light mode takes the pale tint (4.9:1); the dark band
-  // (#121214) carries the dark red as is.
-  color: var(--color-danger-subtle);
-  font-weight: 600;
-}
-
-:global([data-theme='dark']) .saveStatusError {
   color: var(--color-danger);
+  font-weight: 600;
 }
 
 .actionButton {
@@ -98,8 +89,7 @@
   box-shadow: none !important;
 
   // The hover overlay is translucent, so it is layered over the opaque fill
-  // rather than replacing it: on its own it would let the slate band show
-  // through and drop the label to about 2.5:1
+  // rather than replacing it
   &:hover {
     background-image: linear-gradient(
       var(--color-overlay-hover),

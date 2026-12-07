@@ -151,7 +151,7 @@ const meta: Meta<typeof AgentEditor> = {
           height: '100vh',
           padding: 8,
           boxSizing: 'border-box',
-          background: 'var(--color-canvas)',
+          background: 'var(--color-background)',
         }}
       >
         <Story />
