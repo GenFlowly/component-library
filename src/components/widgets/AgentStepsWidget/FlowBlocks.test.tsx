@@ -101,6 +101,11 @@ describe('flow blocks in the Steps view', () => {
     expect(screen.getByTestId(`agent-steps-saves-${flow.nodeId}`)).toHaveValue(
       'Results'
     );
+    // Everything a For each sets is in its own card: no settings below it.
+    expect(
+      within(block).queryByTestId('agent-steps-settings')
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Node settings')).not.toBeInTheDocument();
     // "Add a step" inside offers only LLM steps and Memory.
     fireEvent.click(screen.getByTestId(`agent-steps-add-in-${flow.nodeId}-0`));
     const menu = screen.getByTestId(`agent-steps-add-in-${flow.nodeId}-0-menu`);

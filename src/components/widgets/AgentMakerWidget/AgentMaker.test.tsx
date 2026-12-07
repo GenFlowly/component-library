@@ -330,11 +330,28 @@ describe('AgentMaker', () => {
         />
       );
 
+    test('a step with nothing to set renders no card', () => {
+      const { container } = render(
+        <AgentMaker
+          node={{ ...generationNode, nodeType: 'FOR_EACH', config: '{}' }}
+          catalogEntry={{
+            nodeType: 'FOR_EACH',
+            label: 'For each',
+            kind: 'for_each',
+            defaultConfig: '{}',
+            hasPrompt: false,
+          }}
+          showName={false}
+          onConfigChange={jest.fn()}
+        />
+      );
+      expect(container).toBeEmptyDOMElement();
+    });
+
     test('generation node shows instruction and output-key fields; rename and entry point wire through', () => {
       renderNode();
-      expect(screen.getByTestId('agent-maker-title')).toHaveTextContent(
-        'Node settings'
-      );
+      expect(screen.queryByTestId('agent-maker-title')).not.toBeInTheDocument();
+      expect(screen.queryByText('Node settings')).not.toBeInTheDocument();
       expect(screen.getByTestId('agent-maker-instruction')).toHaveValue(
         'inst-a'
       );

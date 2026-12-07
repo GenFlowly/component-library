@@ -127,7 +127,6 @@ export interface AgentMakerStrings {
   genericError: string;
   openInNewTab: string;
   // Node flavor
-  nodeSettingsTitle: string;
   nodeNameHint: string;
   setAsEntryPoint: string;
   instructionNone: string;
@@ -196,7 +195,6 @@ const DEFAULT_STRINGS: AgentMakerStrings = {
   genericError: 'Failed to save agent',
   openInNewTab: 'Open in new tab',
   // Node flavor
-  nodeSettingsTitle: 'Node settings',
   nodeNameHint: 'Node name',
   setAsEntryPoint: 'Set as entry point',
   instructionNone: 'No instruction selected',
@@ -501,6 +499,40 @@ interface NodeFlavorProps {
   showName: boolean;
   modelFromItem: boolean;
   showOutputKey: boolean;
+}
+
+/**
+ * Whether a node's card has a field to show. A step whose settings all live
+ * in its own card (a For each, a tool step in the Steps view) has none.
+ */
+function nodeHasSettings({
+  catalogEntry,
+  configFields,
+  showName,
+  onSetEntryPoint,
+  onConditionalChange,
+  onSaveAsPreset,
+  onDeleteNode,
+}: Pick<
+  NodeFlavorProps,
+  | 'catalogEntry'
+  | 'configFields'
+  | 'showName'
+  | 'onSetEntryPoint'
+  | 'onConditionalChange'
+  | 'onSaveAsPreset'
+  | 'onDeleteNode'
+>): boolean {
+  return (
+    showName ||
+    (catalogEntry?.hasPrompt ?? false) ||
+    (catalogEntry?.kind ?? 'llm') === 'llm' ||
+    configFields.length > 0 ||
+    !!onSetEntryPoint ||
+    !!onConditionalChange ||
+    !!onSaveAsPreset ||
+    !!onDeleteNode
+  );
 }
 
 function NodeFlavor({
@@ -1394,7 +1426,7 @@ function AgentFlavor({
 
 /**
  * Agent configuration form with two flavors sharing one shell (full-width
- * card, full-page toggle, open-in-new-tab):
+ * card, open-in-new-tab):
  *
  * - **Agent flavor** (default): standalone create/edit form for
  *   prompt-template agents — instruction, output format, vendor/model
@@ -1439,34 +1471,49 @@ export default function AgentMaker({
 }: AgentMakerProps) {
   const strings = { ...DEFAULT_STRINGS, ...stringOverrides };
 
-  const title = node
-    ? strings.nodeSettingsTitle
-    : editing
-      ? strings.titleEdit(editing.agentId)
-      : strings.titleCreate;
+  if (
+    node &&
+    !nodeHasSettings({
+      catalogEntry,
+      configFields,
+      showName,
+      onSetEntryPoint,
+      onConditionalChange,
+      onSaveAsPreset,
+      onDeleteNode,
+    })
+  ) {
+    return null;
+  }
 
   return (
     <div className={`${styles.formCard} ${className}`} data-testid={testId}>
-      <div className={styles.header}>
-        <h4 className={styles.title} data-testid={`${testId}-title`}>
-          {title}
-        </h4>
-        <div className={styles.headerActions}>
-          {newTabHref && (
-            <a
-              href={newTabHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={styles.iconBtn}
-              aria-label={strings.openInNewTab}
-              title={strings.openInNewTab}
-              data-testid={`${testId}-new-tab`}
-            >
-              ↗
-            </a>
+      {(!node || newTabHref) && (
+        <div className={styles.header}>
+          {!node && (
+            <h4 className={styles.title} data-testid={`${testId}-title`}>
+              {editing
+                ? strings.titleEdit(editing.agentId)
+                : strings.titleCreate}
+            </h4>
           )}
+          <div className={styles.headerActions}>
+            {newTabHref && (
+              <a
+                href={newTabHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={styles.iconBtn}
+                aria-label={strings.openInNewTab}
+                title={strings.openInNewTab}
+                data-testid={`${testId}-new-tab`}
+              >
+                ↗
+              </a>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       {node ? (
         <NodeFlavor

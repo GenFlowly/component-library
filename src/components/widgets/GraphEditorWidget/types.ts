@@ -209,7 +209,6 @@ export interface GraphEditorLabels {
   unknownNodeType: string;
   collapsePalette: string;
   expandPalette: string;
-  configTitle: string;
   nodeNameLabel: string;
   setAsEntryPoint: string;
   entryPointBadge: string;

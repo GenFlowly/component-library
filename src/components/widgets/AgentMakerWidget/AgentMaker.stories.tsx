@@ -40,7 +40,7 @@ const meta: Meta<typeof AgentMaker> = {
 - \`getModelsForVendor\` is called lazily per vendor and cached. A non-empty list renders the model field as a select (keeping a current model visible even if missing from the list); an empty list — or no callback — leaves it free-text.
 - Picking a vendor without a model blocks submit with an inline error; the "Platform default" vendor option skips the model preference entirely.
 - Pass \`editing\` to prefill for an existing agent; clearing it resets to create mode.
-- The card always fills its container's width. The top-right toggle expands it to the full viewport (Escape collapses); \`newTabHref\` adds an "open in new tab" link next to it.
+- The card always fills its container's width; \`newTabHref\` adds an "open in new tab" link at its top right.
 - All UI text is overridable via \`strings\` (i18n hook-in point).
 
 ### Node flavor

@@ -89,7 +89,6 @@ const DEFAULT_LABELS: GraphEditorLabels = {
   unknownNodeType: 'Unknown step type: {type}',
   collapsePalette: 'Collapse palette',
   expandPalette: 'Expand palette',
-  configTitle: 'Node settings',
   nodeNameLabel: 'Name',
   setAsEntryPoint: 'Set as entry point',
   entryPointBadge: 'START',
