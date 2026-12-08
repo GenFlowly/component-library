@@ -1,9 +1,9 @@
+import { LanguageDescription } from '@codemirror/language';
+import { languages } from './codeLanguages';
+
 // jest.setup.js mocks these for the editor's own tests; matching names needs the real ones.
 jest.unmock('@codemirror/state');
 jest.unmock('@codemirror/view');
-
-import { LanguageDescription } from '@codemirror/language';
-import { languages } from './codeLanguages';
 
 const find = (name: string) =>
   LanguageDescription.matchLanguageName(languages, name, true);
