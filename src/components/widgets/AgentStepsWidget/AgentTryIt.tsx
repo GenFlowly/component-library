@@ -48,7 +48,7 @@ export interface TryItLabels {
 export const DEFAULT_TRY_IT_LABELS: TryItLabels = {
   title: 'Try it',
   placeholder: 'Ask what a person would ask this agent',
-  note: 'Test run · runs the saved version · not saved to chats, not learned into memory, not counted in usage.',
+  note: 'Test run · runs the saved version on your AI keys · counts in usage, not saved to chats, not learned into memory.',
   run: 'Run',
   stop: 'Stop',
   chip: 'Run {n} · {time}',

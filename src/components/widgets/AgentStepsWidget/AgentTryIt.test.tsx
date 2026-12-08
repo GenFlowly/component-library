@@ -170,7 +170,7 @@ describe('AgentTryIt', () => {
     ).not.toBeInTheDocument();
     fireEvent.mouseEnter(screen.getByTestId('agent-try-it-info'));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      /runs the saved version · not saved to chats/
+      /runs the saved version on your AI keys · counts in usage/
     );
     const chips = within(screen.getByTestId('agent-try-it-chips'))
       .getAllByRole('button')
