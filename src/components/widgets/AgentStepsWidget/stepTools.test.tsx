@@ -4,6 +4,8 @@ import {
   isToolOn,
   searchesPerTurn,
   setSearchesPerTurn,
+  setSimilarityThreshold,
+  similarityThreshold,
   setStepTool,
   STEP_TOOLS,
   stepToolNames,
@@ -288,5 +290,22 @@ describe('step tools', () => {
     );
     expect(configOf(own, 'check').maxWebSearches).toBe(2);
     expect(searchesPerTurn(own, 'check')).toBe(2);
+  });
+
+  test("similarity threshold: the step's own, or its loop's", () => {
+    const graph = systemAgent();
+    expect(similarityThreshold(graph, 'agent')).toBe(0.85);
+    const loop = setSimilarityThreshold(graph, 'agent', 0.9);
+    expect(configOf(loop, 'tools').similarity_threshold).toBe(0.9);
+    expect(similarityThreshold(loop, 'agent')).toBe(0.9);
+
+    const own = setSimilarityThreshold(
+      setStepTool(flows(), 'check', tool('similarity'), true),
+      'check',
+      0.7
+    );
+    expect(configOf(own, 'check').similarityThreshold).toBe(0.7);
+    expect(similarityThreshold(own, 'check')).toBe(0.7);
+    expect(setSimilarityThreshold(flows(), 'facts', 0.7)).toEqual(flows());
   });
 });

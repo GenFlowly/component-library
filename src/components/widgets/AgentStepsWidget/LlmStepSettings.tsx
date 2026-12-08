@@ -31,7 +31,9 @@ import {
   searchesPerTurn,
   setHarnessPrompt,
   setSearchesPerTurn,
+  setSimilarityThreshold,
   setStepTool,
+  similarityThreshold,
   StepTool,
   stepToolNames,
   stepToolsSource,
@@ -118,6 +120,8 @@ export interface LlmStepLabels extends HelperLabels {
   searchesPerTurnHint: string;
   searchesPerBranch: string;
   searchesPerBranchHint: string;
+  similarityThreshold: string;
+  similarityThresholdHint: string;
   howItWorks: string;
   howItWorksIntro: string;
   groupBefore: string;
@@ -208,6 +212,9 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
     'After that, each later round gets one more search, up to {cap}.',
   searchesPerBranch: 'Searches per branch',
   searchesPerBranchHint: 'Each branch has its own budget.',
+  similarityThreshold: 'Similarity threshold',
+  similarityThresholdHint:
+    'Two texts count as the same when the cosine similarity of their embeddings is at least this, from 0 to 1. Raise it to split loose groups; lower it to join near matches.',
   howItWorks: 'How it works',
   howItWorksIntro:
     'Plain switches for how the agent works. Each one adds or removes a rule in its instructions.',
@@ -524,8 +531,8 @@ export default function LlmStepSettings({
   );
 
   const searchesRow = (
-    <div className={styles.searches}>
-      <span className={styles.searchesLabel}>
+    <div className={styles.toolSetting}>
+      <span className={styles.toolSettingLabel}>
         {inFlow ? labels.searchesPerBranch : labels.searchesPerTurn}
         <InfoTip
           text={
@@ -537,7 +544,7 @@ export default function LlmStepSettings({
         />
       </span>
       <input
-        className={styles.searchesInput}
+        className={styles.toolSettingInput}
         type="number"
         min={1}
         max={SEARCHES_MAX}
@@ -550,6 +557,34 @@ export default function LlmStepSettings({
           }
         }}
         data-testid={`${testId}-searches`}
+      />
+    </div>
+  );
+
+  const thresholdRow = (
+    <div className={styles.toolSetting}>
+      <span className={styles.toolSettingLabel}>
+        {labels.similarityThreshold}
+        <InfoTip
+          text={labels.similarityThresholdHint}
+          data-testid={`${testId}-similarity-threshold-info`}
+        />
+      </span>
+      <input
+        className={styles.toolSettingInput}
+        type="number"
+        min={0}
+        max={1}
+        step={0.01}
+        value={similarityThreshold(graph, id)}
+        aria-label={labels.similarityThreshold}
+        onChange={e => {
+          const value = Number(e.target.value);
+          if (e.target.value !== '' && value >= 0 && value <= 1) {
+            onChange(setSimilarityThreshold(graph, id, value));
+          }
+        }}
+        data-testid={`${testId}-similarity-threshold`}
       />
     </div>
   );
@@ -769,6 +804,7 @@ export default function LlmStepSettings({
                 </span>
               )}
               {tool.id === 'web' && on && searchesRow}
+              {tool.id === 'similarity' && on && thresholdRow}
               {tool.id === 'helpers' && on && helperLibrary && (
                 <HelperCards
                   graph={graph}

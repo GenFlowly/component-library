@@ -88,7 +88,8 @@ export const STEP_TOOLS: StepTool[] = [
     chip: 'Similarity',
     name: 'Similarity',
     names: ['similarity'],
-    meaning: 'Groups texts that say the same thing.',
+    meaning:
+      'Groups texts that say the same thing: it embeds them and compares each pair by cosine similarity.',
   },
   {
     id: 'askUser',
@@ -112,6 +113,9 @@ const UNLISTED_TOOLS_STEP_RUNS = [
 ];
 
 export const DEFAULT_SEARCHES_PER_TURN = 3;
+
+/** The runtime's own, when the step sets none. */
+export const DEFAULT_SIMILARITY_THRESHOLD = 0.85;
 
 /** The step writes the answer: its output goes back to the chat. */
 export function isAnsweringStep(graph: AgentGraph, id: string): boolean {
@@ -389,6 +393,39 @@ export function setSearchesPerTurn(
     );
   }
   return setConfig(graph, id, { maxWebSearches: count });
+}
+
+/** The cosine similarity at which Similarity counts two texts as the same: the step's own, or its loop's. */
+export function similarityThreshold(graph: AgentGraph, id: string): number {
+  const source = stepToolsSource(graph, id);
+  const holder =
+    source.kind === 'loop'
+      ? graph.nodes.find(n => n.nodeId === source.toolsSteps[0])
+      : graph.nodes.find(n => n.nodeId === id);
+  const config = parseConfig(holder);
+  const value =
+    source.kind === 'loop'
+      ? config.similarity_threshold
+      : config.similarityThreshold;
+  return typeof value === 'number' && value >= 0 && value <= 1
+    ? value
+    : DEFAULT_SIMILARITY_THRESHOLD;
+}
+
+export function setSimilarityThreshold(
+  graph: AgentGraph,
+  id: string,
+  threshold: number
+): AgentGraph {
+  const source = stepToolsSource(graph, id);
+  if (source.kind === 'blocked') return graph;
+  if (source.kind === 'loop') {
+    return source.toolsSteps.reduce(
+      (g, t) => setConfig(g, t, { similarity_threshold: threshold }),
+      graph
+    );
+  }
+  return setConfig(graph, id, { similarityThreshold: threshold });
 }
 
 /** The step runs inside a For each or Loop step: budgets are per branch. */

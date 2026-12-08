@@ -349,6 +349,27 @@ describe('LLM step settings', () => {
     expect(configOf(latest.graph, 'classify').tools).toEqual(['similarity']);
     expect(configOf(latest.graph, 'tools')).toEqual(configOf(agent(), 'tools'));
     expect(
+      screen.getByTestId('agent-steps-llm-classify-tool-similarity-info-icon')
+    ).toHaveAccessibleName(expect.stringContaining('cosine similarity'));
+    expect(
+      screen.getByTestId('agent-steps-llm-classify-similarity-threshold')
+    ).toHaveValue(0.85);
+    expect(
+      screen.getByTestId(
+        'agent-steps-llm-classify-similarity-threshold-info-icon'
+      )
+    ).toHaveAccessibleName(expect.stringContaining('cosine similarity'));
+    fireEvent.change(
+      screen.getByTestId('agent-steps-llm-classify-similarity-threshold'),
+      { target: { value: '0.9' } }
+    );
+    expect(configOf(latest.graph, 'classify').similarityThreshold).toBe(0.9);
+    fireEvent.change(
+      screen.getByTestId('agent-steps-llm-classify-similarity-threshold'),
+      { target: { value: '1.5' } }
+    );
+    expect(configOf(latest.graph, 'classify').similarityThreshold).toBe(0.9);
+    expect(
       screen.getByTestId('agent-steps-llm-classify-tab-tools')
     ).toHaveTextContent('Tools1');
 

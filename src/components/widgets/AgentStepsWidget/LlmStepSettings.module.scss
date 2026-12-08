@@ -180,7 +180,7 @@
   color: $color-text-primary;
 }
 
-.searches {
+.toolSetting {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -188,12 +188,12 @@
   padding: 4px 0 8px;
 }
 
-.searchesLabel {
+.toolSettingLabel {
   font-size: 0.75rem;
   color: $color-text-muted;
 }
 
-.searchesInput {
+.toolSettingInput {
   width: 64px;
   height: 28px;
   padding: 0 10px;
