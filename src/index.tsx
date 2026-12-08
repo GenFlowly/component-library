@@ -279,6 +279,12 @@ export type {
   TryItRun,
   TryItRunStatus,
 } from './components/widgets/AgentStepsWidget/AgentTryIt';
+export { default as AgentRunCompare } from './components/widgets/AgentStepsWidget/AgentRunCompare';
+export type {
+  AgentRunCompareLabels,
+  AgentRunCompareProps,
+  CompareRun,
+} from './components/widgets/AgentStepsWidget/AgentRunCompare';
 export { stepRunsOf } from './components/widgets/AgentStepsWidget/stepRuns';
 export type {
   AgentRun,

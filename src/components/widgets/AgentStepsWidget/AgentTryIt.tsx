@@ -1,4 +1,4 @@
-import React, { ReactNode, useEffect, useMemo, useRef } from 'react';
+import React, { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../common/Icon/Icon';
 import InfoTip from '../../common/InfoTip/InfoTip';
 import PillButton from '../../common/PillButton/PillButton';
@@ -27,6 +27,12 @@ export interface TryItRun {
   stopReason?: string | null;
   /** Why it failed, for the person. */
   error?: string | null;
+  /** What was asked. */
+  question?: string;
+  /** Under the question: the agent version it ran, the model, the cost. */
+  detail?: string;
+  /** The agent changed since this run. */
+  editedSince?: boolean;
 }
 
 export interface TryItLabels {
@@ -43,12 +49,29 @@ export interface TryItLabels {
   justNow: string;
   minutesAgo: string;
   testRun: string;
+  runsTitle: string;
+  runsCount: string;
+  runName: string;
+  rowDone: string;
+  rowRunning: string;
+  rowStopped: string;
+  rowFailed: string;
+  editedSince: string;
+  compare: string;
+  compareHint: string;
+  compareTicked: string;
+  compareCancel: string;
+  deleteRun: string;
+  moreRuns: string;
+  deleteAllConfirm: string;
+  deleteAll: string;
+  cancel: string;
 }
 
 export const DEFAULT_TRY_IT_LABELS: TryItLabels = {
   title: 'Try it',
   placeholder: 'Ask what a person would ask this agent',
-  note: 'Test run · runs the saved version on your AI keys · counts in usage, not saved to chats, not learned into memory.',
+  note: 'Test run · runs your draft (the committed version when you have none) on your AI keys · counts in usage, kept with the agent until you delete it, not saved to chats, not learned into memory.',
   run: 'Run',
   stop: 'Stop',
   chip: 'Run {n} · {time}',
@@ -58,7 +81,24 @@ export const DEFAULT_TRY_IT_LABELS: TryItLabels = {
   runTitle: 'Run {n} · {when}',
   justNow: 'just now',
   minutesAgo: '{count} min ago',
-  testRun: 'test run · not saved',
+  testRun: 'test run',
+  runsTitle: 'Runs',
+  runsCount: '{count}, kept until deleted',
+  runName: 'Run {n}',
+  rowDone: '{time}',
+  rowRunning: 'running',
+  rowStopped: 'stopped · {time}',
+  rowFailed: 'failed',
+  editedSince: 'edited since',
+  compare: 'Compare',
+  compareHint: 'Tick two runs to compare',
+  compareTicked: '{a} and {b} ticked',
+  compareCancel: 'Cancel',
+  deleteRun: 'Delete {run}',
+  moreRuns: 'More',
+  deleteAllConfirm: 'Delete all {count} runs?',
+  deleteAll: 'Delete all',
+  cancel: 'Cancel',
 };
 
 export interface AgentTryItProps {
@@ -79,6 +119,12 @@ export interface AgentTryItProps {
   /** Puts the cursor in the question when the pane first shows. */
   autoFocus?: boolean;
   labels?: Partial<TryItLabels>;
+  /** Adds a trash button to each finished run. */
+  onDeleteRun?: (id: string) => void;
+  /** Adds Delete all to the runs' menu. */
+  onDeleteAll?: () => void;
+  /** Adds Compare: tick two runs, and they're compared side by side. */
+  onCompare?: (ids: [string, string]) => void;
   'data-testid'?: string;
 }
 
@@ -108,8 +154,14 @@ export default function AgentTryIt({
   now,
   autoFocus,
   labels: labelsProp,
+  onDeleteRun,
+  onDeleteAll,
+  onCompare,
   'data-testid': testId = 'agent-try-it',
 }: AgentTryItProps) {
+  const [picking, setPicking] = useState(false);
+  const [ticked, setTicked] = useState<string[]>([]);
+  const [confirmingDeleteAll, setConfirmingDeleteAll] = useState(false);
   const promptRef = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
     if (autoFocus) promptRef.current?.focus();
@@ -122,17 +174,29 @@ export default function AgentTryIt({
   );
   const running = runs.some(r => r.status === 'running');
   const shown = runs.find(r => r.id === shownRunId);
-  const chipText = (run: TryItRun) =>
-    run.status === 'running'
-      ? fill(labels.chipRunning, { n: run.number })
-      : run.status === 'stopped'
-        ? fill(labels.chipStopped, { n: run.number })
-        : run.status === 'failed'
-          ? fill(labels.chipFailed, { n: run.number })
-          : fill(labels.chip, {
-              n: run.number,
-              time: formatDuration(run.durationMs) || '–',
-            });
+  const runName = (run: TryItRun) => fill(labels.runName, { n: run.number });
+  const rowChip = (run: TryItRun) => {
+    const time = formatDuration(run.durationMs) || '–';
+    if (run.status === 'running') return labels.rowRunning;
+    if (run.status === 'stopped') return fill(labels.rowStopped, { time });
+    if (run.status === 'failed') return labels.rowFailed;
+    return fill(labels.rowDone, { time });
+  };
+  const newestFirst = [...runs].sort((a, b) => b.startedAt - a.startedAt);
+  const finished = runs.filter(r => r.status !== 'running');
+  const tick = (id: string) =>
+    setTicked(current =>
+      current.includes(id)
+        ? current.filter(t => t !== id)
+        : [...current, id].slice(-2)
+    );
+  const stopPicking = () => {
+    setPicking(false);
+    setTicked([]);
+  };
+  const tickedRuns = ticked
+    .map(id => runs.find(r => r.id === id))
+    .filter((r): r is TryItRun => !!r);
   const when = (run: TryItRun) => {
     const minutes = Math.floor(((now ?? Date.now()) - run.startedAt) / 60000);
     return minutes < 1
@@ -195,27 +259,185 @@ export default function AgentTryIt({
               />
             )}
           </div>
-          {runs.length > 0 && (
-            <div className={styles.chips} data-testid={`${testId}-chips`}>
-              {runs.map(run => (
-                <button
-                  key={run.id}
-                  type="button"
-                  className={`${styles.chip} ${
-                    run.id === shownRunId ? styles.chipOn : ''
-                  }`}
-                  aria-pressed={run.id === shownRunId}
-                  onClick={() => onShowRun(run.id)}
-                  data-testid={`${testId}-chip-${run.number}`}
-                  data-status={run.status}
-                >
-                  {chipText(run)}
-                </button>
-              ))}
-            </div>
-          )}
         </form>
       </section>
+
+      {runs.length > 0 && (
+        <section
+          className={styles.card}
+          aria-label={labels.runsTitle}
+          data-testid={`${testId}-runs`}
+        >
+          <div className={styles.head}>
+            <Icon
+              src={ICONS.REFRESH_ICON}
+              size={14}
+              className={styles.headIcon}
+            />
+            <span className={styles.headTitle}>
+              {labels.runsTitle}
+              <span className={styles.runsCount}>
+                {fill(labels.runsCount, { count: runs.length })}
+              </span>
+            </span>
+            {onCompare && !picking && finished.length >= 2 && (
+              <PillButton
+                label={labels.compare}
+                variant="secondary"
+                size="sm"
+                className={styles.runButton}
+                onClick={() => setPicking(true)}
+                data-testid={`${testId}-compare`}
+              />
+            )}
+            {onDeleteAll && !picking && (
+              <button
+                type="button"
+                className={styles.iconButton}
+                aria-label={labels.moreRuns}
+                title={labels.moreRuns}
+                onClick={() => setConfirmingDeleteAll(open => !open)}
+                data-testid={`${testId}-more`}
+              >
+                <Icon src={ICONS.MORE_VERTICAL} size={14} />
+              </button>
+            )}
+          </div>
+          {confirmingDeleteAll && onDeleteAll && (
+            <div
+              className={styles.confirm}
+              role="group"
+              data-testid={`${testId}-delete-all-confirm`}
+            >
+              <span>
+                {fill(labels.deleteAllConfirm, { count: finished.length })}
+              </span>
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={() => {
+                  setConfirmingDeleteAll(false);
+                  onDeleteAll();
+                }}
+                data-testid={`${testId}-delete-all`}
+              >
+                {labels.deleteAll}
+              </button>
+              <button
+                type="button"
+                className={styles.textButton}
+                onClick={() => setConfirmingDeleteAll(false)}
+              >
+                {labels.cancel}
+              </button>
+            </div>
+          )}
+          <ul className={styles.runList}>
+            {newestFirst.map(run => {
+              const isTicked = ticked.includes(run.id);
+              const pickable = picking && run.status !== 'running';
+              return (
+                <li
+                  key={run.id}
+                  className={`${styles.runItem} ${
+                    !picking && run.id === shownRunId ? styles.runItemOn : ''
+                  } ${isTicked ? styles.runItemTicked : ''}`}
+                  data-testid={`${testId}-run-${run.number}`}
+                  data-status={run.status}
+                >
+                  <button
+                    type="button"
+                    className={styles.runOpen}
+                    aria-pressed={picking ? isTicked : run.id === shownRunId}
+                    disabled={picking && !pickable}
+                    onClick={() => (picking ? tick(run.id) : onShowRun(run.id))}
+                  >
+                    {picking && (
+                      <span
+                        className={`${styles.tickBox} ${isTicked ? styles.tickBoxOn : ''}`}
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span className={styles.runBody}>
+                      <span className={styles.runTop}>
+                        <span className={styles.runName}>{runName(run)}</span>
+                        <span
+                          className={`${styles.runChip} ${styles[`runChip_${run.status}`] ?? ''}`}
+                        >
+                          {rowChip(run)}
+                        </span>
+                        <span className={styles.runWhen}>{when(run)}</span>
+                      </span>
+                      {run.question && (
+                        <span className={styles.runQuestion}>
+                          {run.question}
+                        </span>
+                      )}
+                      {run.detail && (
+                        <span className={styles.runDetail}>
+                          {run.detail}
+                          {run.editedSince && (
+                            <span className={styles.edited}>
+                              {labels.editedSince}
+                            </span>
+                          )}
+                        </span>
+                      )}
+                    </span>
+                  </button>
+                  {onDeleteRun && !picking && run.status !== 'running' && (
+                    <button
+                      type="button"
+                      className={styles.runTrash}
+                      aria-label={fill(labels.deleteRun, { run: runName(run) })}
+                      title={fill(labels.deleteRun, { run: runName(run) })}
+                      onClick={() => onDeleteRun(run.id)}
+                      data-testid={`${testId}-delete-${run.number}`}
+                    >
+                      <Icon src={ICONS.TRASH} size={13} />
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {picking && (
+            <div className={styles.pickFoot}>
+              <span className={styles.note}>
+                {tickedRuns.length === 2
+                  ? fill(labels.compareTicked, {
+                      a: runName(tickedRuns[0]),
+                      b: runName(tickedRuns[1]),
+                    })
+                  : labels.compareHint}
+              </span>
+              <PillButton
+                label={labels.compareCancel}
+                variant="secondary"
+                size="sm"
+                className={styles.runButton}
+                onClick={stopPicking}
+                data-testid={`${testId}-compare-cancel`}
+              />
+              <PillButton
+                label={labels.compare}
+                size="sm"
+                className={styles.runButton}
+                disabled={tickedRuns.length !== 2}
+                onClick={() => {
+                  if (tickedRuns.length !== 2 || !onCompare) return;
+                  const [a, b] = [...tickedRuns].sort(
+                    (x, y) => y.startedAt - x.startedAt
+                  );
+                  onCompare([a.id, b.id]);
+                  stopPicking();
+                }}
+                data-testid={`${testId}-compare-go`}
+              />
+            </div>
+          )}
+        </section>
+      )}
 
       {shown && (
         <section

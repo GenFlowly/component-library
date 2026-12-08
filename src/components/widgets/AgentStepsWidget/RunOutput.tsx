@@ -98,6 +98,36 @@ function FieldValue({
   return <>{scalar(value)}</>;
 }
 
+/** What a step gave back, with no frame: its fields under their names, or its text. */
+export function RunOutputValue({
+  text,
+  fields,
+  chars,
+  cutLabel,
+}: Pick<RunOutputProps, 'text' | 'fields' | 'chars'> & {
+  /** "The first {shown} of {chars} characters". */
+  cutLabel: string;
+}) {
+  const value = fieldsOf(text);
+  return (
+    <>
+      {value ? (
+        <FieldList value={value} fields={fields} />
+      ) : (
+        <p className={styles.text}>{text}</p>
+      )}
+      {chars != null && chars > text.length && (
+        <div className={styles.cut}>
+          {fill(cutLabel, {
+            shown: text.length.toLocaleString(),
+            chars: chars.toLocaleString(),
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
 /** A step's output in a test run: its fields under their names, or its text. */
 export default function RunOutput({
   text,
@@ -106,23 +136,15 @@ export default function RunOutput({
   labels,
   'data-testid': testId,
 }: RunOutputProps) {
-  const value = fieldsOf(text);
   return (
     <div className={styles.output} data-testid={testId}>
       <div className={styles.caption}>{labels.runGaveBack}</div>
-      {value ? (
-        <FieldList value={value} fields={fields} />
-      ) : (
-        <p className={styles.text}>{text}</p>
-      )}
-      {chars != null && chars > text.length && (
-        <div className={styles.cut}>
-          {fill(labels.runOutputCut, {
-            shown: text.length.toLocaleString(),
-            chars: chars.toLocaleString(),
-          })}
-        </div>
-      )}
+      <RunOutputValue
+        text={text}
+        fields={fields}
+        chars={chars}
+        cutLabel={labels.runOutputCut}
+      />
     </div>
   );
 }

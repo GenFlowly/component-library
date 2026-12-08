@@ -141,3 +141,241 @@
   width: auto;
   padding: 0 16px;
 }
+
+.runsCount {
+  margin-left: 8px;
+  font-weight: 400;
+  color: $color-text-muted;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: $color-text-muted;
+  cursor: pointer;
+
+  &:hover {
+    background-color: $color-surface-inset;
+    color: $color-text-primary;
+  }
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 0.8125rem;
+  color: $color-text-primary;
+}
+
+.textButton {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: $color-primary;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.runList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.runItem {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  border-radius: 8px;
+
+  &:hover {
+    background-color: $color-surface-inset;
+  }
+
+  &:hover .runTrash,
+  &:focus-within .runTrash {
+    opacity: 1;
+  }
+}
+
+.runItemOn,
+.runItemTicked {
+  background-color: $color-primary-subtle;
+
+  &:hover {
+    background-color: $color-primary-subtle;
+  }
+}
+
+.runOpen {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  padding: 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: -2px;
+    border-radius: 8px;
+  }
+}
+
+.tickBox {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1.5px solid $color-border;
+  border-radius: 4px;
+  background-color: $color-surface;
+}
+
+.tickBoxOn {
+  border-color: $color-primary;
+  background-color: $color-primary;
+  box-shadow: inset 0 0 0 3px $color-surface;
+}
+
+.runBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.runTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.runName {
+  flex: none;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.runChip {
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: $color-success-subtle;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: $color-success;
+  font-variant-numeric: tabular-nums;
+}
+
+.runChip_running {
+  background-color: $color-primary-subtle;
+  color: $color-primary;
+}
+
+.runChip_stopped {
+  background-color: $color-surface-inset;
+  color: $color-text-muted;
+}
+
+.runChip_failed {
+  background-color: $color-danger-subtle;
+  color: $color-danger;
+}
+
+.runWhen {
+  @include ellipsis;
+  margin-left: auto;
+  font-size: 0.72rem;
+  color: $color-text-muted;
+}
+
+.runQuestion {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: $color-text-primary;
+}
+
+.runDetail {
+  @include ellipsis;
+  font-size: 0.72rem;
+  color: $color-text-muted;
+}
+
+.edited {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: $color-surface-inset;
+  color: $color-accent-amber;
+}
+
+.runTrash {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background-color: $color-surface;
+  color: $color-text-muted;
+  cursor: pointer;
+  opacity: 0;
+
+  &:hover {
+    color: $color-danger;
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid $color-primary;
+  }
+}
+
+.pickFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

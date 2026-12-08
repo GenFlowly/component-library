@@ -146,7 +146,7 @@ const run = (over: Partial<TryItRun> = {}): TryItRun => ({
 });
 
 describe('AgentTryIt', () => {
-  test('runs the prompt on Enter and names each run on its chip', () => {
+  test('runs the prompt on Enter and lists the runs newest first, with what each asked and ran', () => {
     const onRun = jest.fn();
     const onShowRun = jest.fn();
     render(
@@ -156,31 +156,62 @@ describe('AgentTryIt', () => {
         onRun={onRun}
         onStop={jest.fn()}
         runs={[
-          run({ id: 'r1', number: 1, durationMs: 6200 }),
-          run({ id: 'r2', number: 2, durationMs: 9600 }),
-          run({ id: 'r3', number: 3, status: 'stopped', durationMs: null }),
+          run({
+            id: 'r1',
+            number: 1,
+            durationMs: 6200,
+            startedAt: 1_000_000 - 3 * 60_000,
+            question: 'First?',
+            detail: 'v3 · gpt-5.4-nano · $0.0002',
+            editedSince: true,
+          }),
+          run({
+            id: 'r2',
+            number: 2,
+            durationMs: 9600,
+            startedAt: 1_000_000,
+            question: 'Second?',
+          }),
+          run({
+            id: 'r3',
+            number: 3,
+            status: 'stopped',
+            durationMs: 1200,
+            startedAt: 1_000_000 - 60_000,
+          }),
         ]}
         shownRunId="r2"
         onShowRun={onShowRun}
         now={1_000_000}
       />
     );
-    expect(
-      screen.queryByText(/runs the saved version · not saved to chats/)
-    ).not.toBeInTheDocument();
     fireEvent.mouseEnter(screen.getByTestId('agent-try-it-info'));
     expect(screen.getByRole('tooltip')).toHaveTextContent(
-      /runs the saved version on your AI keys · counts in usage/
+      /runs your draft .* kept with the agent until you delete it/
     );
-    const chips = within(screen.getByTestId('agent-try-it-chips'))
-      .getAllByRole('button')
-      .map(b => b.textContent);
-    expect(chips).toEqual(['Run 1 · 6.2s', 'Run 2 · 9.6s', 'Run 3 · stopped']);
-    expect(screen.getByTestId('agent-try-it-chip-2')).toHaveAttribute(
-      'aria-pressed',
-      'true'
+    expect(screen.getByTestId('agent-try-it-runs')).toHaveTextContent(
+      'Runs3, kept until deleted'
     );
-    fireEvent.click(screen.getByTestId('agent-try-it-chip-1'));
+    const rows = within(screen.getByTestId('agent-try-it-runs')).getAllByRole(
+      'listitem'
+    );
+    expect(rows.map(r => r.getAttribute('data-testid'))).toEqual([
+      'agent-try-it-run-2',
+      'agent-try-it-run-3',
+      'agent-try-it-run-1',
+    ]);
+    expect(screen.getByTestId('agent-try-it-run-3')).toHaveTextContent(
+      'Run 3stopped · 1.2s1 min ago'
+    );
+    expect(screen.getByTestId('agent-try-it-run-1')).toHaveTextContent(
+      'First?v3 · gpt-5.4-nano · $0.0002edited since'
+    );
+    expect(
+      within(screen.getByTestId('agent-try-it-run-2')).getByRole('button')
+    ).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(
+      within(screen.getByTestId('agent-try-it-run-1')).getByRole('button')
+    );
     expect(onShowRun).toHaveBeenCalledWith('r1');
 
     fireEvent.keyDown(screen.getByTestId('agent-try-it-prompt'), {
@@ -188,7 +219,83 @@ describe('AgentTryIt', () => {
     });
     expect(onRun).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Run 2 · just now')).toBeVisible();
-    expect(screen.getByText('test run · not saved')).toBeVisible();
+  });
+
+  test('Compare ticks two finished runs and hands them over newest first', () => {
+    const onCompare = jest.fn();
+    render(
+      <AgentTryIt
+        prompt=""
+        onPromptChange={jest.fn()}
+        onRun={jest.fn()}
+        onStop={jest.fn()}
+        runs={[
+          run({ id: 'r1', number: 1, startedAt: 1 }),
+          run({ id: 'r2', number: 2, startedAt: 2 }),
+          run({
+            id: 'r3',
+            number: 3,
+            startedAt: 3,
+            status: 'running',
+            durationMs: null,
+          }),
+        ]}
+        shownRunId={null}
+        onShowRun={jest.fn()}
+        onCompare={onCompare}
+      />
+    );
+    fireEvent.click(screen.getByTestId('agent-try-it-compare'));
+    expect(
+      within(screen.getByTestId('agent-try-it-run-3')).getByRole('button')
+    ).toBeDisabled();
+    expect(screen.getByTestId('agent-try-it-compare-go')).toBeDisabled();
+    fireEvent.click(
+      within(screen.getByTestId('agent-try-it-run-1')).getByRole('button')
+    );
+    fireEvent.click(
+      within(screen.getByTestId('agent-try-it-run-2')).getByRole('button')
+    );
+    expect(screen.getByText('Run 1 and Run 2 ticked')).toBeVisible();
+    fireEvent.click(screen.getByTestId('agent-try-it-compare-go'));
+
+    expect(onCompare).toHaveBeenCalledWith(['r2', 'r1']);
+    expect(
+      screen.queryByTestId('agent-try-it-compare-go')
+    ).not.toBeInTheDocument();
+  });
+
+  test('a finished run deletes from its row, and all of them after asking', () => {
+    const onDeleteRun = jest.fn();
+    const onDeleteAll = jest.fn();
+    render(
+      <AgentTryIt
+        prompt=""
+        onPromptChange={jest.fn()}
+        onRun={jest.fn()}
+        onStop={jest.fn()}
+        runs={[
+          run({ id: 'r1', number: 1 }),
+          run({ id: 'r2', number: 2, status: 'running', durationMs: null }),
+        ]}
+        shownRunId={null}
+        onShowRun={jest.fn()}
+        onDeleteRun={onDeleteRun}
+        onDeleteAll={onDeleteAll}
+      />
+    );
+    expect(
+      screen.queryByTestId('agent-try-it-delete-2')
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agent-try-it-delete-1'));
+    expect(onDeleteRun).toHaveBeenCalledWith('r1');
+
+    fireEvent.click(screen.getByTestId('agent-try-it-more'));
+    expect(
+      screen.getByTestId('agent-try-it-delete-all-confirm')
+    ).toHaveTextContent('Delete all 1 runs?');
+    fireEvent.click(screen.getByTestId('agent-try-it-delete-all'));
+    expect(onDeleteAll).toHaveBeenCalledTimes(1);
   });
 
   test('shows the run in the thinking panel, round by round', () => {
@@ -224,8 +331,8 @@ describe('AgentTryIt', () => {
         replyBox={<div data-testid="reply-box">reply here</div>}
       />
     );
-    expect(screen.getByTestId('agent-try-it-chip-1')).toHaveTextContent(
-      'Run 1 · running'
+    expect(screen.getByTestId('agent-try-it-run-1')).toHaveTextContent(
+      'Run 1running'
     );
     expect(screen.queryByTestId('agent-try-it-run')).toBeNull();
     fireEvent.click(screen.getByTestId('agent-try-it-stop'));

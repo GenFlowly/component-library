@@ -44,6 +44,10 @@ import {
 } from './stepChoices';
 import { EditorDockContext } from './editorDock';
 import type { AgentRun } from './stepRuns';
+import AgentRunCompare, {
+  AgentRunCompareLabels,
+  CompareRun,
+} from './AgentRunCompare';
 import { flowsAround, newFlow } from './flowModel';
 import { insertRouteStep, ROUTE_NODE_TYPE, withRouteSteps } from './routeModel';
 import type { LlmStepLabels } from './LlmStepSettings';
@@ -89,6 +93,8 @@ export interface AgentEditorLabels {
   expandRail: string;
   showingRun: string;
   hideRun: string;
+  comparing: string;
+  closeCompare: string;
   /** The versioned editor's button, in place of Save. */
   commit: string;
   committing: string;
@@ -140,6 +146,8 @@ export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
   expandRail: 'Expand sidebar',
   showingRun: 'Showing {run}',
   hideRun: 'Hide {run}',
+  comparing: 'Comparing {a} and {b}',
+  closeCompare: 'Close the comparison',
   commit: 'Commit',
   committing: 'Committing…',
   commitMessage: 'What changed? (optional)',
@@ -230,6 +238,12 @@ export interface AgentEditorProps {
   runName?: string;
   /** Stops showing the run on the steps. */
   onHideRun?: () => void;
+  /** Two test runs side by side, step by step, in place of the steps. */
+  compare?: {
+    runs: [CompareRun, CompareRun];
+    onClose: () => void;
+    labels?: Partial<AgentRunCompareLabels>;
+  } | null;
   'data-testid'?: string;
 }
 
@@ -320,6 +334,7 @@ export default function AgentEditor({
   run,
   runName,
   onHideRun,
+  compare,
   labels: labelsProp,
   stepsLabels,
   llmStepLabels,
@@ -749,7 +764,27 @@ export default function AgentEditor({
               />
             ))}
           </div>
-          {run && runName && view === 'steps' && (
+          {compare && view === 'steps' && (
+            <span
+              className={styles.showingRun}
+              data-testid={`${testId}-comparing`}
+            >
+              {labels.comparing
+                .replace('{a}', compare.runs[0].name)
+                .replace('{b}', compare.runs[1].name)}
+              <button
+                type="button"
+                className={styles.hideRun}
+                aria-label={labels.closeCompare}
+                title={labels.closeCompare}
+                onClick={compare.onClose}
+                data-testid={`${testId}-close-compare`}
+              >
+                <Icon src={ICONS.CLOSE} size={10} />
+              </button>
+            </span>
+          )}
+          {!compare && run && runName && view === 'steps' && (
             <span
               className={styles.showingRun}
               data-testid={`${testId}-showing-run`}
@@ -964,7 +999,17 @@ export default function AgentEditor({
           </div>
         )}
 
-        {view === 'steps' && (
+        {view === 'steps' && compare && (
+          <div className={styles.stepsBody}>
+            <AgentRunCompare
+              graph={draft}
+              runs={compare.runs}
+              labels={compare.labels}
+              data-testid={`${testId}-compare`}
+            />
+          </div>
+        )}
+        {view === 'steps' && !compare && (
           <div className={styles.stepsBody}>
             <EditorDockContext.Provider value={dock}>
               <AgentSteps

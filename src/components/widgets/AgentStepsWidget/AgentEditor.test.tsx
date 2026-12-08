@@ -415,6 +415,31 @@ describe('AgentEditor', () => {
     expect(screen.getByTestId('agent-editor-save')).toBeDisabled();
   });
 
+  test('two runs compared take the place of the steps, and the bar closes them', () => {
+    const onClose = jest.fn();
+    const head = (id: string, name: string) => ({
+      id,
+      name,
+      status: 'done' as const,
+      statusText: 'Answered',
+      when: 'now',
+      facts: [],
+      question: 'Q?',
+      run: { events: [], isLive: false, answer: name },
+    });
+    renderEditor({
+      compare: { runs: [head('a', 'Run 8'), head('b', 'Run 7')], onClose },
+    });
+
+    expect(screen.getByTestId('agent-editor-comparing')).toHaveTextContent(
+      'Comparing Run 8 and Run 7'
+    );
+    expect(screen.getByTestId('agent-editor-compare')).toBeInTheDocument();
+    expect(screen.queryByTestId('agent-editor-steps')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agent-editor-close-compare'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
   describe('versioned', () => {
     const versioned = (
       props: Partial<React.ComponentProps<typeof AgentEditor>> = {}

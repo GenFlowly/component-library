@@ -1,0 +1,178 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/mixins.scss';
+
+.compare {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px 24px 32px;
+}
+
+.cols,
+.cells {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid $color-border;
+  border-radius: 10px;
+  background-color: $color-surface;
+}
+
+.headTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background-color: $color-primary;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: $color-text-on-primary;
+}
+
+.markB {
+  background-color: $color-accent-violet;
+}
+
+.headTitle {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background-color: $color-success-subtle;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: $color-success;
+}
+
+.chip_stopped {
+  background-color: $color-surface-inset;
+  color: $color-text-muted;
+}
+
+.chip_failed {
+  background-color: $color-danger-subtle;
+  color: $color-danger;
+}
+
+.when {
+  @include ellipsis;
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.question {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background-color: $color-surface-inset;
+  font-size: 0.875rem;
+  color: $color-text-primary;
+}
+
+.label {
+  flex: none;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: $color-text-muted;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rowHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: $color-accent-violet;
+}
+
+.stepName {
+  @include ellipsis;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.times {
+  flex: none;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: $color-text-primary;
+}
+
+.response {
+  max-height: none;
+  padding: 0;
+  border: none;
+  background-color: transparent;
+}
+
+.muted {
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
