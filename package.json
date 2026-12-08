@@ -1,6 +1,6 @@
 {
   "name": "@genflowly/component-library",
-  "version": "0.1.214",
+  "version": "0.1.215",
   "type": "commonjs",
   "files": [
     "dist"
