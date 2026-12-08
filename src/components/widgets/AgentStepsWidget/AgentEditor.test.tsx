@@ -414,4 +414,147 @@ describe('AgentEditor', () => {
     expect(screen.getByTestId('agent-editor-name')).toHaveValue('Saved');
     expect(screen.getByTestId('agent-editor-save')).toBeDisabled();
   });
+
+  describe('versioned', () => {
+    const versioned = (
+      props: Partial<React.ComponentProps<typeof AgentEditor>> = {}
+    ) => {
+      const onCommit = jest.fn();
+      const onShowHistory = jest.fn();
+      const utils = renderEditor({
+        version: 3,
+        onCommit,
+        onShowHistory,
+        ...props,
+      });
+      return { ...utils, onCommit, onShowHistory };
+    };
+
+    test('says the committed version, and Commit waits for a change', () => {
+      versioned();
+      expect(screen.getByTestId('agent-editor-version')).toHaveTextContent(
+        'v3'
+      );
+      expect(screen.getByTestId('agent-editor-commit')).toBeDisabled();
+      expect(screen.queryByTestId('agent-editor-save')).not.toBeInTheDocument();
+    });
+
+    test('an edit makes a draft, and Commit sends it with the message', () => {
+      const { onCommit } = versioned();
+      fireEvent.change(screen.getByTestId('agent-editor-name'), {
+        target: { value: 'Renamed' },
+      });
+      expect(screen.getByTestId('agent-editor-version')).toHaveTextContent(
+        'Draft · changes since v3'
+      );
+
+      fireEvent.click(screen.getByTestId('agent-editor-commit'));
+      expect(screen.getByTestId('agent-editor-commit-panel')).toHaveTextContent(
+        'Commit makes your draft v4, the version chats run.'
+      );
+      fireEvent.change(screen.getByTestId('agent-editor-commit-message'), {
+        target: { value: '  Shorter name  ' },
+      });
+      fireEvent.click(screen.getByTestId('agent-editor-commit-confirm'));
+
+      expect(onCommit).toHaveBeenCalledTimes(1);
+      expect(onCommit.mock.calls[0][0].name).toBe('Renamed');
+      expect(onCommit.mock.calls[0][1]).toBe('Shorter name');
+    });
+
+    test('Escape and Cancel close the message without committing', () => {
+      const { onCommit } = versioned();
+      fireEvent.change(screen.getByTestId('agent-editor-name'), {
+        target: { value: 'Renamed' },
+      });
+      fireEvent.click(screen.getByTestId('agent-editor-commit'));
+      fireEvent.keyDown(screen.getByTestId('agent-editor-commit-message'), {
+        key: 'Escape',
+      });
+      expect(
+        screen.queryByTestId('agent-editor-commit-panel')
+      ).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('agent-editor-commit'));
+      fireEvent.click(screen.getByTestId('agent-editor-commit-cancel'));
+      expect(
+        screen.queryByTestId('agent-editor-commit-panel')
+      ).not.toBeInTheDocument();
+      expect(onCommit).not.toHaveBeenCalled();
+    });
+
+    test('a saved draft opens in place of the committed agent, counted against it', () => {
+      versioned({ draft: { ...agent(), name: 'From my draft' } });
+      expect(screen.getByTestId('agent-editor-name')).toHaveValue(
+        'From my draft'
+      );
+      expect(screen.getByTestId('agent-editor-version')).toHaveTextContent(
+        'Draft · changes since v3'
+      );
+      expect(screen.getByTestId('agent-editor-commit')).toBeEnabled();
+    });
+
+    test('a draft that started from an older version says so; Commit still counts from the latest', () => {
+      versioned({ draft: { ...agent(), name: 'Old draft' }, draftFrom: 2 });
+      expect(screen.getByTestId('agent-editor-version')).toHaveTextContent(
+        'Draft · changes since v2'
+      );
+      fireEvent.click(screen.getByTestId('agent-editor-commit'));
+      expect(
+        screen.getByText('Commit makes your draft v4, the version chats run.')
+      ).toBeInTheDocument();
+    });
+
+    test('a change the editor doesn’t hold, the category, can be committed too', () => {
+      versioned({ otherChanges: true });
+      expect(screen.getByTestId('agent-editor-commit')).toBeEnabled();
+    });
+
+    test('the draft’s autosave says how it went', () => {
+      const { rerender } = versioned({ draftStatus: 'saving' });
+      expect(screen.getByTestId('agent-editor-draft-status')).toHaveTextContent(
+        'Saving draft…'
+      );
+      rerender(
+        <AgentEditor
+          graph={agent()}
+          onSave={jest.fn()}
+          version={3}
+          onCommit={jest.fn()}
+          draftStatus="failed"
+        />
+      );
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Couldn’t save the draft'
+      );
+    });
+
+    test('History opens the history', () => {
+      const { onShowHistory } = versioned();
+      fireEvent.click(screen.getByTestId('agent-editor-history'));
+      expect(onShowHistory).toHaveBeenCalled();
+    });
+
+    test('a committed graph from the host closes the message and starts over', () => {
+      const { rerender } = versioned();
+      fireEvent.change(screen.getByTestId('agent-editor-name'), {
+        target: { value: 'Renamed' },
+      });
+      fireEvent.click(screen.getByTestId('agent-editor-commit'));
+      rerender(
+        <AgentEditor
+          graph={{ ...agent(), name: 'Renamed' }}
+          onSave={jest.fn()}
+          version={4}
+          onCommit={jest.fn()}
+        />
+      );
+      expect(
+        screen.queryByTestId('agent-editor-commit-panel')
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId('agent-editor-version')).toHaveTextContent(
+        'v4'
+      );
+      expect(screen.getByTestId('agent-editor-commit')).toBeDisabled();
+    });
+  });
 });

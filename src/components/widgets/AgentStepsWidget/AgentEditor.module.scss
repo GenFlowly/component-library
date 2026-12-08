@@ -380,3 +380,67 @@ select.fieldInput {
     background-color: $color-surface;
   }
 }
+
+// "v12", or "Draft · changes since v12" and how its autosave is going.
+.versionStatus {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 8px;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.versionDraft {
+  font-weight: 500;
+  color: $color-text-primary;
+}
+
+.draftStatus {
+  font-weight: 400;
+  color: $color-text-muted;
+}
+
+.draftFailed {
+  color: $color-danger;
+}
+
+// Commit's optional message, under the bar.
+.commitPanel {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border-bottom: 1px solid $color-border;
+  background-color: $color-surface;
+}
+
+.commitInput {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid $color-border;
+  border-radius: $radius-sm;
+  background-color: $color-background;
+  color: $color-text-primary;
+  font: inherit;
+  font-size: 0.8125rem;
+
+  &:focus {
+    outline: none;
+    border-color: $color-primary;
+  }
+}
+
+.commitHint {
+  @include ellipsis;
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 0.72rem;
+  color: $color-text-muted;
+}

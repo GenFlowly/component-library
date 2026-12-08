@@ -89,6 +89,19 @@ export interface AgentEditorLabels {
   expandRail: string;
   showingRun: string;
   hideRun: string;
+  /** The versioned editor's button, in place of Save. */
+  commit: string;
+  committing: string;
+  commitMessage: string;
+  commitHint: string;
+  cancel: string;
+  /** No changes since the committed version. */
+  versionCurrent: string;
+  draftChanges: string;
+  draftSaving: string;
+  draftSaved: string;
+  draftFailed: string;
+  history: string;
 }
 
 export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
@@ -127,6 +140,17 @@ export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
   expandRail: 'Expand sidebar',
   showingRun: 'Showing {run}',
   hideRun: 'Hide {run}',
+  commit: 'Commit',
+  committing: 'Committing…',
+  commitMessage: 'What changed? (optional)',
+  commitHint: 'Commit makes your draft v{version}, the version chats run.',
+  cancel: 'Cancel',
+  versionCurrent: 'v{version}',
+  draftChanges: 'Draft · changes since v{version}',
+  draftSaving: 'Saving draft…',
+  draftSaved: 'Draft saved',
+  draftFailed: 'Couldn’t save the draft',
+  history: 'History',
 };
 
 export interface AgentEditorProps {
@@ -151,6 +175,25 @@ export interface AgentEditorProps {
   errorMessage?: string | null;
   /** Called with the edited agent, the same from every view. */
   onSave: (graph: AgentGraph) => void;
+  /**
+   * Your saved draft, which the editor opens on; [graph] stays the committed
+   * version that changes are counted against. A new object restarts the
+   * editor on it (a restored version), so pass the same one while editing.
+   */
+  draft?: AgentGraph | null;
+  /** The committed version; with [onCommit], the bar says it and whether you have changes. */
+  version?: number;
+  /** The version your draft started from, when it's older than [version]. */
+  draftFrom?: number;
+  /** How your draft's autosave is going. */
+  draftStatus?: 'saving' | 'saved' | 'failed' | null;
+  /** Makes Commit, with an optional message, replace Save: your changes become the next version. */
+  onCommit?: (graph: AgentGraph, message: string) => void;
+  committing?: boolean;
+  /** Changes the editor doesn't hold (the category), which Commit also publishes. */
+  otherChanges?: boolean;
+  /** Adds a History button. */
+  onShowHistory?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
   /** Called with the agent as edited so far, saved or not, whenever it changes (and once at the start). */
   onDraftChange?: (graph: AgentGraph) => void;
@@ -253,6 +296,14 @@ export default function AgentEditor({
   saving = false,
   errorMessage = null,
   onSave,
+  draft: draftProp,
+  version,
+  draftFrom,
+  draftStatus,
+  onCommit,
+  committing = false,
+  otherChanges = false,
+  onShowHistory,
   onDirtyChange,
   onDraftChange,
   onRequestCreateInstruction,
@@ -286,13 +337,20 @@ export default function AgentEditor({
     typeInfos.find(info => info.nodeType === nodeType);
 
   // Routing a step did itself opens as a Route step after it; saving stores it.
-  const initial = useMemo(
+  const baseline = useMemo(
     () =>
       canonicalGraph(withRouteSteps(graph ?? blankGraph(labels.newAgentName))),
     // A new name label must not reset a draft in progress.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph]
   );
+  // A saved draft opens in place of the committed agent.
+  const initial = useMemo(
+    () => (draftProp ? canonicalGraph(withRouteSteps(draftProp)) : baseline),
+    [draftProp, baseline]
+  );
+  const [commitOpen, setCommitOpen] = useState(false);
+  const [commitMessage, setCommitMessage] = useState('');
   const [draft, setDraft] = useState(initial);
   const [canvasGraph, setCanvasGraph] = useState(initial);
   const [view, setView] = useState<AgentEditorView>(defaultView);
@@ -348,9 +406,15 @@ export default function AgentEditor({
   }, [initial]);
 
   const dirty = useMemo(
-    () => comparable(draft) !== comparable(initial),
-    [draft, initial]
+    () => comparable(draft) !== comparable(baseline),
+    [draft, baseline]
   );
+  const changed = dirty || otherChanges;
+  useEffect(() => {
+    if (committing) return;
+    setCommitOpen(false);
+    setCommitMessage('');
+  }, [graph, committing]);
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
   useEffect(() => {
@@ -705,8 +769,44 @@ export default function AgentEditor({
               )}
             </span>
           )}
+          {onCommit && version !== undefined && (
+            <span
+              className={`${styles.versionStatus} ${changed ? styles.versionDraft : ''}`}
+              data-testid={`${testId}-version`}
+            >
+              {changed
+                ? labels.draftChanges.replace(
+                    '{version}',
+                    String(draftFrom ?? version)
+                  )
+                : labels.versionCurrent.replace('{version}', String(version))}
+              {draftStatus && (
+                <span
+                  className={`${styles.draftStatus} ${draftStatus === 'failed' ? styles.draftFailed : ''}`}
+                  role={draftStatus === 'failed' ? 'alert' : undefined}
+                  data-testid={`${testId}-draft-status`}
+                >
+                  {draftStatus === 'saving'
+                    ? labels.draftSaving
+                    : draftStatus === 'saved'
+                      ? labels.draftSaved
+                      : labels.draftFailed}
+                </span>
+              )}
+            </span>
+          )}
           <span className={styles.spacer} />
           <div className={styles.actions}>
+            {onShowHistory && (
+              <PillButton
+                label={labels.history}
+                className={styles.barButton}
+                variant="secondary"
+                size="sm"
+                onClick={onShowHistory}
+                data-testid={`${testId}-history`}
+              />
+            )}
             {!readOnly && (
               <PillButton
                 label={labels.import}
@@ -769,19 +869,80 @@ export default function AgentEditor({
                   </StatusPill>
                 </button>
                 <span className={styles.divider} aria-hidden="true" />
-                <PillButton
-                  label={saving ? labels.saving : labels.save}
-                  className={styles.barButton}
-                  size="sm"
-                  disabled={!dirty || !valid || saving}
-                  onClick={() => onSave(draft)}
-                  data-testid={`${testId}-save`}
-                />
+                {onCommit ? (
+                  <PillButton
+                    label={committing ? labels.committing : labels.commit}
+                    className={styles.barButton}
+                    size="sm"
+                    disabled={!changed || !valid || committing}
+                    onClick={() => setCommitOpen(open => !open)}
+                    aria-expanded={commitOpen}
+                    data-testid={`${testId}-commit`}
+                  />
+                ) : (
+                  <PillButton
+                    label={saving ? labels.saving : labels.save}
+                    className={styles.barButton}
+                    size="sm"
+                    disabled={!dirty || !valid || saving}
+                    onClick={() => onSave(draft)}
+                    data-testid={`${testId}-save`}
+                  />
+                )}
               </>
             )}
           </div>
         </div>
 
+        {onCommit && commitOpen && changed && (
+          <form
+            className={styles.commitPanel}
+            onSubmit={e => {
+              e.preventDefault();
+              onCommit(draft, commitMessage.trim());
+            }}
+            data-testid={`${testId}-commit-panel`}
+          >
+            <input
+              className={styles.commitInput}
+              value={commitMessage}
+              placeholder={labels.commitMessage}
+              aria-label={labels.commitMessage}
+              maxLength={500}
+              autoFocus
+              disabled={committing}
+              onChange={e => setCommitMessage(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Escape') setCommitOpen(false);
+              }}
+              data-testid={`${testId}-commit-message`}
+            />
+            <span className={styles.commitHint}>
+              {labels.commitHint.replace(
+                '{version}',
+                String((version ?? 0) + 1)
+              )}
+            </span>
+            <PillButton
+              label={labels.cancel}
+              className={styles.barButton}
+              variant="secondary"
+              size="sm"
+              type="button"
+              disabled={committing}
+              onClick={() => setCommitOpen(false)}
+              data-testid={`${testId}-commit-cancel`}
+            />
+            <PillButton
+              label={committing ? labels.committing : labels.commit}
+              className={styles.barButton}
+              size="sm"
+              type="submit"
+              disabled={committing || !valid}
+              data-testid={`${testId}-commit-confirm`}
+            />
+          </form>
+        )}
         {banner}
         {errorMessage && (
           <div
