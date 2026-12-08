@@ -174,7 +174,11 @@ describe('LLM step settings', () => {
     expect(screen.getByText('Tools it may call')).toBeInTheDocument();
     expect(
       screen.getByTestId('agent-steps-llm-agent-tools-count')
-    ).toHaveTextContent('4 of 8 on');
+    ).toHaveTextContent('4 of 9 on');
+    // The answering step lists every tool, Similarity too.
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-tool-similarity')
+    ).toBeEnabled();
     expect(
       screen.queryByTestId('agent-steps-llm-agent-panel-prompt')
     ).not.toBeInTheDocument();
@@ -387,6 +391,70 @@ describe('LLM step settings', () => {
     ).toHaveTextContent('A step that routes by a value can’t call tools.');
     expect(
       screen.queryByTestId('agent-steps-llm-classify-tools-count')
+    ).not.toBeInTheDocument();
+    // Every tool is still listed, switched off and greyed, under the one reason.
+    const switches = screen
+      .getAllByRole('switch', { hidden: true })
+      .filter(s =>
+        s
+          .getAttribute('data-testid')
+          ?.startsWith('agent-steps-llm-classify-tool-')
+      );
+    expect(switches).toHaveLength(9);
+    switches.forEach(s => expect(s).toBeDisabled());
+  });
+
+  test('inside a For each, Helpers and Ask the person stay listed, greyed, with why', () => {
+    const graph: AgentGraph = {
+      name: 'Each claim',
+      entryPoint: 'each',
+      maxIterations: 10,
+      edges: JSON.stringify({
+        edges: [{ from: 'each', to: END_NODE_ID }],
+        conditional_edges: [],
+      }),
+      nodes: [
+        {
+          nodeId: 'each',
+          nodeType: 'FOR_EACH',
+          name: 'Each claim',
+          config: '{"items":[1,2],"steps":["check"],"saves":"verdicts"}',
+        },
+        {
+          nodeId: 'check',
+          nodeType: 'GENERATION',
+          name: 'Check',
+          config: '{"output_key":"verdict","tools":["web_search"]}',
+        },
+      ],
+    };
+    render(<AgentSteps graph={graph} onChange={jest.fn()} />);
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-each'));
+    fireEvent.click(screen.getByTestId('agent-steps-toggle-check'));
+    openTab('check', 'tools');
+
+    expect(
+      screen.getByTestId('agent-steps-llm-check-tools-count')
+    ).toHaveTextContent('1 of 7 on');
+    expect(
+      screen.getByTestId('agent-steps-llm-check-tool-helpers')
+    ).toBeDisabled();
+    expect(
+      screen.getByTestId('agent-steps-llm-check-tool-helpers-reason')
+    ).toHaveTextContent(
+      'Steps inside a For each or Loop can’t use helpers yet.'
+    );
+    expect(
+      screen.getByTestId('agent-steps-llm-check-tool-askUser')
+    ).toBeDisabled();
+    expect(
+      screen.getByTestId('agent-steps-llm-check-tool-askUser-reason')
+    ).toHaveTextContent('their reply would run every branch again');
+    expect(
+      screen.getByTestId('agent-steps-llm-check-tool-similarity')
+    ).toBeEnabled();
+    expect(
+      screen.queryByTestId('agent-steps-llm-check-tool-similarity-reason')
     ).not.toBeInTheDocument();
   });
 });

@@ -160,6 +160,15 @@
   color: $color-text-primary;
 }
 
+// A tool the step can't turn on where it is: on the list, greyed.
+.toolRowOff .toolText {
+  opacity: 0.55;
+}
+
+.toolReason {
+  padding-bottom: 8px;
+}
+
 .toolCode {
   @include ellipsis;
   padding: 2px 7px;

@@ -8,7 +8,7 @@ import {
   STEP_TOOLS,
   stepToolNames,
   stepToolsSource,
-  toolsOffered,
+  toolUnavailable,
 } from './stepTools';
 
 const tool = (id: string) => STEP_TOOLS.find(t => t.id === id)!;
@@ -254,26 +254,24 @@ describe('step tools', () => {
     });
   });
 
-  test('the answering step offers no Similarity; steps inside a For each offer no Helpers or Ask the person', () => {
-    expect(toolsOffered(systemAgent(), 'agent').map(t => t.id)).toEqual([
-      'knowledge',
-      'web',
-      'pdf',
-      'todos',
-      'files',
-      'helpers',
-      'memories',
-      'askUser',
-    ]);
-    expect(toolsOffered(flows(), 'check').map(t => t.id)).toEqual([
-      'knowledge',
-      'web',
-      'pdf',
-      'todos',
-      'files',
-      'memories',
-      'similarity',
-    ]);
+  test('every step can turn on every tool, but for helpers and asking inside a For each, and none in a Parallel branch', () => {
+    const blocked = (graph: AgentGraph, id: string) =>
+      Object.fromEntries(
+        STEP_TOOLS.map(t => [t.id, toolUnavailable(graph, id, t)]).filter(
+          ([, why]) => why !== null
+        )
+      );
+    expect(blocked(systemAgent(), 'agent')).toEqual({});
+    expect(toolUnavailable(systemAgent(), 'agent', tool('similarity'))).toBe(
+      null
+    );
+    expect(blocked(flows(), 'check')).toEqual({
+      helpers: 'innerHelpers',
+      askUser: 'innerAskUser',
+    });
+    expect(Object.values(blocked(flows(), 'facts'))).toEqual(
+      STEP_TOOLS.map(() => 'parallel')
+    );
   });
 
   test("searches per turn: the step's own budget, or its loop's", () => {

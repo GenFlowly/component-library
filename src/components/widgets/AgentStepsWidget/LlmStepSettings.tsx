@@ -36,7 +36,8 @@ import {
   stepToolNames,
   stepToolsSource,
   STEP_TOOLS,
-  toolsOffered,
+  toolUnavailable,
+  ToolUnavailable,
 } from './stepTools';
 import {
   dropRulesOf,
@@ -82,6 +83,8 @@ export interface LlmStepLabels extends HelperLabels {
   toolsCount: string;
   toolsBlockedRoutes: string;
   toolsBlockedParallel: string;
+  toolUnavailableInnerHelpers: string;
+  toolUnavailableInnerAskUser: string;
   creativity: string;
   creativityHint: string;
   creativityDefault: string;
@@ -164,6 +167,10 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   toolsBlockedRoutes:
     'A step that routes by a value can’t call tools. Call them in the step before, or in each route.',
   toolsBlockedParallel: 'Steps inside a Parallel branch can’t call tools yet.',
+  toolUnavailableInnerHelpers:
+    'Steps inside a For each or Loop can’t use helpers yet.',
+  toolUnavailableInnerAskUser:
+    'Steps inside a For each or Loop can’t ask the person: their reply would run every branch again.',
   creativity: 'Creativity',
   creativityHint: 'How much the wording may vary from run to run.',
   creativityDefault: 'Vendor default',
@@ -314,7 +321,14 @@ export default function LlmStepSettings({
   const answering = isAnsweringStep(graph, id);
   const source = stepToolsSource(graph, id);
   const names = stepToolNames(graph, id);
-  const offered = toolsOffered(graph, id);
+  // Every step lists every tool. One it can't turn on here stays on the list,
+  // switched off and greyed, with the reason; one already on stays switchable
+  // so it can be turned off.
+  const unavailable = (tool: StepTool): ToolUnavailable | null =>
+    toolUnavailable(graph, id, tool);
+  const usable = STEP_TOOLS.filter(
+    t => unavailable(t) === null || isToolOn(names, t)
+  );
   const inFlow = isInFlow(graph, id);
   const loops = callsTools(graph, id);
   const rounds = Number(config.max_rounds) || graph.maxIterations;
@@ -389,7 +403,7 @@ export default function LlmStepSettings({
     instructions.find(i => i.instructionId === instructionId)?.name ??
     instructionId;
 
-  const onCount = offered.filter(t => isToolOn(names, t)).length;
+  const onCount = usable.filter(t => isToolOn(names, t)).length;
   const blocked =
     source.kind === 'blocked'
       ? source.reason === 'routes'
@@ -696,60 +710,81 @@ export default function LlmStepSettings({
         <span className={styles.spacer} />
         {!blocked && (
           <span className={styles.aside} data-testid={`${testId}-tools-count`}>
-            {fill(labels.toolsCount, { on: onCount, total: offered.length })}
+            {fill(labels.toolsCount, { on: onCount, total: usable.length })}
           </span>
         )}
       </div>
-      {blocked ? (
+      {blocked && (
         <span className={styles.hint} data-testid={`${testId}-tools-blocked`}>
           {blocked}
         </span>
-      ) : (
-        <div className={styles.toolRows}>
-          {offered.map(tool => {
-            const on = isToolOn(names, tool);
-            return (
-              <div key={tool.id} className={styles.toolRow}>
-                <div className={styles.toolLine}>
-                  <span className={styles.toolText}>
-                    <span className={styles.toolHead}>
-                      <span className={styles.toolLabel}>
-                        {tool.label}
-                        <InfoTip
-                          text={tool.meaning}
-                          data-testid={`${testId}-tool-${tool.id}-info`}
-                        />
-                      </span>
-                      <code className={styles.toolCode}>
-                        {tool.names.join(' · ')}
-                      </code>
-                    </span>
-                  </span>
-                  <Switch
-                    checked={on}
-                    onChange={value => toggleTool(tool, value)}
-                    label={tool.label}
-                    data-testid={`${testId}-tool-${tool.id}`}
-                  />
-                </div>
-                {tool.id === 'web' && on && searchesRow}
-                {tool.id === 'helpers' && on && helperLibrary && (
-                  <HelperCards
-                    graph={graph}
-                    id={id}
-                    onChange={onChange}
-                    onUpdate={onUpdate}
-                    library={helperLibrary}
-                    instructions={instructions}
-                    labels={labels}
-                    data-testid={`${testId}-helpers`}
-                  />
-                )}
-              </div>
-            );
-          })}
-        </div>
       )}
+      <div className={styles.toolRows}>
+        {STEP_TOOLS.map(tool => {
+          const on = isToolOn(names, tool);
+          const why = unavailable(tool);
+          const off = why !== null && !on;
+          // A blocked step's one reason sits above the list.
+          const reason =
+            why === 'innerHelpers'
+              ? labels.toolUnavailableInnerHelpers
+              : why === 'innerAskUser'
+                ? labels.toolUnavailableInnerAskUser
+                : null;
+          return (
+            <div
+              key={tool.id}
+              className={`${styles.toolRow} ${off ? styles.toolRowOff : ''}`}
+              data-testid={`${testId}-tool-row-${tool.id}`}
+            >
+              <div className={styles.toolLine}>
+                <span className={styles.toolText}>
+                  <span className={styles.toolHead}>
+                    <span className={styles.toolLabel}>
+                      {tool.label}
+                      <InfoTip
+                        text={tool.meaning}
+                        data-testid={`${testId}-tool-${tool.id}-info`}
+                      />
+                    </span>
+                    <code className={styles.toolCode}>
+                      {tool.names.join(' · ')}
+                    </code>
+                  </span>
+                </span>
+                <Switch
+                  checked={on}
+                  onChange={value => toggleTool(tool, value)}
+                  disabled={off}
+                  label={tool.label}
+                  data-testid={`${testId}-tool-${tool.id}`}
+                />
+              </div>
+              {reason && (
+                <span
+                  className={`${styles.hint} ${styles.toolReason}`}
+                  data-testid={`${testId}-tool-${tool.id}-reason`}
+                >
+                  {reason}
+                </span>
+              )}
+              {tool.id === 'web' && on && searchesRow}
+              {tool.id === 'helpers' && on && helperLibrary && (
+                <HelperCards
+                  graph={graph}
+                  id={id}
+                  onChange={onChange}
+                  onUpdate={onUpdate}
+                  library={helperLibrary}
+                  instructions={instructions}
+                  labels={labels}
+                  data-testid={`${testId}-helpers`}
+                />
+              )}
+            </div>
+          );
+        })}
+      </div>
     </>
   );
 

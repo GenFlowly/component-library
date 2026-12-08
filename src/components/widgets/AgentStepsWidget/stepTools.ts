@@ -230,20 +230,33 @@ export function isToolOn(names: string[], tool: StepTool): boolean {
   return tool.names.some(n => names.includes(n));
 }
 
-/** The switches the step offers, in order. */
-export function toolsOffered(graph: AgentGraph, id: string): StepTool[] {
-  const names = stepToolNames(graph, id);
-  const inFlow = Boolean(ownerOf(graph, id));
-  const answering = isAnsweringStep(graph, id);
-  return STEP_TOOLS.filter(tool => {
-    if (isToolOn(names, tool)) return true;
-    // Steps inside a For each or Loop step can't use helpers yet, nor
-    // pause to ask (a reply would run every branch again); the answering
-    // step has no use for grouping texts.
-    if (tool.id === 'helpers' || tool.id === 'askUser') return !inFlow;
-    if (tool.id === 'similarity') return !answering;
-    return true;
-  });
+/** Why a step can't call a tool where it is. */
+export type ToolUnavailable =
+  /** It routes by a value: no tool here (stepToolsSource's 'routes'). */
+  | 'routes'
+  /** It sits in a Parallel branch: no tool here. */
+  | 'parallel'
+  /** It sits in a For each or Loop step, which can't use helpers yet. */
+  | 'innerHelpers'
+  /** It sits in a For each or Loop step: a reply would run every branch again. */
+  | 'innerAskUser';
+
+/**
+ * Why the step can't turn this tool on where it is, or null when it can. Every
+ * step lists every tool; these are the ones its switch can't turn on.
+ */
+export function toolUnavailable(
+  graph: AgentGraph,
+  id: string,
+  tool: StepTool
+): ToolUnavailable | null {
+  const source = stepToolsSource(graph, id);
+  if (source.kind === 'blocked') return source.reason;
+  if (ownerOf(graph, id)) {
+    if (tool.id === 'helpers') return 'innerHelpers';
+    if (tool.id === 'askUser') return 'innerAskUser';
+  }
+  return null;
 }
 
 /** Gives a top-level step a tool loop: a Tools step its `builtin` route runs, then back. */
