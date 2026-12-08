@@ -43,6 +43,11 @@ export interface StepRun {
   route?: ActivityRoute;
   /** The step wrote the answer. */
   answered?: boolean;
+  /**
+   * What the step gave back: its fields as JSON, or its text. `chars` is the
+   * whole length when the log has only the start of it.
+   */
+  output?: { text: string; chars?: number };
   /** The step's tool loop, round by round, when it ran two or more. */
   roundSpans?: RoundSpan[];
 }
@@ -150,6 +155,9 @@ export function stepRunsOf(
       };
     }
     if (event.route) step.route = event.route;
+    const excerpt = event.developer?.response_excerpt;
+    if (excerpt && !event.forEach)
+      step.output = { text: excerpt, chars: event.developer?.response_chars };
     if (
       event.kind === 'llm' &&
       !event.forEach &&

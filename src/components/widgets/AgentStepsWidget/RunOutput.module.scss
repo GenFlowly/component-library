@@ -1,0 +1,87 @@
+@import '../../../styles/themes.scss';
+
+.output {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 16px 14px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 10px 14px;
+  border: 1px solid $color-border;
+  border-radius: 10px;
+  background-color: $color-surface;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: $color-text-primary;
+}
+
+.caption,
+.label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: $color-text-muted;
+}
+
+.text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.value {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 2px 0 0;
+  padding-left: 20px;
+}
+
+.item::marker {
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}
+
+.itemFields {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 12px;
+  row-gap: 2px;
+  margin: 0;
+}
+
+.itemField {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.empty {
+  color: $color-text-muted;
+}
+
+.cut {
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}

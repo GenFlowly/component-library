@@ -425,6 +425,61 @@ describe('a run on the Steps view', () => {
     ).toBeNull();
   });
 
+  test('each step shows what it gave back; the step that wrote the response shows the response', () => {
+    render(
+      <AgentSteps
+        graph={comparison()}
+        onChange={jest.fn()}
+        run={{ events: forEachEvents, isLive: false, answer: <p>Report.</p> }}
+      />
+    );
+    const review = screen.getByTestId('agent-steps-run-output-NODREVIEW01');
+    expect(review).toHaveTextContent('Gave back');
+    expect(review).toHaveTextContent('verdictapproved');
+    expect(
+      screen.getByTestId('agent-steps-run-answer-NODREPORT01')
+    ).toHaveTextContent('Report.');
+    expect(
+      screen.queryByTestId('agent-steps-run-output-NODREPORT01')
+    ).toBeNull();
+  });
+
+  test('a text step before the last shows its text', () => {
+    const events = [
+      ...forEachEvents.filter(e => e.type !== 'turn.end'),
+      {
+        v: 2,
+        at: 11600,
+        type: 'step.start',
+        id: 'NODREVISE01:1',
+        kind: 'llm',
+        node: 'NODREVISE01',
+        name: 'Revise',
+      },
+      {
+        v: 2,
+        at: 13000,
+        type: 'step.end',
+        id: 'NODREVISE01:1',
+        kind: 'llm',
+        node: 'NODREVISE01',
+        name: 'Revise',
+        outcome: 'answer',
+        duration_ms: 1400,
+      },
+    ] as ActivityEvent[];
+    render(
+      <AgentSteps
+        graph={comparison()}
+        onChange={jest.fn()}
+        run={{ events, isLive: false, answer: <p>Revised.</p> }}
+      />
+    );
+    expect(
+      screen.getByTestId('agent-steps-run-output-NODREPORT01')
+    ).toHaveTextContent('**Short answer:** about 330 m, built 1887–1889.');
+  });
+
   test('without a run the steps stay as they were', () => {
     render(<AgentSteps graph={comparison()} onChange={jest.fn()} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-NODFOREACH1'));

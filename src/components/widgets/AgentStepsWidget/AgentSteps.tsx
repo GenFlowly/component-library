@@ -96,6 +96,7 @@ import { Check } from 'lucide-react';
 import { formatDuration } from '../ActivityPanel/activity.format';
 import type { ActivityBranchRow } from '../ActivityPanel/activity.reduce';
 import { AgentRun, RoundSpan, StepRun, stepRunsOf } from './stepRuns';
+import RunOutput from './RunOutput';
 
 export interface AgentStepsLabels {
   start: string;
@@ -199,6 +200,10 @@ export interface AgentStepsLabels {
   /** A Route step's run: the path it took. */
   runTookPath: string;
   runWroteAnswer: string;
+  /** Above what a step gave back in a run. */
+  runGaveBack: string;
+  /** Under an output the log has only the start of. */
+  runOutputCut: string;
   runTaken: string;
   runNotTaken: string;
   runAnswered: string;
@@ -317,6 +322,8 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   runRouted: '{key} = {value}',
   runTookPath: 'Took: {path}',
   runWroteAnswer: 'Wrote the response',
+  runGaveBack: 'Gave back',
+  runOutputCut: 'The first {shown} of {chars} characters',
   runTaken: 'Taken',
   runNotTaken: 'Not taken',
   runAnswered: 'Answered',
@@ -1149,6 +1156,15 @@ export default function AgentSteps({
           flowBody(node)}
         {ran?.roundSpans && roundStrip(id, ran.roundSpans, ran.rounds?.max)}
         {ran?.answered && topLevel && answerBox(id)}
+        {ran?.output && !ran.answered && (
+          <RunOutput
+            text={ran.output.text}
+            chars={ran.output.chars}
+            fields={outputFieldsOf(parseConfig(node))}
+            labels={labels}
+            data-testid={`${testId}-run-output-${id}`}
+          />
+        )}
         {open && (
           <div className={styles.cardBody}>
             {info?.kind === 'route' ? (

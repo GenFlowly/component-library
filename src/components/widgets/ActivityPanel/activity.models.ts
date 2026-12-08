@@ -151,8 +151,15 @@ export interface StepEndEvent extends ActivityEventBase, ActivityStepPlace {
   reasoning?: string;
   tool_calls?: ActivityToolRequest[];
   summary?: string;
-  /** llm; present only for the turn's author */
-  developer?: { prompt_excerpt?: string; response_excerpt?: string };
+  /**
+   * llm; present only for the turn's author. `response_chars` is the
+   * output's whole length when `response_excerpt` is cut.
+   */
+  developer?: {
+    prompt_excerpt?: string;
+    response_excerpt?: string;
+    response_chars?: number;
+  };
   /** llm, a step that calls tools: its 1-based round and the round cap. */
   round?: number;
   maxRounds?: number | null;

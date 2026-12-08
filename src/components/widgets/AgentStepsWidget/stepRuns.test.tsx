@@ -56,4 +56,27 @@ describe('stepRunsOf', () => {
     );
     expect(runs.steps.check.status).toBe('done');
   });
+
+  test('a step carries what it gave back, and how long it was when cut', () => {
+    const gave = (developer: object, forEach?: string): ActivityEvent =>
+      ({
+        ...end(200),
+        developer,
+        ...(forEach ? { forEach } : {}),
+      }) as ActivityEvent;
+    const output = (developer: object, forEach?: string) =>
+      stepRunsOf(
+        { events: [start(100), gave(developer, forEach)], isLive: false },
+        {}
+      ).steps[forEach ?? 'check']?.output;
+    expect(output({ response_excerpt: '{"verdict":"ok"}' })).toEqual({
+      text: '{"verdict":"ok"}',
+      chars: undefined,
+    });
+    expect(
+      output({ response_excerpt: 'Draft…', response_chars: 4000 })
+    ).toEqual({ text: 'Draft…', chars: 4000 });
+    expect(output({ prompt_excerpt: 'p' })).toBeUndefined();
+    expect(output({ response_excerpt: 'branch' }, 'each')).toBeUndefined();
+  });
 });
