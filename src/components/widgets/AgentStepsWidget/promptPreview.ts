@@ -3,8 +3,8 @@
  * runtime does (retrieval-server routes/retrieve.py and graph/nodes/llm_node.py):
  * a saved instruction replaces the step's own instructions, which replace the
  * runtime's "You are a helpful assistant."; the step that writes the answer
- * gets the agent's persona instead. The message is "Prompt" with each
- * value filled in, after the earlier chat when the step includes it.
+ * gets the chat's persona when it has neither. The message is "Prompt" with
+ * each value filled in, after the earlier chat when the step includes it.
  */
 import type { InstructionOption } from '../GraphEditorWidget/types';
 import { savedInstructionText } from '../AgentMakerWidget/savedInstructionText';
@@ -58,7 +58,7 @@ export function previewOf({
     typeof config.system_prompt === 'string' ? config.system_prompt : '';
   let source: SystemSource;
   let system: string;
-  if (answering) {
+  if (answering && !instructionId && !own.trim()) {
     source = 'persona';
     system = '';
   } else if (instructionId) {

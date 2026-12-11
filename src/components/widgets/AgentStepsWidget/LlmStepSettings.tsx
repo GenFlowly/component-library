@@ -162,7 +162,7 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   noInstruction: 'No instruction',
   platformDefault: 'Platform default',
   personaNote:
-    'The instruction is the agent’s persona. The working rules under How it works are sent before it.',
+    'This step writes the reply. Its System Prompt and model are used when set; otherwise the instruction and model picked in the chat. The working rules under How it works are sent before it.',
   toolsTitle: 'Tools it may call',
   stepToolsTitle: 'Tools this step may call',
   stepToolsNote:
@@ -198,7 +198,7 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   previewSystem: 'System Prompt',
   previewMessage: 'Prompt',
   previewPersona:
-    'The agent’s instruction (its persona) and working rules, with the person’s memories and today’s date.',
+    'No System Prompt here, so the instruction picked in the chat (its persona) and the working rules, with the person’s memories and today’s date.',
   previewSaved: 'The saved instruction “{name}”:',
   previewDefault: 'No instructions, so the runtime’s own:',
   previewHistoryContext:
@@ -423,7 +423,7 @@ export default function LlmStepSettings({
   const digest = [
     instructionId
       ? instructionName
-      : ownPrompt.trim() && !answering
+      : ownPrompt.trim()
         ? labels.inlineInstruction
         : labels.noInstruction,
     model,

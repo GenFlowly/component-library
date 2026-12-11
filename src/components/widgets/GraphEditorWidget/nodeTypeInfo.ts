@@ -179,7 +179,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
     label: 'LLM',
     kind: 'llm',
     color: LLM_COLOR,
-    hasPrompt: false,
+    hasPrompt: true,
     paletteHidden: true,
   },
 

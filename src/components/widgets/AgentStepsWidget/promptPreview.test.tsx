@@ -60,11 +60,21 @@ describe('what an LLM step sends', () => {
     });
   });
 
-  test('the answering step gets the agent’s persona', () => {
+  test('the answering step sends its own System Prompt, or the chat’s persona when it has none', () => {
     expect(
       previewOf({ ...base, answering: true, config: { system_prompt: 'x' } })
-        .source
-    ).toBe('persona');
+    ).toMatchObject({ source: 'own', system: 'x' });
+    expect(
+      previewOf({
+        ...base,
+        answering: true,
+        config: { instruction_id: 'INS-1', system_prompt: 'x' },
+      }).source
+    ).toBe('saved');
+    expect(previewOf({ ...base, answering: true, config: {} })).toMatchObject({
+      source: 'persona',
+      system: '',
+    });
   });
 
   test('what it reads, with the question, today’s date and earlier values filled in', () => {

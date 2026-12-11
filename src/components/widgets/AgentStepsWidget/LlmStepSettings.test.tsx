@@ -195,8 +195,12 @@ describe('LLM step settings', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.getByText(
-        'The instruction is the agent’s persona. The working rules under How it works are sent before it.'
+        'This step writes the reply. Its System Prompt and model are used when set; otherwise the instruction and model picked in the chat. The working rules under How it works are sent before it.'
       )
+    ).toBeInTheDocument();
+    // A reply step stored as the legacy RESPONSE_GENERATOR offers its System Prompt too.
+    expect(
+      screen.getByTestId('agent-steps-settings-instruction')
     ).toBeInTheDocument();
   });
 
