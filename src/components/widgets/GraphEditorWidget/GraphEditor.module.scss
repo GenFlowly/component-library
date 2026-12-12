@@ -531,6 +531,13 @@
 
 // Scroll viewport for the node-settings sidebar. Deliberately style-free
 // beyond scrolling: AgentMaker renders inside exactly as it does standalone.
+.desktopOnlyNote {
+  margin: 0;
+  padding: 1rem;
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+}
+
 .configBody {
   box-sizing: border-box;
   padding: 0.5rem;

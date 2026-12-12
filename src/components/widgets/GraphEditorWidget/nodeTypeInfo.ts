@@ -7,6 +7,35 @@ import type { NodeTypeInfo } from './types';
  */
 export const TYPE_COLOR_CSS_VAR = '--graph-editor-type-color';
 
+/** The step that runs a coding CLI on the person's Mac (retrieval graph/nodes/coding_agent.py). */
+export const CODING_AGENT_NODE_TYPE = 'CODING_AGENT';
+
+/** The coding CLIs the Mac app runs. */
+export const CODING_AGENTS = [
+  { value: 'claude-code', label: 'Claude Code' },
+  { value: 'codex', label: 'Codex' },
+  { value: 'opencode', label: 'OpenCode' },
+];
+
+/** What a coding agent may do, lowest first: the same levels the Mac app's run dialog offers. */
+export const CODING_LEVELS = [
+  {
+    value: 'read',
+    label: 'Read only',
+    hint: 'It reads the folder and answers. Nothing is changed.',
+  },
+  {
+    value: 'edit',
+    label: 'Edit files',
+    hint: 'It reads and edits files. It runs no commands.',
+  },
+  {
+    value: 'edit_and_run',
+    label: 'Edit files and run commands',
+    hint: 'It edits files and runs commands, such as tests, in the folder.',
+  },
+];
+
 /** Accent colour of the LLM primitive — shared by every LLM-backed type alias. */
 const LLM_COLOR = 'var(--color-accent-violet)';
 
@@ -145,6 +174,69 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
         label: 'Saves the reply as',
         type: 'text',
         placeholder: 'human_response',
+      },
+    ],
+  },
+
+  {
+    nodeType: CODING_AGENT_NODE_TYPE,
+    label: 'Coding agent',
+    kind: 'coding',
+    color: 'var(--color-accent-indigo)',
+    hasPrompt: false,
+    desktopOnly: true,
+    description:
+      'Runs Claude Code, Codex or OpenCode on your Mac, in a folder you choose, and writes its final answer for later steps.',
+    requiredAttributes: [
+      'Runs only from the Mac app, which runs the coding agent on that Mac',
+      'input_template: the Prompt ({key} fields render)',
+      'workspace: a name; the Mac app asks once which folder it is',
+      'max_level: the most it may do; the level itself comes from the chat or project',
+      'Writes the final answer to output_key (default coding_result)',
+    ],
+    defaultConfig: JSON.stringify({
+      agent: 'claude-code',
+      input_template: '{original_query}',
+      time_limit_minutes: 30,
+      output_key: 'coding_result',
+    }),
+    configFields: [
+      {
+        key: 'agent',
+        label: 'Agent',
+        type: 'select',
+        options: CODING_AGENTS,
+      },
+      {
+        key: 'model',
+        label: 'Model',
+        type: 'text',
+        placeholder: "The coding agent's default",
+        hint: 'A model name the coding agent knows, such as haiku. Leave it empty to use its default.',
+      },
+      {
+        key: 'workspace',
+        label: 'Workspace',
+        type: 'text',
+        placeholder: 'genai-proxy-service',
+        hint: 'A name for a folder. The Mac app asks which folder it is the first time, then remembers.',
+      },
+      {
+        key: 'max_level',
+        label: 'At most',
+        type: 'select',
+        placeholder: "No limit: the chat's or project's choice",
+        options: CODING_LEVELS,
+        hint: "The level itself comes from the chat's or project's coding preferences. This caps it.",
+      },
+      {
+        key: 'time_limit_minutes',
+        label: 'Time limit (minutes)',
+        type: 'number',
+        min: 1,
+        max: 60,
+        placeholder: '30',
+        hint: 'The step fails if the coding agent takes longer. 30 by default, 60 at most.',
       },
     ],
   },

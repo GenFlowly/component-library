@@ -52,6 +52,7 @@ import {
 } from './serialization';
 import { validateAgentGraph } from './validation';
 import { settingsCatalogEntry, settingsConfigFields } from './nodeSettings';
+import { isDesktopApp } from '../../../utils/desktopApp';
 import {
   AgentFlowNode,
   DEFAULT_ROUTE_LABEL,
@@ -87,6 +88,7 @@ const DEFAULT_LABELS: GraphEditorLabels = {
   paletteFooterNote:
     'Graphs must produce generated_response · only a Tools step loops; to repeat steps, use a Loop step',
   unknownNodeType: 'Unknown step type: {type}',
+  desktopOnlyNote: 'Runs only in the Mac app.',
   collapsePalette: 'Collapse palette',
   expandPalette: 'Expand palette',
   nodeNameLabel: 'Name',
@@ -923,61 +925,71 @@ function GraphEditorInner({
             {/* AgentMaker renders as-is (own strings, own card look); the
                 sidebar's stack scrolls it. */}
             <div className={styles.configBody}>
-              <AgentMaker
-                key={selectedNode.id}
-                data-testid="graph-editor-config"
-                node={{
-                  id: selectedNode.id,
-                  name: selectedNode.data.name,
-                  nodeType: selectedNode.data.nodeType,
-                  config: selectedNode.data.config,
-                  conditional: selectedNode.data.conditional,
-                  isEntry: selectedNode.id === entryPoint,
-                }}
-                configFields={settingsConfigFields(
-                  selectedNode.data.nodeType,
-                  nodeCatalog,
-                  typeInfoByType.get(selectedNode.data.nodeType)
-                )}
-                catalogEntry={settingsCatalogEntry(
-                  selectedNode.data.nodeType,
-                  nodeCatalog,
-                  typeInfoByType.get(selectedNode.data.nodeType)
-                )}
-                instructions={instructions.map(option => ({
-                  id: option.instructionId,
-                  name: option.name,
-                  version: option.latestVersion ?? 1,
-                  preview: option.preview,
-                  text: option.text,
-                  versionTexts: option.versionTexts,
-                }))}
-                vendors={vendors}
-                getModelsForVendor={getModelsForVendor}
-                conditionOptions={conditionOptions}
-                onRename={newName => renameNode(selectedNode.id, newName)}
-                onConfigChange={config =>
-                  changeNodeConfig(selectedNode.id, config)
-                }
-                onSetEntryPoint={() => setEntryPoint(selectedNode.id)}
-                onSaveAsPreset={
-                  onSaveAsPreset
-                    ? () =>
-                        onSaveAsPreset({
-                          nodeId: selectedNode.id,
-                          nodeType: selectedNode.data.nodeType,
-                          name: selectedNode.data.name,
-                          config: selectedNode.data.config,
-                        })
-                    : undefined
-                }
-                onDeleteNode={() =>
-                  deleteElements({ nodes: [{ id: selectedNode.id }] })
-                }
-                onRequestCreateInstruction={onRequestCreateInstruction}
-                instructionEditHref={instructionEditHref}
-                onRefreshInstructions={onRefreshInstructions}
-              />
+              {typeInfoByType.get(selectedNode.data.nodeType)?.desktopOnly &&
+              !isDesktopApp() ? (
+                <p
+                  className={styles.desktopOnlyNote}
+                  data-testid="graph-editor-desktop-only"
+                >
+                  {labels.desktopOnlyNote}
+                </p>
+              ) : (
+                <AgentMaker
+                  key={selectedNode.id}
+                  data-testid="graph-editor-config"
+                  node={{
+                    id: selectedNode.id,
+                    name: selectedNode.data.name,
+                    nodeType: selectedNode.data.nodeType,
+                    config: selectedNode.data.config,
+                    conditional: selectedNode.data.conditional,
+                    isEntry: selectedNode.id === entryPoint,
+                  }}
+                  configFields={settingsConfigFields(
+                    selectedNode.data.nodeType,
+                    nodeCatalog,
+                    typeInfoByType.get(selectedNode.data.nodeType)
+                  )}
+                  catalogEntry={settingsCatalogEntry(
+                    selectedNode.data.nodeType,
+                    nodeCatalog,
+                    typeInfoByType.get(selectedNode.data.nodeType)
+                  )}
+                  instructions={instructions.map(option => ({
+                    id: option.instructionId,
+                    name: option.name,
+                    version: option.latestVersion ?? 1,
+                    preview: option.preview,
+                    text: option.text,
+                    versionTexts: option.versionTexts,
+                  }))}
+                  vendors={vendors}
+                  getModelsForVendor={getModelsForVendor}
+                  conditionOptions={conditionOptions}
+                  onRename={newName => renameNode(selectedNode.id, newName)}
+                  onConfigChange={config =>
+                    changeNodeConfig(selectedNode.id, config)
+                  }
+                  onSetEntryPoint={() => setEntryPoint(selectedNode.id)}
+                  onSaveAsPreset={
+                    onSaveAsPreset
+                      ? () =>
+                          onSaveAsPreset({
+                            nodeId: selectedNode.id,
+                            nodeType: selectedNode.data.nodeType,
+                            name: selectedNode.data.name,
+                            config: selectedNode.data.config,
+                          })
+                      : undefined
+                  }
+                  onDeleteNode={() =>
+                    deleteElements({ nodes: [{ id: selectedNode.id }] })
+                  }
+                  onRequestCreateInstruction={onRequestCreateInstruction}
+                  instructionEditHref={instructionEditHref}
+                  onRefreshInstructions={onRefreshInstructions}
+                />
+              )}
               {selectedNode.data.nodeType === ROUTE_NODE_TYPE && (
                 <RouteSettings
                   key={`route-${selectedNode.id}`}

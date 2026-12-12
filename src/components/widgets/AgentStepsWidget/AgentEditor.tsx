@@ -42,6 +42,7 @@ import {
   StepChoice,
   uniqueStepName,
 } from './stepChoices';
+import { isDesktopApp } from '../../../utils/desktopApp';
 import { EditorDockContext } from './editorDock';
 import type { AgentRun } from './stepRuns';
 import AgentRunCompare, {
@@ -564,10 +565,12 @@ export default function AgentEditor({
     </button>
   );
 
+  // A step that runs only in the Mac app is offered only there.
+  const offered = stepChoices.filter(c => !c.desktopOnly || isDesktopApp());
   const groups: [string, React.ReactNode[]][] = [
     [
       labels.stepsGroup,
-      stepChoices
+      offered
         .filter(c => c.group === 'steps' && matches(c.label, c.description))
         .map(c =>
           paletteItem(
@@ -582,7 +585,7 @@ export default function AgentEditor({
     ],
     [
       labels.flowGroup,
-      stepChoices
+      offered
         .filter(c => c.group === 'flow' && matches(c.label, c.description))
         .map(c =>
           paletteItem(

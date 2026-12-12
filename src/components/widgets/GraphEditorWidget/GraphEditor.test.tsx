@@ -537,8 +537,13 @@ describe('GraphEditor', () => {
 describe('GraphEditor palette node types', () => {
   test('without a nodeTypes prop only the runtime primitives populate the section', () => {
     render(<GraphEditor {...defaultProps} graph={buildGraph()} />);
-    const shown = DEFAULT_NODE_TYPE_INFOS.filter(info => !info.paletteHidden);
-    const hidden = DEFAULT_NODE_TYPE_INFOS.filter(info => info.paletteHidden);
+    // In a browser: a Mac-app-only step (Coding agent) isn't offered either.
+    const shown = DEFAULT_NODE_TYPE_INFOS.filter(
+      info => !info.paletteHidden && !info.desktopOnly
+    );
+    const hidden = DEFAULT_NODE_TYPE_INFOS.filter(
+      info => info.paletteHidden || info.desktopOnly
+    );
     shown.forEach(info => {
       expect(
         screen.getByTestId(`graph-editor-palette-type-${info.nodeType}`)

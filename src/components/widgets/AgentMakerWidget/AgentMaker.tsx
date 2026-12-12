@@ -844,6 +844,29 @@ function NodeFlavor({
   const hasPrompt = catalogEntry?.hasPrompt ?? false;
   // Template, model and reasoning are LLM settings; other step types show only their own fields.
   const isLlm = (catalogEntry?.kind ?? 'llm') === 'llm';
+  // A coding agent step has a Prompt and a Response name too, but no model call of ours.
+  const isCoding = catalogEntry?.kind === 'coding';
+
+  const inputTemplateField = (
+    <div className={styles.templateField}>
+      <span className={styles.fieldLabel}>
+        {strings.inputTemplateHint}
+        <InfoTip
+          text={strings.inputTemplateHelp}
+          data-testid={`${testId}-input-template-info`}
+        />
+      </span>
+      <TextEditor
+        id={`${testId}-input-template-${node.id}`}
+        value={inputTemplate}
+        onChange={value => updateConfig({ input_template: value || undefined })}
+        disableCache={true}
+        height="8rem"
+        fullWidth
+        data-testid={`${testId}-input-template`}
+      />
+    </div>
+  );
 
   const instructionSelectOptions = [
     ...(canInline
@@ -1033,30 +1056,11 @@ function NodeFlavor({
         </section>
       )}
 
+      {isCoding && showInputTemplate && inputTemplateField}
+
       {isLlm && (
         <>
-          {showInputTemplate && (
-            <div className={styles.templateField}>
-              <span className={styles.fieldLabel}>
-                {strings.inputTemplateHint}
-                <InfoTip
-                  text={strings.inputTemplateHelp}
-                  data-testid={`${testId}-input-template-info`}
-                />
-              </span>
-              <TextEditor
-                id={`${testId}-input-template-${node.id}`}
-                value={inputTemplate}
-                onChange={value =>
-                  updateConfig({ input_template: value || undefined })
-                }
-                disableCache={true}
-                height="8rem"
-                fullWidth
-                data-testid={`${testId}-input-template`}
-              />
-            </div>
-          )}
+          {showInputTemplate && inputTemplateField}
 
           <Grid gap="sm" data-testid={`${testId}-model-row`}>
             <ModelPreferenceFields
@@ -1091,7 +1095,7 @@ function NodeFlavor({
         </>
       )}
 
-      {hasPrompt && showOutputKey && (
+      {(hasPrompt || isCoding) && showOutputKey && (
         <div className={styles.templateField}>
           <InputTextWithHint
             hint={strings.outputKeyHint}
@@ -1107,6 +1111,47 @@ function NodeFlavor({
 
       {configFields.map(field => {
         const raw = parsed[field.key];
+        if (field.type === 'select') {
+          const chosen = field.options?.find(option => option.value === raw);
+          return (
+            <label key={field.key} className={styles.fieldLabel}>
+              <span>
+                {field.label}
+                {field.hint && (
+                  <InfoTip
+                    text={field.hint}
+                    data-testid={`${testId}-field-${field.key}-info`}
+                  />
+                )}
+              </span>
+              <select
+                className={styles.plainInput}
+                value={typeof raw === 'string' ? raw : ''}
+                onChange={e =>
+                  updateConfig({ [field.key]: e.target.value || undefined })
+                }
+                data-testid={`${testId}-field-${field.key}`}
+              >
+                {(field.placeholder || !field.options?.length) && (
+                  <option value="">{field.placeholder ?? ''}</option>
+                )}
+                {field.options?.map(option => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {chosen?.hint && (
+                <span
+                  className={styles.fieldHint}
+                  data-testid={`${testId}-field-${field.key}-explained`}
+                >
+                  {chosen.hint}
+                </span>
+              )}
+            </label>
+          );
+        }
         if (field.type === 'boolean') {
           return (
             <label key={field.key} className={styles.checkboxLabel}>

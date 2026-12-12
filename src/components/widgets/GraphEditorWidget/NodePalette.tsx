@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import styles from './GraphEditor.module.scss';
 import { NodeCatalogEntry, NodeTypeInfo } from './types';
 import { TYPE_COLOR_CSS_VAR } from './nodeTypeInfo';
+import { isDesktopApp } from '../../../utils/desktopApp';
 
 /**
  * dataTransfer MIME type of palette drags. The payload is a JSON-encoded
@@ -105,7 +106,10 @@ export default function NodePalette({
   const filteredTypes = useMemo(() => {
     // Legacy alias types resolve colors/labels for existing graphs but are
     // not offered for dropping — only real runtime primitives are.
-    const visible = typeInfos.filter(info => !info.paletteHidden);
+    // A step that runs only in the Mac app is offered only there.
+    const visible = typeInfos.filter(
+      info => !info.paletteHidden && (!info.desktopOnly || isDesktopApp())
+    );
     if (!query) return visible;
     return visible.filter(
       info =>

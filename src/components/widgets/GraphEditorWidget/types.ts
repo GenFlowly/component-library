@@ -99,7 +99,9 @@ export interface NodeConfigField {
   /** Config JSON key, e.g. "max_memories". */
   key: string;
   label: string;
-  type: 'text' | 'number' | 'boolean';
+  type: 'text' | 'number' | 'boolean' | 'select';
+  /** A select's choices, each with a line saying what it means. */
+  options?: { value: string; label: string; hint?: string }[];
   placeholder?: string;
   min?: number;
   max?: number;
@@ -142,7 +144,7 @@ export interface NodeCatalogEntry {
  * (Parallel, For each, Loop) hold other steps.
  */
 export type NodeKind =
-  'llm' | 'memory' | 'tools' | 'human_input' | 'flow' | 'route';
+  'llm' | 'memory' | 'tools' | 'human_input' | 'flow' | 'route' | 'coding';
 
 export interface NodeTypeInfo {
   nodeType: string;
@@ -162,6 +164,8 @@ export interface NodeTypeInfo {
    * graphs, but only real primitives are offered for dropping.
    */
   paletteHidden?: boolean;
+  /** Runs only in the Mac app: offered there, and read-only anywhere else. */
+  desktopOnly?: boolean;
   /** Shows the instruction selector in the config panel for bare nodes of this type. */
   hasPrompt?: boolean;
   /** Config keys the panel edits with dedicated inputs for this type. */
@@ -207,6 +211,8 @@ export interface GraphEditorLabels {
   paletteFooterNote: string;
   /** Badge of a node whose type the editor doesn't know; `{type}` is replaced. */
   unknownNodeType: string;
+  /** In place of the settings of a step that runs only in the Mac app, anywhere else. */
+  desktopOnlyNote: string;
   collapsePalette: string;
   expandPalette: string;
   nodeNameLabel: string;

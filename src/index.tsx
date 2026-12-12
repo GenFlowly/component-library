@@ -402,6 +402,7 @@ export type {
   BarChartPoint,
 } from './components/common/BarChart/BarChart';
 export { formatCount, formatCompactCount } from './utils/numberFormat';
+export { isDesktopApp, DESKTOP_APP_MARKER } from './utils/desktopApp';
 export {
   prepareImageForUpload,
   MAX_IMAGE_UPLOAD_BYTES,

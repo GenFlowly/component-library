@@ -77,8 +77,12 @@ import {
   variableLabel,
   withRenames,
   withInputName,
+  laterValues,
 } from './variables';
 import NameInput from './NameInput';
+import TemplateField from './TemplateField';
+import { isDesktopApp } from '../../../utils/desktopApp';
+import { CODING_AGENTS } from '../GraphEditorWidget/nodeTypeInfo';
 import {
   insertRouteStep,
   isRouteStep,
@@ -184,6 +188,16 @@ export interface AgentStepsLabels {
   rounds: string;
   memorySummary: string;
   humanSummary: string;
+  /** A Coding agent step: its CLI and workspace, and its model when it has one. */
+  codingSummary: string;
+  codingSummaryModel: string;
+  codingSummaryNoWorkspace: string;
+  codingPrompt: string;
+  codingPromptPlaceholder: string;
+  /** Where a Coding agent step's final answer goes. */
+  savesAnswerAs: string;
+  /** In place of the settings of a step that runs only in the Mac app, anywhere else. */
+  desktopOnlyNote: string;
   toolsStepSummary: string;
   parallelSummary: string;
   forEachSummary: string;
@@ -307,6 +321,14 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   rounds: 'up to {count} rounds',
   memorySummary: '{core} core memories · recalls up to {recall} related',
   humanSummary: 'Asks: {prompt}',
+  codingSummary: '{agent} in {workspace}',
+  codingSummaryModel: '{agent} ({model}) in {workspace}',
+  codingSummaryNoWorkspace: '{agent} · no workspace yet',
+  codingPrompt: 'Prompt',
+  codingPromptPlaceholder:
+    'What the coding agent should do. Add variables for values from earlier steps.',
+  savesAnswerAs: 'Saves its answer as',
+  desktopOnlyNote: 'Runs only in the Mac app.',
   toolsStepSummary: 'Runs the tools the step before asked for',
   parallelSummary: '{count} branches side by side',
   forEachSummary: 'Once per item · {count} steps inside',
@@ -536,6 +558,18 @@ function summaryOf(
       return fill(labels.humanSummary, {
         prompt: typeof config.prompt === 'string' ? config.prompt : '',
       });
+    case 'CODING_AGENT': {
+      const agent =
+        CODING_AGENTS.find(a => a.value === config.agent)?.label ??
+        (typeof config.agent === 'string' ? config.agent : '');
+      const workspace =
+        typeof config.workspace === 'string' ? config.workspace.trim() : '';
+      const model = typeof config.model === 'string' ? config.model.trim() : '';
+      if (!workspace) return fill(labels.codingSummaryNoWorkspace, { agent });
+      return model
+        ? fill(labels.codingSummaryModel, { agent, model, workspace })
+        : fill(labels.codingSummary, { agent, workspace });
+    }
     case 'TOOL_EXECUTOR':
       return labels.toolsStepSummary;
     case 'PARALLEL':
@@ -987,9 +1021,14 @@ export default function AgentSteps({
     return (id: string) => byNode.get(id) ?? [];
   }, [graph]);
 
+  const inDesktopApp = isDesktopApp();
+  /** What "Add a step" offers here: a Mac-app-only step only in the Mac app. */
+  const offeredChoices = stepChoices.filter(
+    c => !c.desktopOnly || inDesktopApp
+  );
   /** Steps a flow step may hold: LLM steps and Memory. */
-  const innerChoices = stepChoices.filter(
-    c => c.group === 'steps' && c.nodeType !== 'HUMAN_INPUT'
+  const innerChoices = offeredChoices.filter(
+    c => c.group === 'steps' && c.nodeType !== 'HUMAN_INPUT' && !c.desktopOnly
   );
 
   const addStep = (position: StepPosition, key: string) =>
@@ -1000,7 +1039,7 @@ export default function AgentSteps({
     ) : (
       <AddStep
         position={position}
-        choices={position.at === 'flow' ? innerChoices : stepChoices}
+        choices={position.at === 'flow' ? innerChoices : offeredChoices}
         labels={labels}
         onAdd={add}
         testId={`${testId}-add-${key}`}
@@ -1013,7 +1052,9 @@ export default function AgentSteps({
     if (!node) return null;
     const info = infoOf(node.nodeType);
     const color = colorForNodeType(node.nodeType, info);
-    const open = expandedIds.includes(id) && !readOnly;
+    // A Mac-app-only step can't be set up anywhere else; it shows its summary and a note.
+    const locked = Boolean(info?.desktopOnly) && !inDesktopApp;
+    const open = expandedIds.includes(id) && !readOnly && !locked;
     const ran = runs?.steps[id];
     const waiting = !!runs && !ran && runs.status === 'live';
     const summary = ran
@@ -1037,6 +1078,7 @@ export default function AgentSteps({
             onClick={event => {
               if (
                 !readOnly &&
+                !locked &&
                 !(event.target as HTMLElement).closest('button, input') &&
                 !endsSelection(event.currentTarget)
               )
@@ -1073,7 +1115,7 @@ export default function AgentSteps({
               </span>
             </span>
             {ran && runChip(ran, id)}
-            {!readOnly && (
+            {!readOnly && !locked && (
               <button
                 type="button"
                 className={styles.chevronButton}
@@ -1141,6 +1183,14 @@ export default function AgentSteps({
             </span>
           )}
         </div>
+        {locked && (
+          <div
+            className={styles.cardNote}
+            data-testid={`${testId}-desktop-only-${id}`}
+          >
+            {labels.desktopOnlyNote}
+          </div>
+        )}
         {issuesOf(id).map(message => (
           <div
             key={message}
@@ -1197,6 +1247,39 @@ export default function AgentSteps({
                 labels={llmStepLabels}
                 data-testid={`${testId}-llm-${id}`}
               />
+            ) : info?.kind === 'coding' ? (
+              <>
+                <TemplateField
+                  value={
+                    typeof parseConfig(node).input_template === 'string'
+                      ? (parseConfig(node).input_template as string)
+                      : ''
+                  }
+                  onChange={text =>
+                    change(
+                      setStepConfig(
+                        graph,
+                        id,
+                        JSON.stringify({
+                          ...parseConfig(node),
+                          input_template: text || undefined,
+                        })
+                      )
+                    )
+                  }
+                  readable={keys?.[id] ?? null}
+                  later={keys?.[id] ? laterValues(id, keys) : []}
+                  inputName={graph.inputName}
+                  stepName={stepName}
+                  colorOfType={colorOfType}
+                  label={labels.codingPrompt}
+                  placeholder={labels.codingPromptPlaceholder}
+                  aria-label={labels.codingPrompt}
+                  data-testid={`${testId}-coding-prompt-${id}`}
+                />
+                {replyName(id, node, 'coding_result', labels.savesAnswerAs)}
+                {stepSettings(id, node, info)}
+              </>
             ) : (
               <>
                 {info?.kind === 'human_input' &&
@@ -1429,15 +1512,20 @@ export default function AgentSteps({
   );
 
   /** Human check: the name the person's reply goes under, renamed in place. */
-  const replyName = (id: string, node: AgentGraphNode) => {
+  const replyName = (
+    id: string,
+    node: AgentGraphNode,
+    defaultKey = 'human_response',
+    label = labels.savesReplyAs
+  ) => {
     const config = parseConfig(node);
     const key =
       typeof config.output_key === 'string' && config.output_key
         ? config.output_key
-        : 'human_response';
+        : defaultKey;
     return (
       <div className={styles.joinLine}>
-        <span>{labels.savesReplyAs}</span>
+        <span>{label}</span>
         <NameInput
           value={variableLabel(key, knownValues)}
           onRename={name =>
@@ -1454,7 +1542,7 @@ export default function AgentSteps({
             )
           }
           color={tagColorOf(node.nodeType, colorOfType)}
-          aria-label={labels.savesReplyAs}
+          aria-label={label}
           data-testid={`${testId}-reply-name-${id}`}
         />
       </div>
@@ -1502,9 +1590,9 @@ export default function AgentSteps({
       onRequestCreateInstruction={onRequestCreateInstruction}
       instructionEditHref={instructionEditHref}
       onRefreshInstructions={onRefreshInstructions}
-      showInputTemplate={info?.kind !== 'llm'}
+      showInputTemplate={info?.kind !== 'llm' && info?.kind !== 'coding'}
       showName={false}
-      showOutputKey={info?.kind !== 'llm'}
+      showOutputKey={info?.kind !== 'llm' && info?.kind !== 'coding'}
       modelFromItem={runsOnItemModel(graph, id)}
       modelFieldsLayout={creativity ? 'stacked' : 'inline'}
       modelFieldsExtra={creativity}

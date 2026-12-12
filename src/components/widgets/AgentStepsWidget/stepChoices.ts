@@ -6,6 +6,8 @@ export interface StepChoice {
   group: 'steps' | 'flow';
   /** Shown but not addable yet. */
   disabled?: boolean;
+  /** Offered only inside the Mac app, and never inside a flow step. */
+  desktopOnly?: boolean;
 }
 
 /** What "Add a step" offers, in order: the steps, then the flow steps. */
@@ -28,6 +30,14 @@ export const DEFAULT_STEP_CHOICES: StepChoice[] = [
     label: 'Human check',
     description: 'Pauses the run until a person replies.',
     group: 'steps',
+  },
+  {
+    nodeType: 'CODING_AGENT',
+    label: 'Coding agent',
+    description:
+      "Runs Claude Code, Codex or OpenCode on your Mac, in a folder you choose. Its final answer is the step's response.",
+    group: 'steps',
+    desktopOnly: true,
   },
   {
     nodeType: 'FOR_EACH',
