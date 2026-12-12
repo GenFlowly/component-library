@@ -409,6 +409,97 @@ $text-secondary: color-mix(in srgb, #{$color-text-primary} 78%, transparent);
   white-space: pre-line;
 }
 
+// ----- a coding agent's step -------------------------------------------------
+
+$mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+.codingList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.codingMessage {
+  font-family: $prose;
+  font-size: 17px;
+  line-height: 28px;
+  color: $color-text-primary;
+  overflow-wrap: anywhere;
+}
+
+.codingLine {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.codingHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.codingVerb {
+  font-size: 13px;
+  line-height: 18px;
+  color: $text-secondary;
+}
+
+.codingCommand,
+.codingPath {
+  min-width: 0;
+  font-family: $mono;
+  font-size: 13px;
+  line-height: 18px;
+  color: $color-text-primary;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.codingChip {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  color: $text-secondary;
+  background: $color-overlay-hover;
+  white-space: nowrap;
+}
+
+.codingChipFailed {
+  color: $color-danger;
+  background: color-mix(in srgb, #{$color-danger} 12%, transparent);
+}
+
+.codingOutput {
+  margin: 0;
+  max-height: 7.5em;
+  overflow: auto;
+  font-family: $mono;
+  font-size: 12px;
+  line-height: 18px;
+  color: $text-secondary;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.codingAdded {
+  font-size: 13px;
+  color: $color-success;
+}
+
+.codingRemoved {
+  font-size: 13px;
+  color: $color-danger;
+}
+
 .items {
   display: flex;
   flex-direction: column;
@@ -722,6 +813,9 @@ $text-secondary: color-mix(in srgb, #{$color-text-primary} 78%, transparent);
 }
 .lane-similarity {
   --lane: #{$color-accent-cyan};
+}
+.lane-coding {
+  --lane: #{$color-accent-fuchsia};
 }
 .lane-human {
   --lane: #{$color-accent-teal};

@@ -52,6 +52,8 @@
   --color-accent-orange: #d9480f;
   --color-accent-lime: #5c8d1b;
   --color-accent-cyan: #0e7c86;
+  // A coding agent's work (the Coding agent step and its lane)
+  --color-accent-fuchsia: #c2189f;
 
   // Shadow
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
@@ -167,6 +169,7 @@
   --color-accent-orange: #ff8a3d;
   --color-accent-lime: #a3d65c;
   --color-accent-cyan: #3ec9d6;
+  --color-accent-fuchsia: #ff6fdc;
 
   // Shadow (darker shadows for dark mode)
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
@@ -217,6 +220,7 @@ $color-accent-indigo: var(--color-accent-indigo);
 $color-accent-orange: var(--color-accent-orange);
 $color-accent-lime: var(--color-accent-lime);
 $color-accent-cyan: var(--color-accent-cyan);
+$color-accent-fuchsia: var(--color-accent-fuchsia);
 
 $shadow-sm: var(--shadow-sm);
 $shadow-md: var(--shadow-md);

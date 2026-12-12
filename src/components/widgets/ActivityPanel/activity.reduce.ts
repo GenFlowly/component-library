@@ -23,7 +23,7 @@ import { domainOf } from './activity.format';
 export type ActivityTurnStatus = 'live' | 'done' | 'stopped' | 'failed';
 export type ActivityStepStatus = 'running' | 'done' | 'stopped' | 'failed';
 export type ActivityPhaseId =
-  'setup' | 'memory' | 'plan' | 'search' | 'reason' | 'answer';
+  'setup' | 'memory' | 'plan' | 'search' | 'coding' | 'reason' | 'answer';
 
 export interface ActivityPhase {
   id: ActivityPhaseId;
@@ -260,6 +260,7 @@ const KNOWN_TYPES = new Set([
   'step.branch',
   'step.sources',
   'step.route',
+  'step.coding',
   'turn.end',
 ]);
 
@@ -634,6 +635,8 @@ export function reduceActivity(
       beats.push(beat);
     }
     if (step.forEach && step.kind !== 'tools') continue;
+    // A coding agent's work shows in the thinking panel's own row, not as a beat.
+    if (step.kind === 'coding') continue;
 
     if (step.kind === 'memory') {
       const counts = end?.counts ?? { core: 0, recalled: 0 };
@@ -1020,6 +1023,7 @@ const PHASE_ORDER: ActivityPhaseId[] = [
   'memory',
   'plan',
   'search',
+  'coding',
   'reason',
   'answer',
 ];
@@ -1036,6 +1040,7 @@ function phasesOf(
 ): ActivityPhase[] {
   const ms: Record<ActivityPhaseId, number> = {
     setup: 0,
+    coding: 0,
     memory: 0,
     plan: 0,
     search: 0,
@@ -1059,6 +1064,9 @@ function phasesOf(
       if (live) running = 'search';
     } else if (step.kind === 'input') {
       ms.setup += duration;
+    } else if (step.kind === 'coding') {
+      ms.coding += duration;
+      if (live) running = 'coding';
     } else {
       const outcome = step.end?.outcome;
       const first = step.firstTokenMs;
@@ -1101,6 +1109,7 @@ function currentOf(
   if (!open) return undefined;
   if (open.kind === 'memory') return { kind: 'memory' };
   if (open.kind === 'input') return { kind: 'input' };
+  if (open.kind === 'coding') return { kind: 'tool', name: open.name };
   if (open.kind === 'tools') {
     const calls = callsOf(open);
     const next = calls.find(c => c.status === 'running') ?? calls[0];

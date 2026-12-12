@@ -9,7 +9,7 @@ import { WebSource } from '../ConversationWidget/conversation.models';
  */
 export const ACTIVITY_VERSION = 2;
 
-export type ActivityStepKind = 'memory' | 'llm' | 'tools' | 'input';
+export type ActivityStepKind = 'memory' | 'llm' | 'tools' | 'input' | 'coding';
 
 /**
  * Why an llm step ended: it asked for tools, it wrote the answer (plain or
@@ -136,6 +136,54 @@ export interface StepStartEvent
   fields?: ActivityOutputField[];
   /** The state key the step writes its response to. */
   saves?: string;
+  /** coding: the CLI, the workspace it ran in, and the model it was told to use. */
+  agent?: string;
+  workspace?: string;
+  model?: string;
+}
+
+/**
+ * What a coding agent did, as the Mac app's runner reported it
+ * (retrieval-server activity/schema.py CODING_EVENT_FIELDS): a message, a
+ * command (started, finished with its exit code, or refused), a file read or
+ * edited, another tool (an MCP call is `mcp__<server>__<tool>`), an error,
+ * its usage, or its final answer.
+ */
+export interface ActivityCodingEvent {
+  seq: number;
+  at?: string;
+  type:
+    | 'message'
+    | 'command'
+    | 'file_read'
+    | 'file_edit'
+    | 'tool'
+    | 'error'
+    | 'usage'
+    | 'final'
+    | string;
+  text?: string;
+  command?: string;
+  exitCode?: number;
+  durationMs?: number;
+  path?: string;
+  tool?: string;
+  status?: string;
+}
+
+/** A batch of a running coding step's events, in sequence order. */
+export interface StepCodingEvent extends ActivityEventBase {
+  type: 'step.coding';
+  id: string;
+  node: string;
+  events: ActivityCodingEvent[];
+}
+
+/** A file a coding agent changed, with its lines added and removed. */
+export interface ActivityFileChange {
+  path: string;
+  added: number;
+  removed: number;
 }
 
 /** Where one part of a step's prompt came from. */
@@ -237,6 +285,26 @@ export interface StepEndEvent extends ActivityEventBase, ActivityStepPlace {
   /** llm, a step that routes by a value. */
   route?: ActivityRoute;
   error?: string;
+  /** A failure's message code and values, which the apps translate. */
+  error_code?: string;
+  error_params?: Record<string, string>;
+  /** coding: how its CLI ended and what it changed. */
+  agent?: string;
+  exit_status?: number | null;
+  files_changed?: ActivityFileChange[];
+  /** All the files changed, when files_changed holds only the first ones. */
+  files_changed_count?: number;
+  usage?: {
+    inputTokens?: number;
+    outputTokens?: number;
+    cacheReadTokens?: number;
+    cacheWriteTokens?: number;
+    costUsd?: number;
+  };
+  diff_truncated?: boolean;
+  /** The final answer's start, and its whole length when that's longer. */
+  response?: string;
+  response_chars?: number;
   /** tools */
   calls?: ActivityToolCall[];
   budget?: { used: number; max: number };
@@ -306,4 +374,5 @@ export type ActivityEvent =
   | StepBranchEvent
   | StepSourcesEvent
   | StepRouteEvent
+  | StepCodingEvent
   | TurnEndEvent;

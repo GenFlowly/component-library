@@ -3,11 +3,15 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { Check, X } from 'lucide-react';
 import Chevron from '../../common/SidebarListPanel/Chevron';
-import { DEFAULT_NODE_TYPE_INFOS } from '../GraphEditorWidget/nodeTypeInfo';
-import { ActivityPromptInput } from './activity.models';
+import {
+  CODING_AGENTS,
+  DEFAULT_NODE_TYPE_INFOS,
+} from '../GraphEditorWidget/nodeTypeInfo';
+import { ActivityCodingEvent, ActivityPromptInput } from './activity.models';
 import { ActivityRoundMark, ActivityView } from './activity.reduce';
 import { formatDuration } from './activity.format';
 import {
+  ThinkingCoding,
   ThinkingRound,
   ThinkingRow,
   ThinkingRun,
@@ -38,6 +42,7 @@ const KIND_COLORS: Record<ThinkingRow['kind'], string> = {
   llm: 'var(--color-accent-violet)',
   memory: 'var(--color-accent-amber)',
   input: 'var(--color-accent-teal)',
+  coding: 'var(--color-accent-fuchsia)',
 };
 
 /** The agent maker's color for a step's node type. */
@@ -51,7 +56,22 @@ export function nodeColor(row: {
   return info?.color ?? KIND_COLORS[row.kind];
 }
 
+/** A coding CLI's name, as the editor shows it. */
+export function codingAgentName(agent?: string): string | undefined {
+  if (!agent) return undefined;
+  return CODING_AGENTS.find(a => a.value === agent)?.label ?? agent;
+}
+
 export function rowTitle(t: TFunction, row: ThinkingRow): string {
+  const agent = codingAgentName(row.coding?.agent);
+  if (row.kind === 'coding' && agent) {
+    return row.coding?.workspace
+      ? t('conversation.activity.coding.title', {
+          agent,
+          workspace: row.coding.workspace,
+        })
+      : agent;
+  }
   const parts = [row.name];
   if (row.itemLabel) parts.push(row.itemLabel);
   if (row.pass)
@@ -126,6 +146,7 @@ export function rowSummary(
       ? t('conversation.activity.steps.waiting')
       : t('conversation.activity.steps.asked');
   }
+  if (row.kind === 'coding' && row.coding) return codingSummary(t, row.coding);
   if (row.status === 'running' && last.status !== 'running') {
     const running = last.calls.filter(c => c.view.status === 'running');
     if (row.rounds.length > 1 && last.round != null)
@@ -211,6 +232,301 @@ export function rowSummary(
   let line = parts.join(' · ');
   if (row.route?.to) line += ` → ${row.route.to}`;
   return line;
+}
+
+/** The last part of a path: enough to name a file in a summary line. */
+function fileName(path?: string): string {
+  return (path ?? '').split('/').filter(Boolean).pop() ?? '';
+}
+
+/** A coding step's line: what it's doing now, or how it ended. */
+export function codingSummary(t: TFunction, coding: ThinkingCoding): string {
+  switch (coding.ending) {
+    case 'running': {
+      const last = [...coding.events]
+        .reverse()
+        .find(e => e.type !== 'usage' && e.type !== 'final');
+      if (last?.type === 'command' && last.status === 'started')
+        return t('conversation.activity.coding.running', {
+          command: last.command,
+        });
+      if (last?.type === 'file_edit')
+        return t('conversation.activity.coding.editing', {
+          file: fileName(last.path),
+        });
+      if (last?.type === 'file_read')
+        return t('conversation.activity.coding.reading', {
+          file: fileName(last.path),
+        });
+      return t('conversation.activity.coding.working');
+    }
+    case 'stopped':
+      return t('conversation.activity.steps.stopped');
+    case 'disconnected':
+      return t('conversation.activity.coding.disconnected');
+    case 'time_limit':
+      return t('conversation.activity.coding.timeLimit');
+    case 'failed':
+      return codingError(t, coding);
+    default: {
+      const files = coding.filesChangedCount ?? coding.filesChanged.length;
+      if (!files) return t('conversation.activity.coding.changedNothing');
+      const added = coding.filesChanged.reduce((n, f) => n + f.added, 0);
+      const removed = coding.filesChanged.reduce((n, f) => n + f.removed, 0);
+      return t('conversation.activity.coding.changed', {
+        count: files,
+        added,
+        removed,
+      });
+    }
+  }
+}
+
+/** A failed coding step's message, in the app's words when it has them. */
+function codingError(t: TFunction, coding: ThinkingCoding): string {
+  const fallback = coding.error ?? t('conversation.activity.steps.failed');
+  return coding.errorCode
+    ? t(`serverMessages.${coding.errorCode}`, {
+        ...coding.errorParams,
+        defaultValue: fallback,
+      })
+    : fallback;
+}
+
+/** Whose login a CLI's usage is billed to: the person's own, never ours. */
+function billedTo(t: TFunction, agent?: string): string {
+  if (agent === 'claude-code')
+    return t('conversation.activity.coding.billedClaude');
+  if (agent === 'codex') return t('conversation.activity.coding.billedChatGpt');
+  return t('conversation.activity.coding.billedOwn');
+}
+
+/** An MCP call's tool name reads mcp__<server>__<tool>. */
+function mcpParts(tool?: string): { server: string; tool: string } | null {
+  const match = /^mcp__(.+?)__(.+)$/.exec(tool ?? '');
+  return match ? { server: match[1], tool: match[2] } : null;
+}
+
+/** One thing a coding agent did, as a line of the step's detail. */
+function CodingEventLine({ event }: { event: ActivityCodingEvent }) {
+  const { t } = useTranslation();
+  switch (event.type) {
+    case 'message':
+      return event.text?.trim() ? (
+        <li className={styles.codingMessage} data-testid="coding-message">
+          <PanelMarkdown text={event.text} />
+        </li>
+      ) : null;
+    case 'command': {
+      // A finished command may carry only its exit code.
+      const failed =
+        event.status === 'refused' ||
+        (event.status !== 'started' && (event.exitCode ?? 0) !== 0);
+      const chip =
+        event.status === 'started'
+          ? t('conversation.activity.coding.commandRunning')
+          : event.status === 'refused'
+            ? t('conversation.activity.coding.notAllowed')
+            : t('conversation.activity.coding.exit', {
+                code: event.exitCode ?? 0,
+              });
+      return (
+        <li
+          className={styles.codingLine}
+          data-testid="coding-command"
+          data-failed={failed || undefined}
+        >
+          <div className={styles.codingHead}>
+            <span className={styles.codingCommand}>$ {event.command}</span>{' '}
+            <span
+              className={`${styles.codingChip} ${failed ? styles.codingChipFailed : ''}`}
+            >
+              {chip}
+            </span>
+          </div>
+          {event.status !== 'started' && event.text?.trim() && (
+            <pre className={styles.codingOutput}>{event.text.trim()}</pre>
+          )}
+        </li>
+      );
+    }
+    case 'file_read':
+    case 'file_edit':
+      return (
+        <li
+          className={styles.codingLine}
+          data-testid={
+            event.type === 'file_edit' ? 'coding-edit' : 'coding-read'
+          }
+        >
+          <div className={styles.codingHead}>
+            <span className={styles.codingVerb}>
+              {event.type === 'file_edit'
+                ? t('conversation.activity.coding.edited')
+                : t('conversation.activity.coding.read')}
+            </span>{' '}
+            <span className={styles.codingPath}>{event.path}</span>
+          </div>
+        </li>
+      );
+    case 'tool': {
+      const mcp = mcpParts(event.tool);
+      const failed = event.status === 'failed' || event.status === 'refused';
+      return (
+        <li
+          className={styles.codingLine}
+          data-testid={mcp ? 'coding-mcp' : 'coding-tool'}
+          data-failed={failed || undefined}
+        >
+          <div className={styles.codingHead}>
+            <span className={styles.codingVerb}>
+              {mcp
+                ? t('conversation.activity.coding.mcp', {
+                    server: mcp.server,
+                    tool: mcp.tool,
+                  })
+                : event.tool}
+            </span>
+            {failed && ' '}
+            {failed && (
+              <span
+                className={`${styles.codingChip} ${styles.codingChipFailed}`}
+              >
+                {event.status === 'refused'
+                  ? t('conversation.activity.coding.notAllowed')
+                  : t('conversation.activity.steps.failed')}
+              </span>
+            )}
+          </div>
+          {event.text?.trim() && (
+            <pre className={styles.codingOutput}>{event.text.trim()}</pre>
+          )}
+        </li>
+      );
+    }
+    case 'error':
+      return event.text ? (
+        <li className={styles.error} data-testid="coding-error-event">
+          {event.text}
+        </li>
+      ) : null;
+    default:
+      return null;
+  }
+}
+
+/** A coding step opened: what the agent did, its answer, the files it changed and its usage. */
+function CodingDetail({ coding }: { coding: ThinkingCoding }) {
+  const { t } = useTranslation();
+  // The CLI says its answer as a last message, then reports it: it shows once, as the answer.
+  const answer = coding.answer?.trim();
+  const did = coding.events.filter(
+    e =>
+      e.type !== 'usage' &&
+      e.type !== 'final' &&
+      !(e.type === 'message' && answer && e.text?.trim() === answer)
+  );
+  // A command's start is shown until its finish arrives.
+  const finished = new Set(
+    did
+      .filter(e => e.type === 'command' && e.status !== 'started')
+      .map(e => e.command)
+  );
+  const lines = did.filter(
+    (e, i) =>
+      !(
+        e.type === 'command' &&
+        e.status === 'started' &&
+        finished.has(e.command) &&
+        did
+          .slice(i + 1)
+          .some(
+            later =>
+              later.type === 'command' &&
+              later.status !== 'started' &&
+              later.command === e.command
+          )
+      )
+  );
+  const usage = coding.usage;
+  const tokensIn =
+    (usage?.inputTokens ?? 0) +
+    (usage?.cacheReadTokens ?? 0) +
+    (usage?.cacheWriteTokens ?? 0);
+  return (
+    <div className={styles.detail} data-testid="coding-detail">
+      {lines.length > 0 && (
+        <div className={styles.section}>
+          <div className={styles.label}>
+            {t('conversation.activity.coding.did')}
+          </div>
+          <ul className={styles.codingList}>
+            {lines.map(event => (
+              <CodingEventLine key={event.seq} event={event} />
+            ))}
+          </ul>
+        </div>
+      )}
+      {coding.ending !== 'finished' && coding.ending !== 'running' && (
+        <div
+          className={coding.ending === 'stopped' ? styles.muted : styles.error}
+          data-testid="coding-ending"
+        >
+          {coding.ending === 'stopped'
+            ? t('conversation.activity.coding.stoppedNote')
+            : codingError(t, coding)}
+        </div>
+      )}
+      {coding.answer?.trim() && (
+        <div className={styles.section} data-testid="coding-answer">
+          <div className={styles.label}>
+            {t('conversation.activity.coding.answer')}
+          </div>
+          <PanelMarkdown text={coding.answer} />
+        </div>
+      )}
+      {coding.filesChanged.length > 0 && (
+        <div className={styles.section} data-testid="coding-files">
+          <div className={styles.label}>
+            {t('conversation.activity.coding.files')}
+          </div>
+          <ul className={styles.codingList}>
+            {coding.filesChanged.map(file => (
+              <li key={file.path} className={styles.codingHead}>
+                <span className={styles.codingPath}>{file.path}</span>{' '}
+                <span className={styles.codingAdded}>+{file.added}</span>{' '}
+                <span className={styles.codingRemoved}>−{file.removed}</span>
+              </li>
+            ))}
+          </ul>
+          {coding.filesChangedCount != null &&
+            coding.filesChangedCount > coding.filesChanged.length && (
+              <span className={styles.muted}>
+                {t('conversation.activity.coding.moreFiles', {
+                  count: coding.filesChangedCount - coding.filesChanged.length,
+                })}
+              </span>
+            )}
+        </div>
+      )}
+      {usage && (
+        <div className={styles.section} data-testid="coding-usage">
+          <div className={styles.label}>
+            {t('conversation.activity.coding.usage')}
+          </div>
+          <span className={styles.meta}>
+            {t('conversation.activity.coding.tokens', {
+              input: tokensIn.toLocaleString(),
+              output: (usage.outputTokens ?? 0).toLocaleString(),
+            })}
+            {usage.costUsd != null &&
+              ` · $${usage.costUsd < 0.01 ? usage.costUsd.toFixed(4) : usage.costUsd.toFixed(2)}`}
+          </span>
+          <span className={styles.muted}>{billedTo(t, coding.agent)}</span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function inputChip(t: TFunction, input: ActivityPromptInput): string {
@@ -748,6 +1064,8 @@ function StepRow({
           <div className={styles.detail} data-testid="thinking-step-detail">
             {row.kind === 'memory' ? (
               <MemoryDetail row={row} />
+            ) : row.kind === 'coding' && row.coding ? (
+              <CodingDetail coding={row.coding} />
             ) : (
               <>
                 <PromptSection

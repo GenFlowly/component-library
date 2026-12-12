@@ -182,7 +182,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
     nodeType: CODING_AGENT_NODE_TYPE,
     label: 'Coding agent',
     kind: 'coding',
-    color: 'var(--color-accent-indigo)',
+    color: 'var(--color-accent-fuchsia)',
     hasPrompt: false,
     desktopOnly: true,
     description:

@@ -1,5 +1,7 @@
 import {
+  ActivityCodingEvent,
   ActivityEvent,
+  ActivityFileChange,
   ActivityLlmOutcome,
   ActivityPlannedStep,
   ActivityOutputField,
@@ -40,6 +42,7 @@ export type ThinkingLane =
   | 'todos'
   | 'similarity'
   | 'human'
+  | 'coding'
   | 'other'
   | 'failed';
 
@@ -108,6 +111,36 @@ export interface ThinkingRound {
   interrupted?: boolean;
 }
 
+/** How a coding agent's step ended, in the words the panel shows. */
+export type ThinkingCodingEnding =
+  'running' | 'finished' | 'failed' | 'stopped' | 'disconnected' | 'time_limit';
+
+/** The failure codes of a coding step that are endings of their own. */
+const CODING_ENDINGS: Record<string, ThinkingCodingEnding> = {
+  CODING_AGENT_STOPPED: 'stopped',
+  CODING_AGENT_DISCONNECTED: 'disconnected',
+  CODING_AGENT_TIME_LIMIT: 'time_limit',
+};
+
+/** What a coding agent did in its step: its events in order, and how it ended. */
+export interface ThinkingCoding {
+  agent?: string;
+  workspace?: string;
+  model?: string;
+  events: ActivityCodingEvent[];
+  ending: ThinkingCodingEnding;
+  /** The final answer, or its start (with its whole length in answerChars). */
+  answer?: string;
+  answerChars?: number;
+  filesChanged: ActivityFileChange[];
+  filesChangedCount?: number;
+  usage?: StepEndEvent['usage'];
+  exitStatus?: number | null;
+  error?: string;
+  errorCode?: string;
+  errorParams?: Record<string, string>;
+}
+
 export interface ThinkingRow {
   /** The id of the row's first step. */
   id: string;
@@ -133,6 +166,7 @@ export interface ThinkingRow {
     counts: { core: number; recalled: number };
     texts?: { core: string[]; recalled: string[] };
   };
+  coding?: ThinkingCoding;
 }
 
 export interface ThinkingSegment {
@@ -173,6 +207,8 @@ interface StepFacts {
   calls: Map<string, ActivityToolCall>;
   prompt?: ThinkingPrompt;
   liveText?: { text: string; chars?: number };
+  /** A coding step's events, by sequence number (a batch may be sent twice). */
+  coding: Map<number, ActivityCodingEvent>;
 }
 
 /** Steps a For each, Parallel or Loop ran together share a row group. */
@@ -193,6 +229,8 @@ function statusOf(
 ): ActivityStepStatus {
   const end = step.end;
   if (end) {
+    if (end.error && end.error_code === 'CODING_AGENT_STOPPED')
+      return 'stopped';
     if (end.error) return 'failed';
     if (end.interrupted) return stopped ? 'stopped' : 'done';
     return 'done';
@@ -290,6 +328,7 @@ export function thinkingRun(
         startAt: at,
         writing: false,
         calls: new Map(),
+        coding: new Map(),
       };
       byId.set(id, step);
       steps.push(step);
@@ -344,6 +383,13 @@ export function thinkingRun(
         factsFor(event.id, event.kind, event.node, event.name, null).end =
           event;
         break;
+      case 'step.coding': {
+        const step = byId.get(event.id);
+        if (step)
+          for (const e of event.events ?? [])
+            if (typeof e?.seq === 'number') step.coding.set(e.seq, e);
+        break;
+      }
       case 'step.route':
         routes.push({
           at: event.at ?? lastAt,
@@ -509,6 +555,7 @@ export function thinkingRun(
               texts: end?.memories,
             }
           : undefined,
+      coding: step.kind === 'coding' ? codingOf(step, status) : undefined,
     };
     rows.push(row);
     rowOfStep[index] = row;
@@ -561,6 +608,39 @@ export function thinkingRun(
       turnOver,
       stopped,
     }),
+  };
+}
+
+/** A coding step's events in order, and how it ended. */
+function codingOf(step: StepFacts, status: ActivityStepStatus): ThinkingCoding {
+  const start = step.start;
+  const end = step.end;
+  const events = Array.from(step.coding.values()).sort((a, b) => a.seq - b.seq);
+  const final = [...events].reverse().find(e => e.type === 'final');
+  const ending: ThinkingCodingEnding = end?.error
+    ? (CODING_ENDINGS[end.error_code ?? ''] ?? 'failed')
+    : end
+      ? 'finished'
+      : status === 'running'
+        ? 'running'
+        : status === 'stopped'
+          ? 'stopped'
+          : 'failed';
+  return {
+    agent: start?.agent ?? end?.agent,
+    workspace: start?.workspace,
+    model: start?.model,
+    events,
+    ending,
+    answer: end?.response ?? final?.text,
+    answerChars: end?.response_chars,
+    filesChanged: end?.files_changed ?? [],
+    filesChangedCount: end?.files_changed_count,
+    usage: end?.usage,
+    exitStatus: end?.exit_status,
+    error: end?.error,
+    errorCode: end?.error_code,
+    errorParams: end?.error_params,
   };
 }
 
@@ -656,7 +736,9 @@ function timelineOf(
         ? 'memory'
         : step.kind === 'input'
           ? 'human'
-          : 'reasoning';
+          : step.kind === 'coding'
+            ? 'coding'
+            : 'reasoning';
     const row = rowOfStep[index];
     segments.push({
       lane,
