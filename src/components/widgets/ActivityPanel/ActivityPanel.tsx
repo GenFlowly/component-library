@@ -17,7 +17,13 @@ import { ActivityEvent } from './activity.models';
 import { reduceActivity } from './activity.reduce';
 import { headerParts } from './activity.format';
 import ActivityReceipt from './ActivityReceipt';
-import ActivityStory from './ActivityStory';
+import ThinkingStory, {
+  ReaderPart,
+  StepTextsById,
+  rowTitle,
+} from './ThinkingStory';
+import StepReader from './StepReader';
+import { thinkingRun } from './thinking';
 import ActivityEvidence, {
   EvidenceFilter,
   defaultEvidenceFilter,
@@ -49,6 +55,11 @@ export interface ActivityPanelProps {
    * @default 'chat'
    */
   variant?: 'chat' | 'run';
+  /**
+   * Fetches the steps' whole prompts and responses, kept with the message for
+   * its author. Called once, the first time someone opens a step or its text.
+   */
+  loadStepTexts?: () => Promise<StepTextsById | null>;
   className?: string;
   'data-testid'?: string;
 }
@@ -100,6 +111,7 @@ export default function ActivityPanel({
   defaultView = 'story',
   defaultOpen,
   variant = 'chat',
+  loadStepTexts,
   className = '',
   'data-testid': testId = 'activity-panel',
 }: ActivityPanelProps) {
@@ -115,10 +127,31 @@ export default function ActivityPanel({
         stopReason,
         citedFallback: citedSources?.map(s => s.index) ?? null,
         knowledgeSources: citedSources?.filter(isTrainingSource) ?? null,
-        rounds: variant === 'run',
+        rounds: true,
       }),
-    [log, isLive, nowMs, stopReason, citedSources, variant]
+    [log, isLive, nowMs, stopReason, citedSources]
   );
+
+  const run = useMemo(
+    () => thinkingRun(log, view, { isLive, nowMs, stopReason }),
+    [log, view, isLive, nowMs, stopReason]
+  );
+  const [texts, setTexts] = useState<StepTextsById | undefined>(undefined);
+  const [textsLoading, setTextsLoading] = useState(false);
+  const textsAsked = useRef(false);
+  const needTexts = useCallback(() => {
+    if (!loadStepTexts || textsAsked.current) return;
+    textsAsked.current = true;
+    setTextsLoading(true);
+    loadStepTexts()
+      .then(found => setTexts(found ?? {}))
+      .catch(() => setTexts({}))
+      .finally(() => setTextsLoading(false));
+  }, [loadStepTexts]);
+  const [reader, setReader] = useState<{
+    rowIndex: number;
+    part: ReaderPart;
+  } | null>(null);
 
   const isThinking = view.status === 'live' && !view.answering;
   const [open, setOpen] = useState(defaultOpen ?? isThinking);
@@ -163,7 +196,41 @@ export default function ActivityPanel({
 
   if (view.isEmpty && !isLive) return null;
 
-  const { title, summary } = headerParts(t, view, variant);
+  const { title, summary: parts } = headerParts(t, view, variant);
+  const toolCalls = run.rows.reduce(
+    (n, row) =>
+      n +
+      row.rounds.reduce(
+        (m, r) => m + r.calls.filter(c => c.view.name !== 'web_search').length,
+        0
+      ),
+    0
+  );
+  const stepCount = run.rows.length;
+  const summary =
+    variant === 'run'
+      ? parts
+      : view.status === 'live'
+        ? [
+            ...parts.slice(0, 1),
+            ...(stepCount
+              ? [t('conversation.activity.steps.soFar', { count: stepCount })]
+              : []),
+            ...parts.slice(1),
+          ]
+        : [
+            ...(stepCount
+              ? [t('conversation.activity.steps.count', { count: stepCount })]
+              : []),
+            ...parts,
+            ...(toolCalls
+              ? [
+                  t('conversation.activity.steps.toolCalls', {
+                    count: toolCalls,
+                  }),
+                ]
+              : []),
+          ];
   const bodyId = `${uid}-activity-body`;
   const evidenceCount = view.sources.found;
   const evidenceFilter = filter ?? defaultEvidenceFilter(view);
@@ -215,7 +282,15 @@ export default function ActivityPanel({
 
       {open && (
         <div id={bodyId} className={styles.panel} style={{ margin: 0 }}>
-          {view.hasReceipt && <ActivityReceipt view={view} variant={variant} />}
+          {view.hasReceipt && (
+            <ActivityReceipt
+              view={view}
+              variant={variant}
+              timeline={run.timeline}
+              steps={stepCount}
+              toolCalls={toolCalls}
+            />
+          )}
           {!view.isEmpty && (
             <>
               <div
@@ -234,7 +309,7 @@ export default function ActivityPanel({
                   data-testid="activity-tab-story"
                 >
                   {t('conversation.activity.view.story')}
-                  <span className={styles.countBadge}>{view.beats.length}</span>
+                  <span className={styles.countBadge}>{stepCount}</span>
                 </button>
                 <button
                   type="button"
@@ -256,10 +331,16 @@ export default function ActivityPanel({
                   id={`${uid}-panel-story`}
                   aria-labelledby={`${uid}-tab-story`}
                 >
-                  <ActivityStory
+                  <ThinkingStory
+                    run={run}
                     view={view}
+                    texts={texts}
+                    onNeedTexts={loadStepTexts ? needTexts : undefined}
+                    onOpenReader={(rowIndex, part) =>
+                      setReader({ rowIndex, part })
+                    }
                     idPrefix={uid}
-                    focusedBeatId={focus?.beat ?? null}
+                    focusedStepId={focus?.beat ?? null}
                     onShowEvidence={stepId => {
                       setFilter('all');
                       jump(
@@ -282,15 +363,51 @@ export default function ActivityPanel({
                     filter={evidenceFilter}
                     onFilterChange={setFilter}
                     focusedStepId={focus?.step ?? null}
-                    onShowInStory={beatId =>
-                      jump('story', { beat: beatId }, `${uid}-beat-${beatId}`)
-                    }
+                    stepOf={stepId => {
+                      const steps = run.rows.filter(r => r.kind !== 'memory');
+                      const n = steps.findIndex(r =>
+                        r.rounds.some(
+                          round =>
+                            round.stepId === stepId ||
+                            round.calls.some(c => c.stepId === stepId)
+                        )
+                      );
+                      return n < 0
+                        ? null
+                        : { n: n + 1, title: rowTitle(t, steps[n]) };
+                    }}
+                    onShowInStory={beatId => {
+                      const row = run.rows.find(r =>
+                        r.rounds.some(
+                          round =>
+                            round.stepId === beatId ||
+                            round.calls.some(c => c.stepId === beatId)
+                        )
+                      );
+                      const target = row?.rounds[0].stepId ?? beatId;
+                      jump(
+                        'story',
+                        { beat: target },
+                        `${uid}-step-${row?.id ?? beatId}`
+                      );
+                    }}
                   />
                 </div>
               )}
             </>
           )}
         </div>
+      )}
+      {reader && run.rows[reader.rowIndex] && (
+        <StepReader
+          rows={run.rows}
+          rowIndex={reader.rowIndex}
+          part={reader.part}
+          texts={texts}
+          loading={textsLoading}
+          onNavigate={(rowIndex, part) => setReader({ rowIndex, part })}
+          onClose={() => setReader(null)}
+        />
       )}
     </section>
   );

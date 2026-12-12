@@ -1,4 +1,5 @@
 import React, { createContext, useContext } from 'react';
+import { StepTextsById } from '../ActivityPanel/ThinkingStory';
 import { AIVendor } from './vendors';
 import { AttachmentRef } from './attachment.models';
 import {
@@ -107,6 +108,16 @@ export interface ConversationWidgetServices {
   openMemoryPage?: () => void;
   /** Sync vendor display-name lookup (host resolves it from its provider catalog). */
   getVendorDisplayName?: (vendorId: string) => string;
+  /**
+   * The whole texts of a reply's steps, by step id, for its author; null
+   * when the reply has none or isn't theirs. No service → the thinking panel
+   * shows the activity log's excerpts only.
+   */
+  getActivityDetail?: (
+    token: string,
+    conversationId: string,
+    messageId: string
+  ) => Promise<StepTextsById | null>;
 }
 
 export interface ConversationWidgetLayout {

@@ -3,13 +3,13 @@ import styles from './RunOutput.module.scss';
 import type { OutputField } from './outputContract';
 
 export interface RunOutputProps {
-  /** What the step gave back: its fields as JSON, or its text. */
+  /** The step's response: its fields as JSON, or its text. */
   text: string;
   /** The step's response fields, for their names; none for a text step. */
   fields: OutputField[];
   /** The output's whole length, when `text` is only its start. */
   chars?: number;
-  labels: { runGaveBack: string; runOutputCut: string };
+  labels: { runResponse: string; runOutputCut: string };
   'data-testid'?: string;
 }
 
@@ -31,7 +31,7 @@ function fieldsOf(text: string): Value | null {
 const fill = (template: string, values: Record<string, string>) =>
   template.replace(/\{(\w+)\}/g, (_, key) => values[key] ?? '');
 
-/** Keys in the order the step lists its fields, then any it gave back unlisted. */
+/** Keys in the order the step lists its fields, then any it wrote unlisted. */
 function keysOf(value: Value, fields: OutputField[]): string[] {
   const listed = fields.map(f => f.key).filter(key => key in value);
   return [...listed, ...Object.keys(value).filter(k => !listed.includes(k))];
@@ -98,7 +98,7 @@ function FieldValue({
   return <>{scalar(value)}</>;
 }
 
-/** What a step gave back, with no frame: its fields under their names, or its text. */
+/** A step's response, with no frame: its fields under their names, or its text. */
 export function RunOutputValue({
   text,
   fields,
@@ -138,7 +138,7 @@ export default function RunOutput({
 }: RunOutputProps) {
   return (
     <div className={styles.output} data-testid={testId}>
-      <div className={styles.caption}>{labels.runGaveBack}</div>
+      <div className={styles.caption}>{labels.runResponse}</div>
       <RunOutputValue
         text={text}
         fields={fields}

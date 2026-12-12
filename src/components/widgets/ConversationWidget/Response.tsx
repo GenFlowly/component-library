@@ -276,6 +276,7 @@ function Response({
     openMemory,
     openMemoryInference,
     openMemoryPage,
+    getActivityDetail,
   } = useConversationServices();
   const { width: windowWidth } = useWindowSize();
   const { queueAsk, enabled: asksEnabled } = useAskSelection();
@@ -298,7 +299,8 @@ function Response({
   // The vendor failover priority (Settings → LLM API Keys, 1 = primary)
   // orders responses left to right; vendors without a saved priority come
   // after prioritized ones, keeping arrival order among themselves.
-  const { aiVendorAPIKeyStatusList } = useConversationAuth();
+  const { aiVendorAPIKeyStatusList, getAccessTokenSilently } =
+    useConversationAuth();
   const vendorPriority = useMemo(() => {
     const map = new Map<string, number>();
     aiVendorAPIKeyStatusList.forEach(s => {
@@ -844,6 +846,16 @@ function Response({
                         isLive={!!isLoading}
                         citedSources={webSources}
                         stopReason={stopReason}
+                        loadStepTexts={
+                          getActivityDetail && conversationId && !isLoading
+                            ? async () =>
+                                getActivityDetail(
+                                  await getAccessTokenSilently(),
+                                  conversationId,
+                                  messageId
+                                )
+                            : undefined
+                        }
                       />
                     }
                     isLoading={isAwaitingText}

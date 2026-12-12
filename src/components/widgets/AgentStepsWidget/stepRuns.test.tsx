@@ -57,7 +57,7 @@ describe('stepRunsOf', () => {
     expect(runs.steps.check.status).toBe('done');
   });
 
-  test('a step carries what it gave back, and how long it was when cut', () => {
+  test('a step carries its response, and how long it was when cut', () => {
     const gave = (developer: object, forEach?: string): ActivityEvent =>
       ({
         ...end(200),

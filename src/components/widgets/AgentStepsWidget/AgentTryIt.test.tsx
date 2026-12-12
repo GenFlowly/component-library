@@ -313,6 +313,10 @@ describe('AgentTryIt', () => {
     expect(screen.getByTestId('activity-header')).toHaveTextContent(
       'Thought for 7.0s · hit the round cap'
     );
+    const steps = screen.getAllByTestId('thinking-step');
+    fireEvent.click(
+      within(steps[steps.length - 1]).getByTestId('thinking-step-toggle')
+    );
     expect(screen.getAllByTestId('activity-round')).toHaveLength(4);
     expect(screen.getByTestId('agent-try-it-run')).toBeDisabled();
   });
@@ -532,7 +536,7 @@ describe('a run on the Steps view', () => {
     ).toBeNull();
   });
 
-  test('each step shows what it gave back; the step that wrote the response shows the response', () => {
+  test('each step shows its response; the step that wrote the response shows the response', () => {
     render(
       <AgentSteps
         graph={comparison()}
@@ -541,7 +545,7 @@ describe('a run on the Steps view', () => {
       />
     );
     const review = screen.getByTestId('agent-steps-run-output-NODREVIEW01');
-    expect(review).toHaveTextContent('Gave back');
+    expect(review).toHaveTextContent('Response');
     expect(review).toHaveTextContent('verdictapproved');
     expect(
       screen.getByTestId('agent-steps-run-answer-NODREPORT01')

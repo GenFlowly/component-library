@@ -19,6 +19,11 @@ function redacted(events: ActivityEvent[]): ActivityEvent[] {
     (e: Record<string, unknown>) => {
       delete e.developer;
       if (e.type === 'step.end' && e.kind === 'memory') delete e.memories;
+      if (e.type === 'step.prompt') {
+        delete e.prompt;
+        delete e.chars;
+      }
+      if (e.type === 'step.text') delete e.text;
       return e as unknown as ActivityEvent;
     }
   );
@@ -123,22 +128,26 @@ describe('ActivityPanel', () => {
     expect(header()).toHaveTextContent('31 sources, 6 cited');
     expect(screen.queryByTestId('activity-story')).not.toBeInTheDocument();
   });
-
   it('says what the agent is doing right now and ticks the running query', () => {
     render(<ActivityPanel events={liveEvents} isLive />);
     expect(header()).toHaveTextContent(
       'searching: unused CCM billing eligible practices percent'
     );
-    const beats = screen.getAllByTestId('activity-beat');
-    const round = beats[beats.length - 1];
-    const calls = within(round).getAllByTestId('activity-call');
-    expect(calls.map(c => c.getAttribute('data-call-status'))).toEqual([
+    const rows = screen.getAllByTestId('thinking-step');
+    const running = rows[rows.length - 1];
+    expect(running).toHaveAttribute('data-status', 'running');
+    // The running step is open by itself, its calls ticking off
+    const rounds = within(running).getAllByTestId('activity-round');
+    expect(rounds.length).toBeGreaterThan(1);
+    const cards = within(running).getAllByTestId('tool-card');
+    const last = cards.slice(-3);
+    expect(last.map(c => c.getAttribute('data-status'))).toEqual([
       'done',
       'running',
       'running',
     ]);
-    expect(calls[0]).toHaveTextContent('4 results');
-    expect(calls[1]).toHaveTextContent(
+    expect(last[0]).toHaveTextContent('4 results');
+    expect(last[1]).toHaveTextContent(
       'Measure how much eligible CCM billing goes unused.'
     );
     expect(screen.getByTestId('activity-tile-searches')).toHaveTextContent(
@@ -147,20 +156,23 @@ describe('ActivityPanel', () => {
     expect(screen.getByTestId('activity-tile-sources')).toHaveTextContent(
       'cited when answered'
     );
-    expect(screen.getByTestId('activity-phase-search').className).toMatch(
-      /phaseRunning/
+    const segments = screen.getAllByTestId('activity-timeline-segment');
+    expect(segments[segments.length - 1]).toHaveAttribute(
+      'data-lane',
+      'search'
     );
+    expect(segments[segments.length - 1].className).toMatch(/segmentRunning/);
   });
-
   it('never shows memory texts until asked, even while live', () => {
     render(<ActivityPanel events={liveEvents} isLive />);
-    const memoryBeat = screen.getAllByTestId('activity-beat')[0];
+    const memory = screen.getAllByTestId('thinking-step')[0];
+    expect(memory).toHaveAttribute('data-kind', 'memory');
     expect(
-      within(memoryBeat).queryByTestId('activity-memory-texts')
+      within(memory).queryByTestId('activity-memory-texts')
     ).not.toBeInTheDocument();
-    fireEvent.click(within(memoryBeat).getByTestId('activity-beat-toggle'));
+    fireEvent.click(within(memory).getByTestId('thinking-step-toggle'));
     expect(
-      within(memoryBeat).getByTestId('activity-memory-texts')
+      within(memory).getByTestId('activity-memory-texts')
     ).toBeInTheDocument();
   });
 
@@ -215,17 +227,15 @@ describe('ActivityPanel', () => {
     render(<ActivityPanel events={asking} isLive />);
     if (header().getAttribute('aria-expanded') === 'false')
       fireEvent.click(header());
-    const beats = screen.getAllByTestId('activity-beat');
-    expect(beats.map(b => b.getAttribute('data-beat-type'))).toEqual([
-      'plan',
-      'input',
-    ]);
-    expect(beats[0]).toHaveTextContent(
-      'Decided to use the ask-the-person tool'
-    );
-    expect(beats[1]).not.toHaveTextContent('Ran');
+    const rows = screen.getAllByTestId('thinking-step');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent('Agent');
+    if (!within(rows[0]).queryByTestId('thinking-step-detail'))
+      fireEvent.click(within(rows[0]).getByTestId('thinking-step-toggle'));
+    expect(rows[0]).toHaveTextContent('asked for ask_user');
+    expect(rows[0]).toHaveTextContent('Which city?');
+    expect(rows[0]).toHaveTextContent('waiting for your reply');
   });
-
   it('opens a finished turn on demand with the receipt and a one-line story', () => {
     render(
       <ActivityPanel
@@ -240,30 +250,25 @@ describe('ActivityPanel', () => {
     expect(screen.getByTestId('activity-tile-sources')).toHaveTextContent(
       '6 cited'
     );
-    expect(screen.getByTestId('activity-tile-memories')).toHaveTextContent(
-      '16'
-    );
-    const beats = screen.getAllByTestId('activity-beat');
-    expect(beats.map(b => b.getAttribute('data-beat-type'))).toEqual([
+    expect(screen.getByTestId('activity-tile-steps')).toHaveTextContent('2');
+    const rows = screen.getAllByTestId('thinking-step');
+    expect(rows.map(r => r.getAttribute('data-kind'))).toEqual([
       'memory',
-      'plan',
-      'tools',
-      'plan',
-      'tools',
-      'read',
-      'answer',
+      'llm',
     ]);
-    expect(beats[2]).toHaveTextContent('Searched the web · 3 queries');
-    expect(beats[2]).toHaveTextContent('4.8s');
-    // Folded beats keep their detail behind a toggle; the answer shows its sources.
-    expect(
-      within(beats[2]).queryByTestId('activity-calls')
-    ).not.toBeInTheDocument();
-    expect(screen.getByTestId('activity-answer-sources')).toHaveTextContent(
+    // The agent's step is one row: its rounds and searches are inside it
+    expect(rows[1]).toHaveTextContent('3 rounds');
+    expect(rows[1]).toHaveTextContent('web_search');
+    expect(within(rows[1]).queryByTestId('tool-card')).not.toBeInTheDocument();
+    fireEvent.click(within(rows[1]).getByTestId('thinking-step-toggle'));
+    expect(within(rows[1]).getAllByTestId('tool-card').length).toBe(6);
+    expect(rows[1]).toHaveTextContent('Those three wedges were inferences');
+    const answered = screen.getByTestId('thinking-answered');
+    expect(answered).toHaveTextContent('cites 6 of 31 sources');
+    fireEvent.click(within(answered).getByRole('button'));
+    expect(screen.getByTestId('thinking-answered-sources')).toHaveTextContent(
       '[26] thoroughcare.net'
     );
-    fireEvent.click(within(beats[1]).getByTestId('activity-beat-toggle'));
-    expect(beats[1]).toHaveTextContent('Those three wedges were inferences');
   });
 
   it('names the reference on a training-knowledge chip, not just its number', () => {
@@ -284,7 +289,10 @@ describe('ActivityPanel', () => {
       />
     );
     fireEvent.click(header());
-    const chips = screen.getByTestId('activity-answer-sources');
+    fireEvent.click(
+      within(screen.getByTestId('thinking-answered')).getByRole('button')
+    );
+    const chips = screen.getByTestId('thinking-answered-sources');
     expect(chips).toHaveTextContent('[31] Madrian & Shea, QJE, 2001');
     // A reference that came back empty still says where the citation is from.
     expect(chips).toHaveTextContent('[32] From training knowledge');
@@ -322,8 +330,7 @@ describe('ActivityPanel', () => {
       6 + 21
     );
   });
-
-  it('cross-links a story beat to its evidence and back', () => {
+  it('cross-links a story step to its evidence and back', () => {
     render(<ActivityPanel events={liveEvents} isLive />);
     fireEvent.click(screen.getAllByTestId('activity-show-evidence')[0]);
     expect(screen.getByTestId('activity-evidence')).toBeInTheDocument();
@@ -332,12 +339,11 @@ describe('ActivityPanel', () => {
     fireEvent.click(within(group).getByTestId('activity-evidence-group-head'));
     expect(screen.getByTestId('activity-story')).toBeInTheDocument();
     const focused = screen
-      .getAllByTestId('activity-beat')
-      .filter(b => /beatFocused/.test(b.className));
+      .getAllByTestId('thinking-step')
+      .filter(r => r.hasAttribute('data-focused'));
     expect(focused).toHaveLength(1);
-    expect(focused[0]).toHaveAttribute('data-beat-type', 'tools');
+    expect(focused[0]).toHaveAttribute('data-kind', 'llm');
   });
-
   it('shows a non-author counts only', () => {
     render(
       <ActivityPanel
@@ -347,12 +353,14 @@ describe('ActivityPanel', () => {
       />
     );
     fireEvent.click(header());
-    expect(screen.getByTestId('activity-tile-memories')).toHaveTextContent(
-      '16'
-    );
-    const memoryBeat = screen.getAllByTestId('activity-beat')[0];
+    const memory = screen.getAllByTestId('thinking-step')[0];
+    expect(memory).toHaveTextContent('14 things it knows about you');
+    fireEvent.click(within(memory).getByTestId('thinking-step-toggle'));
     expect(
-      within(memoryBeat).queryByTestId('activity-beat-toggle')
+      within(memory).getByTestId('activity-memory-redacted')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('activity-memory-texts')
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('activity-tab-evidence'));
     expect(
@@ -362,9 +370,6 @@ describe('ActivityPanel', () => {
       within(screen.getByTestId('activity-memory-section')).getByRole('button')
     );
     expect(screen.getByTestId('activity-memory-redacted')).toBeInTheDocument();
-    expect(
-      screen.queryByTestId('activity-memory-texts')
-    ).not.toBeInTheDocument();
   });
 
   it('gives the author memory texts and developer details', () => {
@@ -406,7 +411,6 @@ describe('ActivityPanel', () => {
       '5 of 5'
     );
   });
-
   it('marks a stopped turn and its unfinished calls', () => {
     render(
       <ActivityPanel
@@ -421,12 +425,11 @@ describe('ActivityPanel', () => {
     );
     expect(header()).toHaveTextContent('Stopped after 7.9s');
     fireEvent.click(header());
-    const beats = screen.getAllByTestId('activity-beat');
-    fireEvent.click(
-      within(beats[beats.length - 1]).getByTestId('activity-beat-toggle')
-    );
-    const calls = screen.getAllByTestId('activity-call');
-    expect(calls.map(c => c.getAttribute('data-call-status'))).toEqual([
+    const rows = screen.getAllByTestId('thinking-step');
+    const last = rows[rows.length - 1];
+    fireEvent.click(within(last).getByTestId('thinking-step-toggle'));
+    const cards = within(last).getAllByTestId('tool-card');
+    expect(cards.map(c => c.getAttribute('data-status'))).toEqual([
       'stopped',
       'done',
       'done',
@@ -492,18 +495,24 @@ describe('ActivityPanel', () => {
       expect(header()).toHaveTextContent(
         'Thought for 7.0s · hit the round cap'
       );
-      const rounds = screen.getAllByTestId('activity-round');
-      expect(rounds.map(r => r.textContent)).toEqual([
-        'Round 1 of 4',
-        'Round 2 of 4searched again with a better querytold to wrap up',
-        'Round 3 of 4',
-        'Round 4 of 4last round · no tools',
+      const rows = screen.getAllByTestId('thinking-step');
+      const agent = rows[rows.length - 1];
+      fireEvent.click(within(agent).getByTestId('thinking-step-toggle'));
+      const rounds = within(agent).getAllByTestId('activity-round');
+      expect(rounds.map(r => r.getAttribute('data-round'))).toEqual([
+        '1',
+        '2',
+        '3',
+        '4',
       ]);
+      expect(rounds[0]).toHaveTextContent('Round 1 of 4');
+      expect(rounds[1]).toHaveTextContent('searched again with a better query');
+      expect(rounds[1]).toHaveTextContent('told to wrap up');
+      expect(rounds[3]).toHaveTextContent('last round · no tools');
       expect(screen.getByTestId('activity-tile-rounds')).toHaveTextContent(
         '4 of 4'
       );
     });
-
     it('says how many rounds of the cap a loop used', () => {
       const events = roundCap.events.map(e =>
         'maxRounds' in e ? { ...e, maxRounds: 40 } : e
@@ -517,11 +526,9 @@ describe('ActivityPanel', () => {
         />
       );
       expect(header()).toHaveTextContent('4 rounds of 40');
-      expect(
-        screen.getAllByTestId('activity-round').map(r => r.textContent)
-      ).toContain('Round 4 of 40 · Answer');
+      const rows = screen.getAllByTestId('thinking-step');
+      expect(rows[rows.length - 1]).toHaveTextContent('4 of 40 rounds');
     });
-
     it('renders one row per branch with its label and time', () => {
       render(
         <ActivityPanel
@@ -532,15 +539,15 @@ describe('ActivityPanel', () => {
         />
       );
       expect(header()).toHaveTextContent('2 parallel branches');
-      const rows = screen.getAllByTestId('activity-branch');
-      expect(rows.map(r => r.textContent)).toEqual([
-        'OpenAI · gpt-5.4-nano2.6s',
-        'xAI · grok-4.36.7s',
-      ]);
-      expect(
-        screen.getByText('Each vendor answers · 2 branches')
-      ).toBeVisible();
-      expect(screen.getByText('Reviewer · approved')).toBeVisible();
+      const titles = screen
+        .getAllByTestId('thinking-step')
+        .map(r => r.querySelector('button')?.textContent ?? '');
+      expect(titles[0]).toMatch(/OpenAI · gpt-5.4-nano/);
+      expect(titles[0]).toMatch(/2.6s/);
+      expect(titles[1]).toMatch(/xAI · grok-4.3/);
+      expect(titles[1]).toMatch(/6.7s/);
+      expect(titles.some(t => /^Reviewer/.test(t))).toBe(true);
+      expect(screen.queryByText(/Each vendor answers/)).toBeNull();
       expect(screen.getByTestId('activity-tile-branches')).toHaveTextContent(
         '2'
       );

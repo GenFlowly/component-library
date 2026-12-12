@@ -200,8 +200,8 @@ export interface AgentStepsLabels {
   /** A Route step's run: the path it took. */
   runTookPath: string;
   runWroteAnswer: string;
-  /** Above what a step gave back in a run. */
-  runGaveBack: string;
+  /** Above a step's response in a run. */
+  runResponse: string;
   /** Under an output the log has only the start of. */
   runOutputCut: string;
   runTaken: string;
@@ -322,7 +322,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   runRouted: '{key} = {value}',
   runTookPath: 'Took: {path}',
   runWroteAnswer: 'Wrote the response',
-  runGaveBack: 'Gave back',
+  runResponse: 'Response',
   runOutputCut: 'The first {shown} of {chars} characters',
   runTaken: 'Taken',
   runNotTaken: 'Not taken',

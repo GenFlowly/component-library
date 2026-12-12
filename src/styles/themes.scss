@@ -46,6 +46,12 @@
   --color-accent-violet: #8a3fc4;
   --color-accent-green: #1d8a3a;
   --color-accent-teal: #1a7fa8;
+  // Thinking-panel tool lanes (subagent, files, documents, to-dos, similarity)
+  --color-accent-rose: #c2185b;
+  --color-accent-indigo: #3f51b5;
+  --color-accent-orange: #d9480f;
+  --color-accent-lime: #5c8d1b;
+  --color-accent-cyan: #0e7c86;
 
   // Shadow
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
@@ -156,6 +162,11 @@
   --color-accent-violet: #a04ed8;
   --color-accent-green: #22a040;
   --color-accent-teal: #2a9ac4;
+  --color-accent-rose: #ff6b9d;
+  --color-accent-indigo: #7b8cff;
+  --color-accent-orange: #ff8a3d;
+  --color-accent-lime: #a3d65c;
+  --color-accent-cyan: #3ec9d6;
 
   // Shadow (darker shadows for dark mode)
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
@@ -201,6 +212,11 @@ $color-accent-amber: var(--color-accent-amber);
 $color-accent-violet: var(--color-accent-violet);
 $color-accent-green: var(--color-accent-green);
 $color-accent-teal: var(--color-accent-teal);
+$color-accent-rose: var(--color-accent-rose);
+$color-accent-indigo: var(--color-accent-indigo);
+$color-accent-orange: var(--color-accent-orange);
+$color-accent-lime: var(--color-accent-lime);
+$color-accent-cyan: var(--color-accent-cyan);
 
 $shadow-sm: var(--shadow-sm);
 $shadow-md: var(--shadow-md);

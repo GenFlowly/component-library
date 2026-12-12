@@ -5,7 +5,7 @@ import RunOutput from './RunOutput';
 import { OutputField } from './outputContract';
 
 const labels = {
-  runGaveBack: 'Gave back',
+  runResponse: 'Response',
   runOutputCut: 'The first {shown} of {chars} characters',
 };
 
@@ -39,7 +39,7 @@ describe('RunOutput', () => {
       />
     );
     const out = screen.getByTestId('out');
-    expect(out).toHaveTextContent('Gave back');
+    expect(out).toHaveTextContent('Response');
     const names = Array.from(out.querySelectorAll(':scope > dl > div > dt'));
     expect(names.map(n => n.textContent)).toEqual(['Answer', 'Claims']);
     const items = within(out).getAllByRole('listitem');

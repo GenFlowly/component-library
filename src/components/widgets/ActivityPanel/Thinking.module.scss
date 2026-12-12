@@ -1,0 +1,734 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/mixins.scss';
+
+// The reading face the response uses (TextContainer declares it too; a
+// second declaration of the same face is harmless).
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('../../../assets/fonts/SourceSerif4/SourceSerif4-Variable.woff2')
+    format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('../../../assets/fonts/SourceSerif4/SourceSerif4-Italic-Variable.woff2')
+    format('woff2');
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+$prose: 'Source Serif 4', Georgia, serif;
+// Facts under an item and meta lines: a step quieter than body text.
+$text-secondary: color-mix(in srgb, #{$color-text-primary} 78%, transparent);
+
+// ----- the list of steps ----------------------------------------------------
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rail {
+  flex: none;
+  width: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.dot {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  margin-top: 2px;
+  border-radius: 50%;
+  border: 1px solid var(--node-color, #{$color-border});
+  background-color: color-mix(
+    in srgb,
+    var(--node-color, transparent) 14%,
+    transparent
+  );
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: $color-success;
+}
+
+.dotPending {
+  border-style: dashed;
+  background-color: transparent;
+  opacity: 0.6;
+}
+
+.dotFailed {
+  color: $color-danger;
+}
+
+.dotStopped {
+  color: $color-text-muted;
+}
+
+.pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--node-color, #{$color-primary});
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.line {
+  flex: 1;
+  width: 2px;
+  margin: 3px 0;
+  background-color: $color-border;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+}
+
+.stepOpen .body {
+  padding-bottom: 22px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 500;
+  color: $color-text-primary;
+  @include ellipsis;
+}
+
+.stepOpen .title {
+  font-size: 16px;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.pendingTitle {
+  color: $color-text-muted;
+  opacity: 0.7;
+}
+
+.summary {
+  font-size: 14px;
+  font-weight: 400;
+  color: $color-text-muted;
+}
+
+.time {
+  flex: none;
+  font-size: 13px;
+  color: $color-text-muted;
+  font-variant-numeric: tabular-nums;
+}
+
+.timeLive {
+  color: $color-text-primary;
+}
+
+.statusWord {
+  flex: none;
+  font-size: 13px;
+  color: $color-text-muted;
+}
+
+.statusFailed {
+  color: $color-danger;
+}
+
+.chevron {
+  flex: none;
+  display: inline-flex;
+  color: $color-text-muted;
+}
+
+// ----- an open step: one flat column -------------------------------------------
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-top: 4px;
+  min-width: 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: $color-text-muted;
+}
+
+.labelAction {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: $color-primary;
+  cursor: pointer;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: $color-surface-inset;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: $color-text-primary;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.chipTo {
+  background-color: $color-primary-subtle;
+  color: $color-primary;
+}
+
+.prose {
+  margin: 0;
+  font-family: $prose;
+  font-size: 17px;
+  line-height: 28px;
+  color: $color-text-primary;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.proseClamp {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.promptMore {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 4px 0 0;
+  font-family: $font-family-ui;
+  font-size: 14px;
+  line-height: 20px;
+  color: $text-secondary;
+}
+
+.proseLong {
+  display: -webkit-box;
+  -webkit-line-clamp: 12;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.quote {
+  margin: 0;
+  font-family: $prose;
+  font-size: 17px;
+  line-height: 28px;
+  font-style: italic;
+  color: $color-text-primary;
+}
+
+.meta {
+  font-size: 13px;
+  line-height: 18px;
+  color: $text-secondary;
+}
+
+.muted {
+  font-size: 13px;
+  line-height: 18px;
+  color: $color-text-muted;
+}
+
+.link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: $color-primary;
+  cursor: pointer;
+  text-align: left;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: $color-text-muted;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cursor {
+  display: inline-block;
+  width: 7px;
+  height: 16px;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background-color: $color-primary;
+  animation: blink 1s steps(2, start) infinite;
+}
+
+@keyframes blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.error {
+  padding: 10px 12px;
+  border: 1px solid $color-danger;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 20px;
+  color: $color-danger;
+  overflow-wrap: anywhere;
+}
+
+// ----- a response under its fields -----------------------------------------
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.fieldName {
+  margin: 0;
+  font-family: $prose;
+  font-size: 17px;
+  line-height: 28px;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.fieldValue {
+  margin: 0;
+  font-family: $prose;
+  font-size: 17px;
+  line-height: 28px;
+  color: $color-text-primary;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 26px;
+
+  > li {
+    padding-left: 2px;
+    font-family: $prose;
+    font-size: 17px;
+    line-height: 28px;
+    color: $color-text-primary;
+    overflow-wrap: anywhere;
+  }
+
+  > li::marker {
+    font-family: $font-family-ui;
+    font-size: 14px;
+    color: $color-text-muted;
+  }
+}
+
+.itemFacts {
+  display: block;
+  font-family: $font-family-ui;
+  font-size: 13px;
+  line-height: 18px;
+  color: $text-secondary;
+}
+
+.choices {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.choice {
+  padding: 2px 10px;
+  border: 1px solid $color-border;
+  border-radius: 999px;
+  font-family: $font-family-ui;
+  font-size: 13px;
+  line-height: 18px;
+  color: $color-text-muted;
+}
+
+.choicePicked {
+  border-color: $color-primary;
+  background-color: $color-primary-subtle;
+  color: $color-primary;
+  font-weight: 600;
+}
+
+.empty {
+  color: $color-text-muted;
+}
+
+// ----- rounds of a loop step ------------------------------------------------------
+
+.round {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.roundLabel {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: $color-text-muted;
+}
+
+.roundWhat {
+  min-width: 0;
+  font-size: 13px;
+  color: $text-secondary;
+  @include ellipsis;
+}
+
+.rule {
+  flex: 1;
+  min-width: 12px;
+  height: 1px;
+  background-color: $color-border;
+}
+
+// ----- markdown prose ------------------------------------------------------------
+
+.markdown {
+  font-family: $prose;
+  font-size: 17px;
+  line-height: 28px;
+  color: $color-text-primary;
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    margin-top: 0;
+  }
+
+  > :last-child {
+    margin-bottom: 0;
+  }
+
+  p,
+  ul,
+  ol {
+    margin: 0 0 10px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    margin: 14px 0 6px;
+    font-size: 17px;
+    line-height: 28px;
+    font-weight: 600;
+  }
+
+  ul,
+  ol {
+    padding-left: 24px;
+  }
+
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    margin: 6px 0 10px;
+    border-collapse: collapse;
+    font-family: $font-family-ui;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  th,
+  td {
+    padding: 5px 8px;
+    border: 1px solid $color-border;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: $color-text-muted;
+  }
+
+  code {
+    font-size: 15px;
+  }
+}
+
+// ----- the answered row ----------------------------------------------------------
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sourceChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 10px 4px 6px;
+  border-radius: 10px;
+  background-color: $color-surface-inset;
+  font-size: 13px;
+  line-height: 18px;
+  color: $color-text-primary;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+// ----- the status bar --------------------------------------------------------------
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+.bar {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  border-radius: 3px;
+  background-color: $color-surface-inset;
+  overflow: hidden;
+}
+
+.segment {
+  position: absolute;
+  top: 0;
+  height: 10px;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid $color-text-primary;
+    outline-offset: 1px;
+  }
+}
+
+.segmentRunning {
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+.lanes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 16px;
+  color: $text-secondary;
+}
+
+.lane {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.laneSwatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.laneTime {
+  color: $color-text-primary;
+  font-variant-numeric: tabular-nums;
+}
+
+.arrow {
+  color: $color-border;
+}
+
+.segmentTip {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface;
+  font-size: 13px;
+  line-height: 18px;
+  color: $color-text-primary;
+  overflow-wrap: anywhere;
+}
+
+.segmentTipName {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse,
+  .segmentRunning,
+  .cursor {
+    animation: none;
+  }
+}
+
+// Lane colors: the agent maker's node colors for Memory, Reasoning and Asked
+// you, one accent per tool family otherwise.
+.lane-memory {
+  --lane: #{$color-accent-amber};
+}
+.lane-reasoning {
+  --lane: #{$color-accent-violet};
+}
+.lane-search {
+  --lane: #{$color-primary};
+}
+.lane-knowledge {
+  --lane: #{$color-accent-green};
+}
+.lane-subagent {
+  --lane: #{$color-accent-rose};
+}
+.lane-files {
+  --lane: #{$color-accent-indigo};
+}
+.lane-documents {
+  --lane: #{$color-accent-orange};
+}
+.lane-todos {
+  --lane: #{$color-accent-lime};
+}
+.lane-similarity {
+  --lane: #{$color-accent-cyan};
+}
+.lane-human {
+  --lane: #{$color-accent-teal};
+}
+.lane-other {
+  --lane: #{$color-text-muted};
+}
+.lane-failed {
+  --lane: #{$color-danger};
+}

@@ -4,6 +4,8 @@ import StatTile from '../../common/StatTile/StatTile';
 import { Grid, GridCol } from '../../common/Grid/Grid';
 import { ActivityView } from './activity.reduce';
 import { formatDuration, phaseLabel } from './activity.format';
+import { ThinkingTimeline } from './thinking';
+import ActivityTimeline from './ActivityTimeline';
 import styles from './ActivityPanel.module.scss';
 
 /**
@@ -14,9 +16,17 @@ import styles from './ActivityPanel.module.scss';
 export default function ActivityReceipt({
   view,
   variant = 'chat',
+  timeline,
+  steps = 0,
+  toolCalls = 0,
 }: {
   view: ActivityView;
   variant?: 'chat' | 'run';
+  /** The run's time as a series of steps and tool calls, when the log has timings. */
+  timeline?: ThinkingTimeline | null;
+  /** Steps the run ran, and its tool calls other than searches. */
+  steps?: number;
+  toolCalls?: number;
 }) {
   const { t } = useTranslation();
   const { searches, sources, memories } = view;
@@ -76,6 +86,19 @@ export default function ActivityReceipt({
       data-testid="activity-tile-memories"
     />
   );
+  const stepsTile = (
+    <StatTile
+      className={styles.tile}
+      label={t('conversation.activity.tile.steps')}
+      value={String(steps)}
+      sub={
+        toolCalls
+          ? t('conversation.activity.steps.toolCalls', { count: toolCalls })
+          : undefined
+      }
+      data-testid="activity-tile-steps"
+    />
+  );
   const rounds = variant === 'run' ? view.rounds : undefined;
   const branches = variant === 'run' && !rounds ? view.branches : 0;
   const tiles = rounds
@@ -109,7 +132,7 @@ export default function ActivityReceipt({
           sourcesTile,
           searchesTile,
         ]
-      : [time, searchesTile, sourcesTile, memoriesTile];
+      : [time, stepsTile, sourcesTile, searchesTile];
 
   const barLabel = t('conversation.activity.phase.barLabel', {
     parts: view.phases
@@ -127,40 +150,45 @@ export default function ActivityReceipt({
           </GridCol>
         ))}
       </Grid>
-      {view.phases.length > 0 && totalPhaseMs > 0 && (
-        <>
-          <div
-            className={styles.phaseBar}
-            role="img"
-            aria-label={barLabel}
-            data-testid="activity-phase-bar"
-          >
-            {view.phases.map(phase => (
-              <div
-                key={phase.id}
-                className={`${styles.phaseSegment} ${styles[`phase-${phase.id}`]} ${
-                  phase.running ? styles.phaseRunning : ''
-                }`}
-                style={{ flexGrow: phase.ms, flexBasis: 0 }}
-                data-testid={`activity-phase-${phase.id}`}
-              />
-            ))}
-          </div>
-          <ul className={styles.legend} aria-hidden="true">
-            {view.phases.map(phase => (
-              <li key={phase.id}>
-                <span
-                  className={`${styles.legendSwatch} ${styles[`phase-${phase.id}`]}`}
+      {timeline ? (
+        <ActivityTimeline timeline={timeline} />
+      ) : (
+        view.phases.length > 0 &&
+        totalPhaseMs > 0 && (
+          <>
+            <div
+              className={styles.phaseBar}
+              role="img"
+              aria-label={barLabel}
+              data-testid="activity-phase-bar"
+            >
+              {view.phases.map(phase => (
+                <div
+                  key={phase.id}
+                  className={`${styles.phaseSegment} ${styles[`phase-${phase.id}`]} ${
+                    phase.running ? styles.phaseRunning : ''
+                  }`}
+                  style={{ flexGrow: phase.ms, flexBasis: 0 }}
+                  data-testid={`activity-phase-${phase.id}`}
                 />
-                {phaseLabel(t, phase.id, view)}
-                <span className={styles.legendValue}>
-                  {formatDuration(phase.ms)}
-                  {phase.running ? '…' : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
+              ))}
+            </div>
+            <ul className={styles.legend} aria-hidden="true">
+              {view.phases.map(phase => (
+                <li key={phase.id}>
+                  <span
+                    className={`${styles.legendSwatch} ${styles[`phase-${phase.id}`]}`}
+                  />
+                  {phaseLabel(t, phase.id, view)}
+                  <span className={styles.legendValue}>
+                    {formatDuration(phase.ms)}
+                    {phase.running ? '…' : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )
       )}
     </div>
   );

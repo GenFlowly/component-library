@@ -250,6 +250,8 @@ interface StepRecord {
 const KNOWN_TYPES = new Set([
   'turn.start',
   'step.start',
+  'step.prompt',
+  'step.text',
   'step.progress',
   'step.calling',
   'step.writing',
@@ -599,19 +601,23 @@ export function reduceActivity(
   /** Each For each step's one beat, in place of its branches' steps. */
   const flows = new Map<string, Extract<ActivityBeat, { type: 'branches' }>>();
 
+  // A step that sent its prompt as step.prompt leaves it out of step.end.
+  const promptsById = new Map<string, string>();
+  for (const event of log)
+    if (event.type === 'step.prompt' && event.prompt)
+      promptsById.set(event.id, event.prompt);
+
   for (const step of steps) {
     const st = stepStatus(step);
     const durationMs = stepDuration(step);
     const end = step.end;
-    if (
-      end?.developer &&
-      (end.developer.prompt_excerpt || end.developer.response_excerpt)
-    ) {
+    const prompt = end?.developer?.prompt_excerpt ?? promptsById.get(step.id);
+    if (end && (prompt || end.developer?.response_excerpt)) {
       developer.push({
         stepId: step.id,
         name: step.name,
-        prompt: end.developer.prompt_excerpt,
-        response: end.developer.response_excerpt,
+        prompt,
+        response: end.developer?.response_excerpt,
       });
     }
     if (step.forEach && !flows.has(step.forEach)) {

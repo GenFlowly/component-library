@@ -16,6 +16,11 @@ function redacted(events: unknown[]): ActivityEvent[] {
     (e: Record<string, unknown>) => {
       delete e.developer;
       if (e.type === 'step.end' && e.kind === 'memory') delete e.memories;
+      if (e.type === 'step.prompt') {
+        delete e.prompt;
+        delete e.chars;
+      }
+      if (e.type === 'step.text') delete e.text;
       return e as unknown as ActivityEvent;
     }
   );

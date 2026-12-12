@@ -71,8 +71,17 @@ interface ActivityEventBase {
   at: number | null;
 }
 
+/** A step the agent can run, as turn.start lists them in the order the graph reaches them. */
+export interface ActivityPlannedStep {
+  node: string;
+  name: string;
+  kind: ActivityStepKind;
+}
+
 export interface TurnStartEvent extends ActivityEventBase {
   type: 'turn.start';
+  /** The steps the run may reach, so a live panel can show those still to come. */
+  steps?: ActivityPlannedStep[];
 }
 
 /** Where a step ran when a flow step ran it: a For each or a Parallel branch. */
@@ -94,12 +103,74 @@ export interface ActivityRoute {
   to: string;
 }
 
-export interface StepStartEvent extends ActivityEventBase, ActivityStepPlace {
+/**
+ * One field of a step's declared output (the node's output contract in the
+ * agent maker): its key, its label, its type, and for a choice its choices,
+ * for a list its item fields.
+ */
+export interface ActivityOutputField {
+  key: string;
+  label?: string;
+  type?: 'text' | 'number' | 'list' | 'choice';
+  choices?: string[];
+  fields?: ActivityOutputField[];
+}
+
+/** Where a step loop or a For each ran this step: its pass and the cap. */
+export interface ActivityLoopPlace {
+  loop?: string;
+  pass?: number;
+  passes?: number | null;
+}
+
+export interface StepStartEvent
+  extends ActivityEventBase, ActivityStepPlace, ActivityLoopPlace {
   type: 'step.start';
   id: string;
   kind: ActivityStepKind;
   node: string;
   name: string;
+  /** The node's type as the agent maker stores it ("QUERY_ANALYZER", "MEMORY", …). */
+  node_type?: string;
+  /** The node's declared output fields. */
+  fields?: ActivityOutputField[];
+  /** The state key the step writes its response to. */
+  saves?: string;
+}
+
+/** Where one part of a step's prompt came from. */
+export interface ActivityPromptInput {
+  key: string;
+  from: 'question' | 'item' | 'step' | 'memory' | 'history';
+  /** The step that wrote it, when `from` is "step". */
+  node?: string;
+  name?: string;
+}
+
+/**
+ * An llm step's model call started: the prompt it sent (its first 1500
+ * characters), its whole length, and where each part of it came from. Only
+ * the first round of a loop step carries one; later rounds send the same
+ * prompt plus the earlier rounds' results.
+ */
+export interface StepPromptEvent extends ActivityEventBase {
+  type: 'step.prompt';
+  id: string;
+  /** Author only. */
+  prompt?: string;
+  /** Author only. */
+  chars?: number;
+  inputs?: ActivityPromptInput[];
+  /** Earlier conversation messages sent before the prompt. */
+  history?: number;
+}
+
+/** What a running llm step has written so far (its first 1500 characters); live only. */
+export interface StepTextEvent extends ActivityEventBase {
+  type: 'step.text';
+  id: string;
+  text: string;
+  chars?: number;
 }
 
 /** A streaming llm step wrote its first text (a tool-call preamble or the answer). */
@@ -210,6 +281,8 @@ export interface StepRouteEvent extends ActivityEventBase {
   name: string;
   path: string;
   to: string;
+  /** The name of the step the path goes to, or "End". */
+  to_name?: string;
 }
 
 export interface TurnEndEvent extends ActivityEventBase {
@@ -223,6 +296,8 @@ export interface TurnEndEvent extends ActivityEventBase {
 export type ActivityEvent =
   | TurnStartEvent
   | StepStartEvent
+  | StepPromptEvent
+  | StepTextEvent
   | StepProgressEvent
   | StepCallingEvent
   | StepWritingEvent

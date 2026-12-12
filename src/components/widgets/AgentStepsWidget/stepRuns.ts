@@ -44,7 +44,7 @@ export interface StepRun {
   /** The step wrote the answer. */
   answered?: boolean;
   /**
-   * What the step gave back: its fields as JSON, or its text. `chars` is the
+   * The step's response: its fields as JSON, or its text. `chars` is the
    * whole length when the log has only the start of it.
    */
   output?: { text: string; chars?: number };

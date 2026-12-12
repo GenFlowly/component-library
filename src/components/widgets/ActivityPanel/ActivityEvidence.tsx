@@ -10,7 +10,6 @@ import {
 } from './activity.reduce';
 import { beatTitle, formatDuration } from './activity.format';
 import SourceRow from './SourceRow';
-import { MemoryTexts } from './ActivityStory';
 import styles from './ActivityPanel.module.scss';
 
 export type EvidenceFilter = 'all' | 'cited' | 'notCited' | 'failed';
@@ -25,6 +24,8 @@ export interface ActivityEvidenceProps {
   onShowInStory?: (beatId: string) => void;
   /** A group to highlight (arriving from the story). */
   focusedStepId?: string | null;
+  /** The story's number and title of the step a tools step belongs to. */
+  stepOf?: (stepId: string) => { n: number; title: string } | null;
 }
 
 /** The filter a turn opens on: the cited sources once there are any. */
@@ -37,6 +38,35 @@ export function defaultEvidenceFilter(view: ActivityView): EvidenceFilter {
  * ones the answer cites marked. Below them, the memories it applied and, for
  * the person who sent the message, the raw developer data.
  */
+function MemoryTexts({
+  texts,
+}: {
+  texts: { core: string[]; recalled: string[] };
+}) {
+  const { t } = useTranslation();
+  const groups = [
+    {
+      label: t('conversation.activity.evidence.recalledLabel'),
+      items: texts.recalled,
+    },
+    { label: t('conversation.activity.evidence.coreLabel'), items: texts.core },
+  ].filter(g => g.items.length > 0);
+  return (
+    <div data-testid="activity-memory-texts">
+      {groups.map(group => (
+        <div key={group.label} className={styles.memoryGroup}>
+          <span className={styles.groupLabel}>{group.label}</span>
+          <ul>
+            {group.items.map((item, i) => (
+              <li key={i}>{item}</li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function ActivityEvidence({
   view,
   idPrefix = 'activity',
@@ -44,6 +74,7 @@ export default function ActivityEvidence({
   onFilterChange,
   onShowInStory,
   focusedStepId,
+  stepOf,
 }: ActivityEvidenceProps) {
   const { t } = useTranslation();
   const citationsKnown = view.sources.cited != null;
@@ -138,7 +169,10 @@ export default function ActivityEvidence({
           group={group}
           elementId={`${idPrefix}-evidence-${group.stepId}`}
           filter={activeFilter}
-          stepNumber={stepNumbers.get(group.beatId) ?? 0}
+          stepNumber={
+            stepOf?.(group.stepId)?.n ?? stepNumbers.get(group.beatId) ?? 0
+          }
+          title={stepOf?.(group.stepId)?.title}
           beat={view.beats.find(b => b.id === group.beatId)}
           onShowInStory={onShowInStory}
           focused={focusedStepId === group.stepId}
@@ -204,10 +238,12 @@ function EvidenceGroupView({
   elementId,
   filter,
   stepNumber,
+  title,
   beat,
   onShowInStory,
   focused,
 }: {
+  title?: string;
   group: ActivityEvidenceGroup;
   elementId: string;
   filter: EvidenceFilter;
@@ -255,7 +291,7 @@ function EvidenceGroupView({
           </span>
         )}
         <span className={styles.groupTitle}>
-          {beat ? beatTitle(t, beat) : group.stepId}
+          {title ?? (beat ? beatTitle(t, beat) : group.stepId)}
         </span>
         <span className={styles.groupMeta}>{meta}</span>
       </button>
