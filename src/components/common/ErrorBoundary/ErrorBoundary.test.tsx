@@ -38,6 +38,24 @@ describe('ErrorBoundary', () => {
     expect(onError).toHaveBeenCalledTimes(1);
   });
 
+  test('reports a caught error before logging it', () => {
+    const reporter = jest.fn();
+    setErrorBoundaryReporter(reporter);
+    render(
+      <ErrorBoundary>
+        <Boom />
+      </ErrorBoundary>
+    );
+
+    const logCall = consoleErrorSpy.mock.calls.findIndex(
+      ([message]) => message === 'ErrorBoundary caught a render error'
+    );
+    expect(logCall).toBeGreaterThanOrEqual(0);
+    expect(reporter.mock.invocationCallOrder[0]).toBeLessThan(
+      consoleErrorSpy.mock.invocationCallOrder[logCall]
+    );
+  });
+
   test('stops reporting once the reporter is cleared', () => {
     const reporter = jest.fn();
     setErrorBoundaryReporter(reporter);

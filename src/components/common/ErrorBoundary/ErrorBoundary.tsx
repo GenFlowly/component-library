@@ -55,13 +55,16 @@ export class ErrorBoundary extends React.Component<
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    // Reported before it is logged: a reporter that also captures console
+    // errors keeps only the first report of an error, and this one carries
+    // the component stack.
+    reporter?.(error, info);
     // eslint-disable-next-line no-console
     console.error(
       'ErrorBoundary caught a render error',
       error,
       info.componentStack
     );
-    reporter?.(error, info);
     this.props.onError?.(error, info);
   }
 
