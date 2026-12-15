@@ -482,6 +482,104 @@ describe('ActivityPanel', () => {
     }
   });
 
+  describe('a reply stopped while it writes', () => {
+    const writing = [
+      { v: 2, at: 0, type: 'turn.start' },
+      {
+        v: 2,
+        at: 400,
+        type: 'step.start',
+        id: 'A:1',
+        kind: 'llm',
+        node: 'A',
+        name: 'Agent',
+      },
+      { v: 2, at: 2700, type: 'step.writing', id: 'A:1' },
+    ] as ActivityEvent[];
+    let now: jest.SpyInstance<number, []>;
+    beforeEach(() => {
+      jest.useFakeTimers();
+      now = jest.spyOn(performance, 'now');
+    });
+    afterEach(() => {
+      now.mockRestore();
+      jest.useRealTimers();
+    });
+
+    /** Streams [log] live for 1.4s past its last event, then stops it. */
+    const stopAfterStreaming = (log: ActivityEvent[]) => {
+      now.mockReturnValue(1000);
+      const view = render(<ActivityPanel events={log} isLive />);
+      now.mockReturnValue(2400);
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(header()).toHaveTextContent('Thinking · 4.1s');
+      view.rerender(
+        <ActivityPanel events={log} isLive={false} stopReason="cancelled" />
+      );
+      return view;
+    };
+
+    it('says it stopped when it was stopped, not at its last event', () => {
+      const { rerender } = stopAfterStreaming(writing);
+      expect(header()).toHaveTextContent('Stopped after 4.1s');
+      now.mockReturnValue(9000);
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      rerender(
+        <ActivityPanel events={writing} isLive={false} stopReason="cancelled" />
+      );
+      expect(header()).toHaveTextContent('Stopped after 4.1s');
+    });
+
+    it('keeps that time when the panel mounts again for the same log', () => {
+      const log = [...writing];
+      stopAfterStreaming(log).unmount();
+      now.mockReturnValue(20000);
+      render(
+        <ActivityPanel events={log} isLive={false} stopReason="cancelled" />
+      );
+      expect(header()).toHaveTextContent('Stopped after 4.1s');
+    });
+
+    it('takes the saved copy’s own end once it replaces the log', () => {
+      const { rerender } = stopAfterStreaming(writing);
+      const saved = [
+        ...writing,
+        {
+          v: 2,
+          at: 4221,
+          type: 'step.end',
+          id: 'A:1',
+          kind: 'llm',
+          node: 'A',
+          name: 'Agent',
+          duration_ms: 3821,
+          interrupted: true,
+          outcome: 'empty',
+        },
+      ] as ActivityEvent[];
+      rerender(
+        <ActivityPanel events={saved} isLive={false} stopReason="cancelled" />
+      );
+      expect(header()).toHaveTextContent('Stopped after 4.2s');
+    });
+
+    it('a log it never saw live ends at its last event', () => {
+      now.mockReturnValue(1000);
+      render(
+        <ActivityPanel
+          events={[...writing]}
+          isLive={false}
+          stopReason="cancelled"
+        />
+      );
+      expect(header()).toHaveTextContent('Stopped after 2.7s');
+    });
+  });
+
   describe('a test run in the agent editor', () => {
     it('renders a divider for each of the 4 rounds, with the cap tags', () => {
       render(

@@ -68,16 +68,26 @@ const LIVE_TICK_MS = 250;
 const FOCUS_HIGHLIGHT_MS = 1600;
 
 /**
- * Milliseconds since the turn started on the server's clock, ticking while
- * live. Anchored to the newest event's `at`, so network delay never makes
- * the clock run behind the events it shows. It stands still while the run
- * waits on the person: that wait isn't the agent's time.
+ * Where a reply's clock stood when it stopped being live, by its log: a panel
+ * mounted again for the same log (another vendor shown, then this one) still
+ * knows when the reply stopped. A new log, such as the saved copy, has its own
+ * end.
  */
-function useLiveNow(
-  events: ActivityEvent[],
+const clockAtStop = new WeakMap<ActivityEvent[], number>();
+
+/**
+ * Milliseconds since the turn started on the server's clock: ticking while
+ * live, then held where it stood when the reply stopped being live. Anchored
+ * to the newest event's `at`, so network delay never makes the clock run
+ * behind the events it shows. It stands still while the run waits on the
+ * person: that wait isn't the agent's time. A panel that never saw the reply
+ * live has none.
+ */
+function useTurnClock(
+  events: ActivityEvent[] | null | undefined,
   isLive: boolean
 ): number | undefined {
-  const lastAt = events.reduce(
+  const lastAt = (events ?? []).reduce(
     (max, e) => (typeof e.at === 'number' && e.at > max ? e.at : max),
     0
   );
@@ -85,16 +95,30 @@ function useLiveNow(
   if (!anchor.current || lastAt > anchor.current.at) {
     anchor.current = { at: lastAt, local: performance.now() };
   }
-  const waiting = isLive && isWaitingOnPerson(events);
+  const waiting = isLive && isWaitingOnPerson(events ?? []);
+  const sawLive = useRef(false);
+  const stopped = useRef<{ log: unknown; ms: number } | null>(null);
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!isLive || waiting) return undefined;
     const id = setInterval(() => setTick(n => n + 1), LIVE_TICK_MS);
     return () => clearInterval(id);
   }, [isLive, waiting]);
-  if (!isLive) return undefined;
-  if (waiting) return anchor.current.at;
-  return anchor.current.at + (performance.now() - anchor.current.local);
+  const now = waiting
+    ? anchor.current.at
+    : anchor.current.at + (performance.now() - anchor.current.local);
+  if (isLive) {
+    sawLive.current = true;
+    return now;
+  }
+  if (sawLive.current) {
+    sawLive.current = false;
+    stopped.current = { log: events, ms: now };
+    if (events) clockAtStop.set(events, now);
+  }
+  const held = stopped.current;
+  if (held && held.log === events) return held.ms;
+  return events ? clockAtStop.get(events) : undefined;
 }
 
 /**
@@ -121,7 +145,7 @@ export default function ActivityPanel({
   const { t } = useTranslation();
   const uid = useId();
   const log = useMemo(() => events ?? [], [events]);
-  const nowMs = useLiveNow(log, isLive);
+  const nowMs = useTurnClock(events, isLive);
   const view = useMemo(
     () =>
       reduceActivity(log, {

@@ -718,6 +718,69 @@ describe('a step stopped while it wrote the reply', () => {
     expect(response).toHaveTextContent('you stopped it');
     expect(response).toHaveTextContent('The response below');
   });
+
+  const writing = [
+    { v: 2, at: 0, type: 'turn.start' },
+    {
+      v: 2,
+      at: 400,
+      type: 'step.start',
+      id: 'A:1',
+      kind: 'llm',
+      node: 'A',
+      name: 'Agent',
+    },
+    { v: 2, at: 2700, type: 'step.writing', id: 'A:1' },
+  ] as ActivityEvent[];
+
+  test('runs to where the clock stood when the reply was stopped', () => {
+    const options = { isLive: false, nowMs: 4100, stopReason: 'cancelled' };
+    const view = reduceActivity(writing, options);
+    const run = thinkingRun(writing, view, options);
+    expect(view.status).toBe('stopped');
+    expect(view.totalMs).toBe(4100);
+    expect(run.rows[0]).toMatchObject({ status: 'stopped', durationMs: 3700 });
+    expect(run.timeline?.totalMs).toBe(4100);
+  });
+
+  test('runs to its last event when no clock saw it stop', () => {
+    const options = { isLive: false, stopReason: 'cancelled' };
+    const view = reduceActivity(writing, options);
+    const run = thinkingRun(writing, view, options);
+    expect(view.totalMs).toBe(2700);
+    expect(run.rows[0].durationMs).toBe(2300);
+    expect(run.timeline?.totalMs).toBe(2700);
+  });
+
+  test('a turn that logged its end keeps its own time', () => {
+    const ended = [
+      ...writing,
+      {
+        v: 2,
+        at: 3000,
+        type: 'step.end',
+        id: 'A:1',
+        kind: 'llm',
+        node: 'A',
+        name: 'Agent',
+        duration_ms: 2600,
+        outcome: 'answer',
+      },
+      {
+        v: 2,
+        at: 3010,
+        type: 'turn.end',
+        duration_ms: 3010,
+        outcome: 'completed',
+      },
+    ] as ActivityEvent[];
+    const options = { isLive: false, nowMs: 4100 };
+    const view = reduceActivity(ended, options);
+    const run = thinkingRun(ended, view, options);
+    expect(view.totalMs).toBe(3010);
+    expect(run.rows[0].durationMs).toBe(2600);
+    expect(run.timeline?.totalMs).toBe(3010);
+  });
 });
 
 describe('a step that waited for the person', () => {

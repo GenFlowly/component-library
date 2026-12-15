@@ -318,7 +318,10 @@ function callDetail(call: ThinkingCall): string | undefined {
 export interface ThinkingOptions {
   /** The reply is still streaming; once it isn't, the run is over even without a turn.end. */
   isLive?: boolean;
-  /** Milliseconds since the turn started (live only). */
+  /**
+   * Milliseconds since the turn started: now while live, or where the clock
+   * stood when the reply stopped being live.
+   */
   nowMs?: number;
   /** The message's stop reason; "cancelled" means the person stopped it. */
   stopReason?: string | null;
@@ -439,6 +442,12 @@ export function thinkingRun(
     }
   }
 
+  // Steps still open run to the clock: now while live, or when the reply
+  // stopped. A turn that logged its end needs no clock.
+  const nowMs =
+    turnOver || options.nowMs == null
+      ? undefined
+      : Math.max(options.nowMs, lastAt);
   if (options.isLive === false) turnOver = true;
   const stopped = options.stopReason === 'cancelled';
   const viewsByStep = callViewsByStep(view);
@@ -482,7 +491,7 @@ export function thinkingRun(
       if (!step.end && !turnOver) owner.status = 'running';
       if (!step.end && turnOver && stopped && owner.status === 'done')
         owner.status = 'stopped';
-      const span = spanMs(step, options.nowMs, lastAt);
+      const span = spanMs(step, nowMs, lastAt);
       if (span && owner.startAt != null)
         owner.durationMs = Math.max(
           owner.durationMs ?? 0,
@@ -501,7 +510,7 @@ export function thinkingRun(
       round: end?.round,
       maxRounds: end?.maxRounds,
       status,
-      durationMs: durationOf(step, options.nowMs, lastAt),
+      durationMs: durationOf(step, nowMs, lastAt),
       outcome:
         step.kind === 'approval'
           ? undefined
@@ -543,8 +552,7 @@ export function thinkingRun(
       open.status = round.status;
       open.durationMs =
         open.startAt != null && step.startAt != null
-          ? (spanMs(step, options.nowMs, lastAt)?.end ?? step.startAt) -
-            open.startAt
+          ? (spanMs(step, nowMs, lastAt)?.end ?? step.startAt) - open.startAt
           : (open.durationMs ?? 0) + (round.durationMs ?? 0);
       if (end?.route)
         open.route = {
@@ -639,7 +647,7 @@ export function thinkingRun(
     rows,
     pending,
     timeline: timelineOf(steps, rows, rowOfStep, viewsByStep, {
-      nowMs: options.nowMs,
+      nowMs,
       lastAt,
       turnOver,
       stopped,
@@ -725,11 +733,7 @@ function timelineOf(
 ): ThinkingTimeline | null {
   const segments: ThinkingSegment[] = [];
   steps.forEach((step, index) => {
-    const span = spanMs(
-      step,
-      clock.turnOver ? undefined : clock.nowMs,
-      clock.lastAt
-    );
+    const span = spanMs(step, clock.nowMs, clock.lastAt);
     if (!span) return;
     const running = !step.end && !clock.turnOver;
     const failed = !!step.end?.error;
@@ -788,7 +792,7 @@ function timelineOf(
   const merged = mergeSegments(segments);
   const totalMs = Math.max(
     clock.lastAt,
-    clock.turnOver ? 0 : (clock.nowMs ?? 0),
+    clock.nowMs ?? 0,
     ...merged.map(s => s.endMs)
   );
   const order: ThinkingLane[] = [];

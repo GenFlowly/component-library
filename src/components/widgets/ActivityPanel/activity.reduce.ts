@@ -210,7 +210,11 @@ export interface ActivityView {
 
 export interface ReduceOptions {
   isLive: boolean;
-  /** Milliseconds since the turn started, on the server's clock (live only). */
+  /**
+   * Milliseconds since the turn started, on the server's clock: now while
+   * live, or where the clock stood when the reply stopped being live. A turn
+   * that never logged its end ends there.
+   */
   nowMs?: number;
   /** The message's stop reason; "cancelled" means the user stopped it. */
   stopReason?: string | null;
@@ -459,10 +463,13 @@ export function reduceActivity(
   else if (options.isLive) status = 'live';
   else status = 'stopped';
 
-  const nowMs =
-    status === 'live' ? Math.max(options.nowMs ?? lastAt, lastAt) : undefined;
-  const totalMs =
-    turnEnd?.duration_ms ?? (status === 'live' ? nowMs! : lastAt || null);
+  const clockMs = Math.max(options.nowMs ?? lastAt, lastAt);
+  const nowMs = status === 'live' ? clockMs : undefined;
+  const totalMs = turnEnd
+    ? (turnEnd.duration_ms ?? (lastAt || null))
+    : status === 'live'
+      ? clockMs
+      : clockMs || null;
 
   const openStatus: ActivityStepStatus =
     status === 'live' ? 'running' : status === 'failed' ? 'failed' : 'stopped';
