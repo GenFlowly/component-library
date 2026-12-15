@@ -19,6 +19,7 @@ import type {
   NodeCatalogEntry,
   NodeTypeInfo,
 } from '../GraphEditorWidget/types';
+import ActionMenu, { ActionMenuItem } from '../../common/ActionMenu/ActionMenu';
 import Chip from '../../common/Chip/Chip';
 import { Icon } from '../../common/Icon/Icon';
 import InfoTip from '../../common/InfoTip/InfoTip';
@@ -109,6 +110,8 @@ export interface AgentEditorLabels {
   draftSaved: string;
   draftFailed: string;
   history: string;
+  /** The menu that holds History, Import and Export when the bar is narrow. */
+  moreActions: string;
 }
 
 export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
@@ -160,6 +163,7 @@ export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
   draftSaved: 'Draft saved',
   draftFailed: 'Couldn’t save the draft',
   history: 'History',
+  moreActions: 'More actions',
 };
 
 export interface AgentEditorProps {
@@ -617,6 +621,41 @@ export default function AgentEditor({
   ];
   const anyMatch = groups.some(([, items]) => items.length > 0);
 
+  const canImport = !readOnly && (!!onImport || !!specApi);
+  const canExport = !!onExport || !!specApi?.exportFile;
+  const runImport = () => (specApi ? fileInput.current?.click() : onImport?.());
+  const runExport = () =>
+    specApi?.exportFile ? specApi.exportFile('yaml') : onExport?.(draft);
+  const moreItems: ActionMenuItem[] = [
+    ...(onShowHistory
+      ? [
+          {
+            label: labels.history,
+            onClick: () => onShowHistory(),
+            testId: `${testId}-more-history`,
+          },
+        ]
+      : []),
+    ...(canImport
+      ? [
+          {
+            label: labels.import,
+            onClick: runImport,
+            testId: `${testId}-more-import`,
+          },
+        ]
+      : []),
+    ...(canExport
+      ? [
+          {
+            label: labels.export,
+            onClick: runExport,
+            testId: `${testId}-more-export`,
+          },
+        ]
+      : []),
+  ];
+
   const maxRoundsInput = (
     <input
       className={styles.fieldInput}
@@ -733,202 +772,223 @@ export default function AgentEditor({
 
       <main className={styles.main}>
         <div className={styles.bar} data-testid={`${testId}-bar`}>
-          {breadcrumbs.map(crumb => (
-            <React.Fragment key={crumb.label}>
-              {crumb.onClick ? (
-                <button
-                  type="button"
-                  className={styles.crumbButton}
-                  onClick={crumb.onClick}
-                >
-                  {crumb.label}
-                </button>
-              ) : (
-                <span className={styles.crumb}>{crumb.label}</span>
-              )}
-              <Icon
-                src={ICONS.ALT_ARROW_RIGHT}
-                size={12}
-                className={styles.separator}
-              />
-            </React.Fragment>
-          ))}
-          <span className={styles.agentName} title={draft.name}>
-            {draft.name}
-          </span>
-          <div className={styles.views} role="group">
-            {(['steps', 'graph', 'code'] as AgentEditorView[]).map(v => (
-              <Chip
-                key={v}
-                label={labels[v]}
-                selected={view === v}
-                onClick={() => switchView(v)}
-                data-testid={`${testId}-view-${v}`}
-              />
-            ))}
-          </div>
-          {compare && view === 'steps' && (
-            <span
-              className={styles.showingRun}
-              data-testid={`${testId}-comparing`}
-            >
-              {labels.comparing
-                .replace('{a}', compare.runs[0].name)
-                .replace('{b}', compare.runs[1].name)}
-              <button
-                type="button"
-                className={styles.hideRun}
-                aria-label={labels.closeCompare}
-                title={labels.closeCompare}
-                onClick={compare.onClose}
-                data-testid={`${testId}-close-compare`}
-              >
-                <Icon src={ICONS.CLOSE} size={10} />
-              </button>
+          <div className={styles.barStart}>
+            <span className={styles.where}>
+              {breadcrumbs.map(crumb => (
+                <React.Fragment key={crumb.label}>
+                  {crumb.onClick ? (
+                    <button
+                      type="button"
+                      className={styles.crumbButton}
+                      title={crumb.label}
+                      onClick={crumb.onClick}
+                    >
+                      {crumb.label}
+                    </button>
+                  ) : (
+                    <span className={styles.crumb} title={crumb.label}>
+                      {crumb.label}
+                    </span>
+                  )}
+                  <Icon
+                    src={ICONS.ALT_ARROW_RIGHT}
+                    size={12}
+                    className={styles.separator}
+                  />
+                </React.Fragment>
+              ))}
+              <span className={styles.agentName} title={draft.name}>
+                {draft.name}
+              </span>
             </span>
-          )}
-          {!compare && run && runName && view === 'steps' && (
-            <span
-              className={styles.showingRun}
-              data-testid={`${testId}-showing-run`}
-            >
-              {labels.showingRun.replace('{run}', runName)}
-              {onHideRun && (
+            <div className={styles.views} role="group">
+              {(['steps', 'graph', 'code'] as AgentEditorView[]).map(v => (
+                <Chip
+                  key={v}
+                  label={labels[v]}
+                  selected={view === v}
+                  onClick={() => switchView(v)}
+                  data-testid={`${testId}-view-${v}`}
+                />
+              ))}
+            </div>
+            {compare && view === 'steps' && (
+              <span
+                className={styles.showingRun}
+                data-testid={`${testId}-comparing`}
+              >
+                <span className={styles.showingRunText}>
+                  {labels.comparing
+                    .replace('{a}', compare.runs[0].name)
+                    .replace('{b}', compare.runs[1].name)}
+                </span>
                 <button
                   type="button"
                   className={styles.hideRun}
-                  aria-label={labels.hideRun.replace('{run}', runName)}
-                  title={labels.hideRun.replace('{run}', runName)}
-                  onClick={onHideRun}
-                  data-testid={`${testId}-hide-run`}
+                  aria-label={labels.closeCompare}
+                  title={labels.closeCompare}
+                  onClick={compare.onClose}
+                  data-testid={`${testId}-close-compare`}
                 >
                   <Icon src={ICONS.CLOSE} size={10} />
                 </button>
-              )}
-            </span>
-          )}
-          {onCommit && version !== undefined && (
-            <span
-              className={`${styles.versionStatus} ${changed ? styles.versionDraft : ''}`}
-              data-testid={`${testId}-version`}
-            >
-              {changed
-                ? labels.draftChanges.replace(
-                    '{version}',
-                    String(draftFrom ?? version)
-                  )
-                : labels.versionCurrent.replace('{version}', String(version))}
-              {draftStatus && (
-                <span
-                  className={`${styles.draftStatus} ${draftStatus === 'failed' ? styles.draftFailed : ''}`}
-                  role={draftStatus === 'failed' ? 'alert' : undefined}
-                  data-testid={`${testId}-draft-status`}
-                >
-                  {draftStatus === 'saving'
-                    ? labels.draftSaving
-                    : draftStatus === 'saved'
-                      ? labels.draftSaved
-                      : labels.draftFailed}
+              </span>
+            )}
+            {!compare && run && runName && view === 'steps' && (
+              <span
+                className={styles.showingRun}
+                data-testid={`${testId}-showing-run`}
+              >
+                <span className={styles.showingRunText}>
+                  {labels.showingRun.replace('{run}', runName)}
                 </span>
-              )}
-            </span>
-          )}
-          <span className={styles.spacer} />
-          <div className={styles.actions}>
-            {onShowHistory && (
-              <PillButton
-                label={labels.history}
-                className={styles.barButton}
-                variant="secondary"
-                size="sm"
-                onClick={onShowHistory}
-                data-testid={`${testId}-history`}
-              />
-            )}
-            {!readOnly && (
-              <PillButton
-                label={labels.import}
-                className={styles.barButton}
-                variant="secondary"
-                size="sm"
-                disabled={!onImport && !specApi}
-                onClick={() =>
-                  specApi ? fileInput.current?.click() : onImport?.()
-                }
-                data-testid={`${testId}-import`}
-              />
-            )}
-            <PillButton
-              label={labels.export}
-              className={styles.barButton}
-              variant="secondary"
-              size="sm"
-              disabled={!onExport && !specApi?.exportFile}
-              onClick={() =>
-                specApi?.exportFile
-                  ? specApi.exportFile('yaml')
-                  : onExport?.(draft)
-              }
-              data-testid={`${testId}-export`}
-            />
-            {specApi && (
-              <input
-                ref={fileInput}
-                type="file"
-                accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml"
-                hidden
-                onChange={e => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (file) importFile(file);
-                }}
-                data-testid={`${testId}-import-file`}
-              />
-            )}
-            {!readOnly && (
-              <>
-                <button
-                  type="button"
-                  className={styles.validity}
-                  aria-expanded={valid ? undefined : showIssues}
-                  disabled={valid}
-                  onClick={() => setShowIssues(s => !s)}
-                  data-testid={`${testId}-status`}
-                >
-                  <StatusPill kind={valid ? 'ok' : 'warn'}>
-                    {valid
-                      ? labels.valid
-                      : shownIssues === 1
-                        ? labels.invalidOne
-                        : labels.invalidCount.replace(
-                            '{count}',
-                            String(shownIssues)
-                          )}
-                  </StatusPill>
-                </button>
-                <span className={styles.divider} aria-hidden="true" />
-                {onCommit ? (
-                  <PillButton
-                    label={committing ? labels.committing : labels.commit}
-                    className={styles.barButton}
-                    size="sm"
-                    disabled={!changed || !valid || committing}
-                    onClick={() => setCommitOpen(open => !open)}
-                    aria-expanded={commitOpen}
-                    data-testid={`${testId}-commit`}
-                  />
-                ) : (
-                  <PillButton
-                    label={saving ? labels.saving : labels.save}
-                    className={styles.barButton}
-                    size="sm"
-                    disabled={!dirty || !valid || saving}
-                    onClick={() => onSave(draft)}
-                    data-testid={`${testId}-save`}
-                  />
+                {onHideRun && (
+                  <button
+                    type="button"
+                    className={styles.hideRun}
+                    aria-label={labels.hideRun.replace('{run}', runName)}
+                    title={labels.hideRun.replace('{run}', runName)}
+                    onClick={onHideRun}
+                    data-testid={`${testId}-hide-run`}
+                  >
+                    <Icon src={ICONS.CLOSE} size={10} />
+                  </button>
                 )}
-              </>
+              </span>
             )}
+          </div>
+          <div className={styles.barEnd}>
+            {onCommit && version !== undefined && (
+              <span
+                className={`${styles.versionStatus} ${changed ? styles.versionDraft : ''}`}
+                data-testid={`${testId}-version`}
+              >
+                <span className={styles.versionText}>
+                  {changed
+                    ? labels.draftChanges.replace(
+                        '{version}',
+                        String(draftFrom ?? version)
+                      )
+                    : labels.versionCurrent.replace(
+                        '{version}',
+                        String(version)
+                      )}
+                </span>
+                {draftStatus && (
+                  <span
+                    className={`${styles.draftStatus} ${draftStatus === 'saved' ? styles.draftSaved : ''} ${draftStatus === 'failed' ? styles.draftFailed : ''}`}
+                    role={draftStatus === 'failed' ? 'alert' : undefined}
+                    data-testid={`${testId}-draft-status`}
+                  >
+                    {draftStatus === 'saving'
+                      ? labels.draftSaving
+                      : draftStatus === 'saved'
+                        ? labels.draftSaved
+                        : labels.draftFailed}
+                  </span>
+                )}
+              </span>
+            )}
+            <div className={styles.actions}>
+              {onShowHistory && (
+                <PillButton
+                  label={labels.history}
+                  className={`${styles.barButton} ${styles.wideOnly}`}
+                  variant="secondary"
+                  size="sm"
+                  onClick={onShowHistory}
+                  data-testid={`${testId}-history`}
+                />
+              )}
+              {!readOnly && (
+                <PillButton
+                  label={labels.import}
+                  className={`${styles.barButton} ${styles.wideOnly}`}
+                  variant="secondary"
+                  size="sm"
+                  disabled={!canImport}
+                  onClick={runImport}
+                  data-testid={`${testId}-import`}
+                />
+              )}
+              <PillButton
+                label={labels.export}
+                className={`${styles.barButton} ${styles.wideOnly}`}
+                variant="secondary"
+                size="sm"
+                disabled={!canExport}
+                onClick={runExport}
+                data-testid={`${testId}-export`}
+              />
+              {moreItems.length > 0 && (
+                <div className={styles.more}>
+                  <ActionMenu
+                    label={labels.moreActions}
+                    items={moreItems}
+                    data-testid={`${testId}-more`}
+                    menuTestId={`${testId}-more-menu`}
+                  />
+                </div>
+              )}
+              {specApi && (
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml"
+                  hidden
+                  onChange={e => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) importFile(file);
+                  }}
+                  data-testid={`${testId}-import-file`}
+                />
+              )}
+              {!readOnly && (
+                <>
+                  <button
+                    type="button"
+                    className={styles.validity}
+                    aria-expanded={valid ? undefined : showIssues}
+                    disabled={valid}
+                    onClick={() => setShowIssues(s => !s)}
+                    data-testid={`${testId}-status`}
+                  >
+                    <StatusPill kind={valid ? 'ok' : 'warn'}>
+                      {valid
+                        ? labels.valid
+                        : shownIssues === 1
+                          ? labels.invalidOne
+                          : labels.invalidCount.replace(
+                              '{count}',
+                              String(shownIssues)
+                            )}
+                    </StatusPill>
+                  </button>
+                  <span className={styles.divider} aria-hidden="true" />
+                  {onCommit ? (
+                    <PillButton
+                      label={committing ? labels.committing : labels.commit}
+                      className={styles.barButton}
+                      size="sm"
+                      disabled={!changed || !valid || committing}
+                      onClick={() => setCommitOpen(open => !open)}
+                      aria-expanded={commitOpen}
+                      data-testid={`${testId}-commit`}
+                    />
+                  ) : (
+                    <PillButton
+                      label={saving ? labels.saving : labels.save}
+                      className={styles.barButton}
+                      size="sm"
+                      disabled={!dirty || !valid || saving}
+                      onClick={() => onSave(draft)}
+                      data-testid={`${testId}-save`}
+                    />
+                  )}
+                </>
+              )}
+            </div>
           </div>
         </div>
 
@@ -961,24 +1021,26 @@ export default function AgentEditor({
                 String((version ?? 0) + 1)
               )}
             </span>
-            <PillButton
-              label={labels.cancel}
-              className={styles.barButton}
-              variant="secondary"
-              size="sm"
-              type="button"
-              disabled={committing}
-              onClick={() => setCommitOpen(false)}
-              data-testid={`${testId}-commit-cancel`}
-            />
-            <PillButton
-              label={committing ? labels.committing : labels.commit}
-              className={styles.barButton}
-              size="sm"
-              type="submit"
-              disabled={committing || !valid}
-              data-testid={`${testId}-commit-confirm`}
-            />
+            <span className={styles.commitButtons}>
+              <PillButton
+                label={labels.cancel}
+                className={styles.barButton}
+                variant="secondary"
+                size="sm"
+                type="button"
+                disabled={committing}
+                onClick={() => setCommitOpen(false)}
+                data-testid={`${testId}-commit-cancel`}
+              />
+              <PillButton
+                label={committing ? labels.committing : labels.commit}
+                className={styles.barButton}
+                size="sm"
+                type="submit"
+                disabled={committing || !valid}
+                data-testid={`${testId}-commit-confirm`}
+              />
+            </span>
           </form>
         )}
         {banner}

@@ -142,30 +142,74 @@ select.fieldInput {
   overflow: hidden;
 }
 
-// The same bar as the conversation's sub bar
+// The same bar as the conversation's sub bar. Where you are and the actions
+// share one row while they fit; then the actions take a row of their own,
+// and each half wraps what still doesn't fit. The queries below follow the
+// bar's own width, which the rail and the right panel take from.
 .bar {
+  container-type: inline-size;
   position: relative;
   z-index: 3;
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  height: 36px;
-  padding: 0 8px 0 14px;
+  gap: 4px 12px;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 3.5px 8px 3.5px 14px;
   border-bottom: 1px solid $color-border;
   background-color: $color-background;
   box-shadow: 0 6px 12px -8px rgba(0, 0, 0, 0.25);
 }
 
+// Where you are: the actions stay beside it while it has 30rem, and it never
+// grows past its own width.
+.barStart {
+  flex: 1 1 30rem;
+  max-width: max-content;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.barEnd {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+// The crumbs and the agent's name: the views stay beside them while they have
+// 12rem, and they never grow past their own width.
+.where {
+  flex: 1 1 12rem;
+  max-width: max-content;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+// The agent's name gives way before the crumbs do.
 .crumb {
-  flex: none;
+  @include ellipsis;
+  flex: 0 0.25 auto;
+  min-width: 0;
   font-size: 0.75rem;
   color: $color-text-muted;
-  white-space: nowrap;
 }
 
 .crumbButton {
-  flex: none;
+  @include ellipsis;
+  flex: 0 0.25 auto;
+  min-width: 0;
   height: 28px;
   padding: 0 8px 0 6px;
   border: 0;
@@ -174,7 +218,6 @@ select.fieldInput {
   color: $color-text-primary;
   font-size: 0.8125rem;
   font-weight: 500;
-  white-space: nowrap;
   cursor: pointer;
 
   &:first-child {
@@ -196,6 +239,7 @@ select.fieldInput {
 
 .agentName {
   @include ellipsis;
+  flex: 0 1 auto;
   min-width: 0;
   padding: 0 2px;
   font-size: 0.75rem;
@@ -206,18 +250,16 @@ select.fieldInput {
   flex: none;
   display: flex;
   gap: 6px;
-  margin-left: 8px;
-}
-
-.spacer {
-  flex: 1 1 auto;
 }
 
 .actions {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .validity {
@@ -242,6 +284,41 @@ select.fieldInput {
   height: 18px;
   margin: 0 4px;
   background-color: $color-border;
+}
+
+// History, Import and Export sit in a menu below the 12-column grid's md width.
+.more {
+  display: none;
+}
+
+@container (max-width: 639.98px) {
+  // Squeezed, the crumbs give way too, and some of the name stays.
+  .where .agentName {
+    min-width: 4em;
+  }
+
+  .actions .wideOnly {
+    display: none;
+  }
+
+  .actions .more {
+    display: flex;
+  }
+}
+
+@container (max-width: 399.98px) {
+  .actions {
+    column-gap: 6px;
+  }
+
+  .actions .divider {
+    display: none;
+  }
+
+  // "Draft saved" is the quiet state: saving and failing still show.
+  .versionStatus .draftSaved {
+    display: none;
+  }
 }
 
 .error {
@@ -348,11 +425,11 @@ select.fieldInput {
 
 // "Showing Run 2 ×": the steps show a test run.
 .showingRun {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: 8px;
   padding: 2px 4px 2px 10px;
   border-radius: 999px;
   background-color: $color-primary-subtle;
@@ -362,7 +439,13 @@ select.fieldInput {
   white-space: nowrap;
 }
 
+.showingRunText {
+  @include ellipsis;
+  min-width: 0;
+}
+
 .hideRun {
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -383,15 +466,20 @@ select.fieldInput {
 
 // "v12", or "Draft · changes since v12" and how its autosave is going.
 .versionStatus {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  margin-left: 8px;
   font-size: 0.75rem;
   color: $color-text-muted;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+}
+
+.versionText {
+  @include ellipsis;
+  min-width: 0;
 }
 
 .versionDraft {
@@ -400,6 +488,7 @@ select.fieldInput {
 }
 
 .draftStatus {
+  flex: none;
   font-weight: 400;
   color: $color-text-muted;
 }
@@ -408,10 +497,12 @@ select.fieldInput {
   color: $color-danger;
 }
 
-// Commit's optional message, under the bar.
+// Commit's optional message, under the bar. Narrow, its parts wrap.
 .commitPanel {
+  container-type: inline-size;
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 8px 8px 14px;
@@ -420,7 +511,7 @@ select.fieldInput {
 }
 
 .commitInput {
-  flex: 1 1 auto;
+  flex: 1 1 12rem;
   min-width: 0;
   height: 30px;
   padding: 0 10px;
@@ -439,8 +530,28 @@ select.fieldInput {
 
 .commitHint {
   @include ellipsis;
-  flex: 0 1 auto;
+  flex: 1 1 8rem;
+  max-width: max-content;
   min-width: 0;
   font-size: 0.72rem;
   color: $color-text-muted;
+}
+
+.commitButtons {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+// PillButton's own floor, min(120px, 100%), can't resolve in this
+// shrink-wrapped group.
+.commitButtons .barButton {
+  min-width: 120px;
+}
+
+@container (max-width: 479.98px) {
+  .commitButtons .barButton {
+    min-width: 0;
+  }
 }

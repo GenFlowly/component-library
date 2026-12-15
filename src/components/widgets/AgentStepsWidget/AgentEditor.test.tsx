@@ -559,6 +559,38 @@ describe('AgentEditor', () => {
       expect(onShowHistory).toHaveBeenCalled();
     });
 
+    test('History, Import and Export are in the More actions menu too, for a narrow bar', () => {
+      const onImport = jest.fn();
+      const onExport = jest.fn();
+      const { onShowHistory } = versioned({ onImport, onExport });
+      const open = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+
+      open();
+      expect(
+        screen.getAllByRole('menuitem').map(item => item.textContent)
+      ).toEqual(['History', 'Import', 'Export']);
+      fireEvent.click(screen.getByTestId('agent-editor-more-history'));
+      expect(onShowHistory).toHaveBeenCalledTimes(1);
+      open();
+      fireEvent.click(screen.getByTestId('agent-editor-more-import'));
+      expect(onImport).toHaveBeenCalledTimes(1);
+      open();
+      fireEvent.click(screen.getByTestId('agent-editor-more-export'));
+      expect(onExport).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Agent-1-forked' })
+      );
+    });
+
+    test('the menu leaves out what can’t be done', () => {
+      versioned({ onShowHistory: undefined });
+      expect(
+        screen.queryByRole('button', { name: 'More actions' })
+      ).not.toBeInTheDocument();
+      expect(screen.getByTestId('agent-editor-import')).toBeDisabled();
+      expect(screen.getByTestId('agent-editor-commit')).toBeInTheDocument();
+    });
+
     test('a committed graph from the host closes the message and starts over', () => {
       const { rerender } = versioned();
       fireEvent.change(screen.getByTestId('agent-editor-name'), {
