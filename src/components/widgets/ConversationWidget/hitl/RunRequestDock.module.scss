@@ -1,0 +1,138 @@
+@import '../../../../styles/themes.scss';
+
+// Sits where the composer box sits, with the same box and the run's
+// waiting color (the Approval step's teal) instead of the focus blue.
+.dock {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-accent-teal);
+  border-radius: 12px;
+  background-color: $color-surface;
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--color-accent-teal) 18%, transparent);
+}
+
+.writing {
+  gap: 10px;
+  border-color: $color-primary;
+  box-shadow: 0 0 0 3px color-mix(in srgb, $color-primary 35%, transparent);
+}
+
+.viewer {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-color: transparent;
+  background-color: $color-surface-inset;
+  box-shadow: none;
+}
+
+.viewerText {
+  font-size: 0.875rem;
+  color: $color-text-muted;
+
+  b {
+    font-weight: 500;
+    color: $color-text-primary;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.waitDot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-accent-teal);
+  animation: waitPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes waitPulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .waitDot {
+    animation: none;
+  }
+}
+
+.question {
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: $color-text-primary;
+}
+
+.meta {
+  margin-left: auto;
+  flex: none;
+  font-size: 0.8125rem;
+  color: $color-text-muted;
+}
+
+.input {
+  width: 100%;
+  min-height: 2.5rem;
+  resize: vertical;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: $color-text-primary;
+  font: inherit;
+  font-size: 0.875rem;
+  line-height: 1.43;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.spacer {
+  flex: 1 1 auto;
+}
+
+.send {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: $color-primary;
+  color: $color-text-on-primary;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+}

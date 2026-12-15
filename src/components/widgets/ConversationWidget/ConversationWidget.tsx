@@ -3,8 +3,10 @@ import {
   useConversation,
   useConversationComposer,
   useConversationUI,
+  useRunRequests,
 } from './ConversationWidgetContext';
 import ConversationBlock from './ConversationBlock';
+import RunRequestDock from './hitl/RunRequestDock';
 import { AskSelectionProvider } from './AskSelectionContext';
 
 /**
@@ -21,6 +23,7 @@ export default function ConversationWidget() {
     useConversation();
   const { setActiveViewportItem } = useConversationUI();
   const { canCompose = true } = useConversationComposer();
+  const { waiting } = useRunRequests();
 
   // A sent last turn gets an empty editor after it as soon as it starts
   // generating, so the editor stays on the bottom of the view and a follow-up
@@ -81,6 +84,16 @@ export default function ConversationWidget() {
           id={block.conversationBlockId}
         />
       ))}
+      {/* A viewer has no composer for a request to take the place of: it
+          reads who the run waits for under the last turn. */}
+      {!canCompose && waiting[0] && (
+        <RunRequestDock
+          request={waiting[0].request}
+          canAnswer={false}
+          answererName={waiting[0].answererName}
+          onAnswer={() => undefined}
+        />
+      )}
     </AskSelectionProvider>
   );
 }

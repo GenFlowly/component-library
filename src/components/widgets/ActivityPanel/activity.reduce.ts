@@ -60,6 +60,8 @@ export interface ActivityCallView {
   error?: string;
   sources: ActivitySourceView[];
   hasDetails: boolean;
+  /** The person was asked first and didn't approve it: it never ran. */
+  declined?: boolean;
 }
 
 export type ActivityToolFamily =
@@ -187,6 +189,8 @@ export interface ActivityView {
   knowledge: ActivitySourceView[];
   developer: ActivityDeveloperEntry[];
   current?: ActivityCurrent;
+  /** The live run is paused, waiting for the person's answer. */
+  waiting: boolean;
   /** The answer is streaming, so the agent is done thinking (live only). */
   answering: boolean;
   /**
@@ -329,6 +333,22 @@ function callStatus(
   return stepStatus === 'running' || stepStatus === 'done'
     ? 'done'
     : stepStatus;
+}
+
+/** The run is paused on the person: its last step ended interrupted, and none is open. */
+export function isWaitingOnPerson(events: ActivityEvent[]): boolean {
+  const open = new Set<string>();
+  let lastInterrupted = false;
+  for (const e of events) {
+    if (e.type === 'step.start') {
+      open.add(e.id);
+      lastInterrupted = false;
+    } else if (e.type === 'step.end') {
+      open.delete(e.id);
+      lastInterrupted = !!e.interrupted;
+    }
+  }
+  return lastInterrupted && open.size === 0;
 }
 
 export function reduceActivity(
@@ -515,6 +535,7 @@ export function reduceActivity(
             query,
           })),
           hasDetails: !!call.details && Object.keys(call.details).length > 0,
+          declined: !!call.asked && call.asked.decision !== 'approve',
         };
       });
     }
@@ -664,7 +685,7 @@ export function reduceActivity(
       continue;
     }
 
-    if (step.kind === 'input') {
+    if (step.kind === 'input' || step.kind === 'approval') {
       beats.push({
         type: 'input',
         id: step.id,
@@ -695,12 +716,13 @@ export function reduceActivity(
         continue;
       }
       for (const call of calls) {
-        // The backend's budget counts every search it dispatched; skipped and
-        // denied calls never reached the provider.
+        // The backend's budget counts every search it dispatched; skipped,
+        // denied and declined calls never reached the provider.
         if (
           SEARCH_TOOLS.has(call.name) &&
           call.status !== 'skipped' &&
-          call.status !== 'denied'
+          call.status !== 'denied' &&
+          !call.declined
         ) {
           searchesUsed += 1;
         }
@@ -793,7 +815,7 @@ export function reduceActivity(
         id: step.id,
         status: st,
         durationMs: split ? durationMs! - first! : durationMs,
-        outcome: end.outcome!,
+        outcome: end.outcome as ActivityLlmOutcome,
         citedSources: [],
       });
       continue;
@@ -1000,6 +1022,7 @@ export function reduceActivity(
     developer,
     current:
       status === 'live' ? currentOf(steps, stepStatus, callsOf) : undefined,
+    waiting: status === 'live' && isWaitingOnPerson(log),
     answering: status === 'live' && isAnswering(steps, finalAnswer),
     rounds,
     branches: branchCount,
@@ -1062,7 +1085,7 @@ function phasesOf(
       sawTools = true;
       ms.search += duration;
       if (live) running = 'search';
-    } else if (step.kind === 'input') {
+    } else if (step.kind === 'input' || step.kind === 'approval') {
       ms.setup += duration;
     } else if (step.kind === 'coding') {
       ms.coding += duration;
@@ -1108,7 +1131,8 @@ function currentOf(
   const open = [...steps].reverse().find(s => stepStatus(s) === 'running');
   if (!open) return undefined;
   if (open.kind === 'memory') return { kind: 'memory' };
-  if (open.kind === 'input') return { kind: 'input' };
+  if (open.kind === 'input' || open.kind === 'approval')
+    return { kind: 'input' };
   if (open.kind === 'coding') return { kind: 'tool', name: open.name };
   if (open.kind === 'tools') {
     const calls = callsOf(open);

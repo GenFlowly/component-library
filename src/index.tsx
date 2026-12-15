@@ -442,7 +442,26 @@ export type {
   ConversationWidgetLayout,
   ConversationWidgetComposer,
   ConversationWidgetVendorKeyStatus,
+  ConversationRunRequest,
+  ConversationWidgetRunRequests,
 } from './components/widgets/ConversationWidget/ConversationWidgetContext';
+// A paused run's request, in the composer's place
+export { default as RunRequestDock } from './components/widgets/ConversationWidget/hitl/RunRequestDock';
+export type { RunRequestDockProps } from './components/widgets/ConversationWidget/hitl/RunRequestDock';
+export {
+  runRequestOf,
+  decisionAnswer,
+  replyAnswer,
+  isDecisionRequest,
+} from './components/widgets/ConversationWidget/hitl/runRequest';
+export type {
+  RunRequest,
+  RunAnswer,
+  RunDecision,
+  ApprovalRequest,
+  ToolApprovalRequest,
+  ReplyRequest,
+} from './components/widgets/ConversationWidget/hitl/runRequest';
 export type {
   Message,
   ConversationBlock,

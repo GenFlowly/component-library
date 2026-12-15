@@ -9,10 +9,15 @@ import {
 } from './ConversationWidgetContext';
 
 // Mock dependencies
+const mockRunRequests: { waiting: any[]; answer: jest.Mock } = {
+  waiting: [],
+  answer: jest.fn(),
+};
 jest.mock('./ConversationWidgetContext', () => ({
   useConversation: jest.fn(),
   useConversationUI: jest.fn(),
   useConversationComposer: jest.fn(),
+  useRunRequests: () => mockRunRequests,
 }));
 jest.mock('./ConversationBlock', () => ({
   __esModule: true,
@@ -138,6 +143,36 @@ describe('ConversationWidget', () => {
       });
       rerender(<ConversationWidget />);
       expect(add).toHaveBeenCalledTimes(2);
+    });
+
+    test('a viewer reads who the run waits for under the last turn', () => {
+      (useConversationComposer as jest.Mock).mockReturnValue({
+        canCompose: false,
+      });
+      mockUseConversation.mockReturnValue({
+        conversationBlockList: [resolved('b1')],
+        addNewConversationBlockWithId: jest.fn(),
+      });
+      mockRunRequests.waiting = [
+        {
+          messageId: 'm-b1',
+          request: {
+            type: 'approval',
+            request_id: 'N:1',
+            question: 'Send this email?',
+            round: 1,
+            max_rounds: 3,
+            can_change: true,
+          },
+          canAnswer: false,
+          answererName: 'Steven',
+        },
+      ];
+      render(<ConversationWidget />);
+      expect(screen.getByTestId('run-request-viewer')).toHaveTextContent(
+        'Waiting for Steven to answer Send this email?'
+      );
+      mockRunRequests.waiting = [];
     });
 
     test('adds nothing for a viewer who cannot post', () => {

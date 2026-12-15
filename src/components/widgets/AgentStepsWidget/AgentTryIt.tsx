@@ -110,7 +110,10 @@ export interface AgentTryItProps {
   runs: TryItRun[];
   shownRunId: string | null;
   onShowRun: (id: string) => void;
-  /** The chat's reply box, while the shown run waits for the person. */
+  /**
+   * What the shown run waits on (the chat's request dock), in the question
+   * box's place until it's answered or the run is stopped.
+   */
   replyBox?: ReactNode;
   /** Why Run is off (e.g. the agent isn't saved yet); null when it's on. */
   disabledReason?: string | null;
@@ -139,7 +142,8 @@ function fill(template: string, values: Record<string, string | number>) {
  * The agent editor's Try it pane: ask the saved agent a question and watch
  * the run in the chat's thinking panel, without a conversation, memory or
  * usage. Each run gets a chip; the chosen run is the one the panel (and the
- * Steps view) shows. A run waiting on the person shows the chat's reply box.
+ * Steps view) shows. A run waiting on the person shows what it asks in the
+ * question box's place.
  */
 export default function AgentTryIt({
   prompt,
@@ -214,52 +218,56 @@ export default function AgentTryIt({
             <InfoTip text={labels.note} data-testid={`${testId}-info`} />
           </span>
         </div>
-        <form
-          className={styles.body}
-          onSubmit={e => {
-            e.preventDefault();
-            if (!running && prompt.trim() && !disabledReason) onRun();
-          }}
-        >
-          <textarea
-            ref={promptRef}
-            className={styles.prompt}
-            value={prompt}
-            rows={2}
-            placeholder={labels.placeholder}
-            aria-label={labels.placeholder}
-            onChange={e => onPromptChange(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                e.currentTarget.form?.requestSubmit();
-              }
+        {replyBox ? (
+          <div className={`${styles.body} ${styles.reply}`}>{replyBox}</div>
+        ) : (
+          <form
+            className={styles.body}
+            onSubmit={e => {
+              e.preventDefault();
+              if (!running && prompt.trim() && !disabledReason) onRun();
             }}
-            data-testid={`${testId}-prompt`}
-          />
-          <div className={styles.runRow}>
-            <p className={styles.note}>{disabledReason}</p>
-            {running ? (
-              <PillButton
-                label={labels.stop}
-                variant="secondary"
-                size="sm"
-                className={styles.runButton}
-                onClick={onStop}
-                data-testid={`${testId}-stop`}
-              />
-            ) : (
-              <PillButton
-                label={labels.run}
-                size="sm"
-                type="submit"
-                className={styles.runButton}
-                disabled={!prompt.trim() || !!disabledReason}
-                data-testid={`${testId}-run`}
-              />
-            )}
-          </div>
-        </form>
+          >
+            <textarea
+              ref={promptRef}
+              className={styles.prompt}
+              value={prompt}
+              rows={2}
+              placeholder={labels.placeholder}
+              aria-label={labels.placeholder}
+              onChange={e => onPromptChange(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
+              data-testid={`${testId}-prompt`}
+            />
+            <div className={styles.runRow}>
+              <p className={styles.note}>{disabledReason}</p>
+              {running ? (
+                <PillButton
+                  label={labels.stop}
+                  variant="secondary"
+                  size="sm"
+                  className={styles.runButton}
+                  onClick={onStop}
+                  data-testid={`${testId}-stop`}
+                />
+              ) : (
+                <PillButton
+                  label={labels.run}
+                  size="sm"
+                  type="submit"
+                  className={styles.runButton}
+                  disabled={!prompt.trim() || !!disabledReason}
+                  data-testid={`${testId}-run`}
+                />
+              )}
+            </div>
+          </form>
+        )}
       </section>
 
       {runs.length > 0 && (
@@ -478,7 +486,6 @@ export default function AgentTryIt({
             defaultOpen
             className={styles.activity}
           />
-          {replyBox && <div className={styles.reply}>{replyBox}</div>}
         </section>
       )}
     </div>

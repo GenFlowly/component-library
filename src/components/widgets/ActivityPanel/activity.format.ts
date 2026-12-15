@@ -262,7 +262,9 @@ export function headerParts(
   let title: string;
   switch (view.status) {
     case 'live':
-      title = t('conversation.activity.header.thinking');
+      title = view.waiting
+        ? t('conversation.activity.header.waiting')
+        : t('conversation.activity.header.thinking');
       if (time) summary.push(time);
       {
         const now = currentLabel(t, view.current);

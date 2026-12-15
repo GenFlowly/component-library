@@ -1,0 +1,93 @@
+@import '../../../../styles/themes.scss';
+
+.muted {
+  color: $color-text-muted;
+}
+
+// The call a tool approval asks about, edged in the danger color: it hasn't
+// run, and won't unless the person approves it.
+.toolCall {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid $color-border;
+  border-left: 3px solid $color-danger;
+  border-radius: 8px;
+}
+
+.inDock {
+  margin-top: 0;
+}
+
+.toolHead {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+
+.toolName {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: $color-text-primary;
+}
+
+.args {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 8px 16px;
+  font-size: 0.8125rem;
+}
+
+.argKey {
+  color: $color-text-muted;
+}
+
+.argValue {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: $color-text-primary;
+}
+
+.prose {
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+
+.rounds {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 12px;
+}
+
+.round {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.8125rem;
+  color: $color-text-muted;
+
+  q {
+    color: $color-text-primary;
+  }
+}
+
+.decided {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 18px;
+  font-size: 0.875rem;
+  color: $color-text-primary;
+}
+
+.approved svg {
+  color: $color-success;
+}
+
+.notApproved svg {
+  color: $color-danger;
+}

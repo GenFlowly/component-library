@@ -83,6 +83,10 @@ function resultLine(t: TFunction, call: ThinkingCall): string {
   if (view.status === 'denied') return t('conversation.activity.call.denied');
   if (view.status === 'running') return t('conversation.activity.call.running');
   if (view.status === 'stopped') return t('conversation.activity.call.stopped');
+  if (raw?.asked)
+    return t('conversation.activity.call.askedYou', {
+      answer: t(`conversation.activity.call.asked.${raw.asked.decision}`),
+    });
   switch (view.name) {
     case 'web_search':
     case 'search_knowledge_base':
@@ -467,6 +471,11 @@ export default function ToolCard({
         </div>
       ) : (
         body
+      )}
+      {raw?.asked?.note && (
+        <div className={thinking.meta} data-testid="tool-card-asked-note">
+          “{raw.asked.note}”
+        </div>
       )}
     </div>
   );

@@ -9,7 +9,18 @@ import { WebSource } from '../ConversationWidget/conversation.models';
  */
 export const ACTIVITY_VERSION = 2;
 
-export type ActivityStepKind = 'memory' | 'llm' | 'tools' | 'input' | 'coding';
+export type ActivityStepKind =
+  'memory' | 'llm' | 'tools' | 'input' | 'coding' | 'approval';
+
+/** How an Approval step ended: the person's decision, or no reply in time. */
+export type ActivityApprovalOutcome =
+  'approved' | 'changes' | 'rejected' | 'no_reply';
+
+/** A call to a tool flagged "Ask before using": what the person answered. */
+export interface ActivityToolAsked {
+  decision: 'approve' | 'changes' | 'reject' | 'no_reply';
+  note?: string;
+}
 
 /**
  * Why an llm step ended: it asked for tools, it wrote the answer (plain or
@@ -57,6 +68,8 @@ export interface ActivityToolCall {
   error?: string | null;
   /** Author-only extras, e.g. a subagent's own trace. */
   details?: Record<string, unknown>;
+  /** The call waited for the person's answer first; only an approved one ran. */
+  asked?: ActivityToolAsked;
 }
 
 /** One item of the agent's plan (the write_todos tool). */
@@ -264,8 +277,8 @@ export interface StepEndEvent extends ActivityEventBase, ActivityStepPlace {
   counts?: { core: number; recalled: number };
   /** memory; present only for the turn's author */
   memories?: { core: string[]; recalled: string[] };
-  /** llm */
-  outcome?: ActivityLlmOutcome;
+  /** llm; approval (its decision) */
+  outcome?: ActivityLlmOutcome | ActivityApprovalOutcome;
   first_token_ms?: number;
   reasoning?: string;
   tool_calls?: ActivityToolRequest[];
@@ -279,9 +292,15 @@ export interface StepEndEvent extends ActivityEventBase, ActivityStepPlace {
     response_excerpt?: string;
     response_chars?: number;
   };
-  /** llm, a step that calls tools: its 1-based round and the round cap. */
+  /** llm, a step that calls tools; approval: its 1-based round and the round cap. */
   round?: number;
   maxRounds?: number | null;
+  /** approval: what the person was asked, whose response they read, and their note. */
+  question?: string;
+  shown?: string;
+  note?: string;
+  /** approval, after Ask for changes: the step that rewrites. */
+  sent_back?: string;
   /** llm, a step that routes by a value. */
   route?: ActivityRoute;
   error?: string;

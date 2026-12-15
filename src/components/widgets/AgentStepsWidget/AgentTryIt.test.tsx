@@ -321,7 +321,7 @@ describe('AgentTryIt', () => {
     expect(screen.getByTestId('agent-try-it-run')).toBeDisabled();
   });
 
-  test('offers Stop while a run is going, and the reply box while it waits', () => {
+  test('offers Stop while a run is going', () => {
     const onStop = jest.fn();
     render(
       <AgentTryIt
@@ -332,7 +332,6 @@ describe('AgentTryIt', () => {
         runs={[run({ status: 'running', durationMs: null })]}
         shownRunId="r1"
         onShowRun={jest.fn()}
-        replyBox={<div data-testid="reply-box">reply here</div>}
       />
     );
     expect(screen.getByTestId('agent-try-it-run-1')).toHaveTextContent(
@@ -341,7 +340,24 @@ describe('AgentTryIt', () => {
     expect(screen.queryByTestId('agent-try-it-run')).toBeNull();
     fireEvent.click(screen.getByTestId('agent-try-it-stop'));
     expect(onStop).toHaveBeenCalled();
+  });
+
+  test('a run waiting on the person shows what it asks in the question box’s place', () => {
+    render(
+      <AgentTryIt
+        prompt="Hi"
+        onPromptChange={jest.fn()}
+        onRun={jest.fn()}
+        onStop={jest.fn()}
+        runs={[run({ status: 'running', durationMs: null })]}
+        shownRunId="r1"
+        onShowRun={jest.fn()}
+        replyBox={<div data-testid="reply-box">Send this email?</div>}
+      />
+    );
     expect(screen.getByTestId('reply-box')).toBeVisible();
+    expect(screen.queryByTestId('agent-try-it-prompt')).toBeNull();
+    expect(screen.queryByTestId('agent-try-it-stop')).toBeNull();
   });
 
   test('puts the cursor in the question when asked to', () => {

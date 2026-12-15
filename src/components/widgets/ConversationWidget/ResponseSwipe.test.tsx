@@ -28,6 +28,7 @@ jest.mock('./ConversationWidgetContext', () => ({
   }),
   useConversationServices: () => ({}),
   useToast: () => ({ showToast: jest.fn() }),
+  useRunRequests: () => ({ waiting: [], answer: jest.fn() }),
 }));
 
 let mockMaxVendors = 1;

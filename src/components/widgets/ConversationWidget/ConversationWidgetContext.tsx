@@ -8,6 +8,7 @@ import {
   IConversationUIContext,
   LearnedFact,
 } from './conversation.models';
+import type { RunAnswer, RunRequest } from './hitl/runRequest';
 
 /**
  * Injection seam for the conversation widget.
@@ -139,6 +140,30 @@ export interface ConversationWidgetComposer {
   canCompose?: boolean;
 }
 
+/** A request a paused run is waiting on, for the response message it writes. */
+export interface ConversationRunRequest {
+  messageId: string;
+  request: RunRequest;
+  /** False for someone who can read the chat but not answer (a viewer). */
+  canAnswer: boolean;
+  /** Who can answer, named on a viewer's line. */
+  answererName?: string;
+  /** Whose run asks (e.g. the model, when the turn has several), shown with its round. */
+  source?: string;
+}
+
+export interface ConversationWidgetRunRequests {
+  /** Requests waiting, oldest first; the composer shows the first. */
+  waiting: ConversationRunRequest[];
+  /** Sends an answer; false keeps the request open to try again. */
+  answer: (
+    messageId: string,
+    answer: RunAnswer
+  ) => Promise<boolean | void> | boolean | void;
+  /** Stops the run that asked. */
+  stop?: (messageId: string) => void;
+}
+
 export interface ConversationWidgetContextValue {
   conversation: ConversationWidgetApi;
   conversationUI: ConversationWidgetUiApi;
@@ -149,6 +174,8 @@ export interface ConversationWidgetContextValue {
   /** Shows a toast; `duration` (ms) is optional, for longer messages. */
   showToast?: (message: string, duration?: number) => void;
   composer?: ConversationWidgetComposer;
+  /** What paused runs are waiting on; their request takes the composer's place. */
+  runRequests?: ConversationWidgetRunRequests;
 }
 
 const ConversationWidgetContext =
@@ -209,6 +236,15 @@ const DEFAULT_COMPOSER: ConversationWidgetComposer = {};
 
 export function useConversationComposer(): ConversationWidgetComposer {
   return useWidgetContext().composer ?? DEFAULT_COMPOSER;
+}
+
+const NO_RUN_REQUESTS: ConversationWidgetRunRequests = {
+  waiting: [],
+  answer: () => undefined,
+};
+
+export function useRunRequests(): ConversationWidgetRunRequests {
+  return useWidgetContext().runRequests ?? NO_RUN_REQUESTS;
 }
 
 const NOOP_TOAST = () => undefined;

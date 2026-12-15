@@ -2,6 +2,7 @@ import {
   ActivityCodingEvent,
   ActivityEvent,
   ActivityFileChange,
+  ActivityApprovalOutcome,
   ActivityLlmOutcome,
   ActivityPlannedStep,
   ActivityOutputField,
@@ -167,6 +168,36 @@ export interface ThinkingRow {
     texts?: { core: string[]; recalled: string[] };
   };
   coding?: ThinkingCoding;
+  /** An Approval step, once the person answered (or didn't in time). */
+  approval?: ThinkingApproval;
+}
+
+export interface ThinkingApproval {
+  outcome: ActivityApprovalOutcome;
+  round: number;
+  maxRounds: number | null;
+  question: string;
+  /** The name of the step whose response the person read. */
+  shown: string;
+  note?: string;
+  /** After Ask for changes: the step that rewrites. */
+  sentBack?: string;
+}
+
+function approvalOf(
+  end: StepEndEvent | undefined
+): ThinkingApproval | undefined {
+  if (!end || end.kind !== 'approval' || end.interrupted || !end.outcome)
+    return undefined;
+  return {
+    outcome: end.outcome as ActivityApprovalOutcome,
+    round: end.round ?? 1,
+    maxRounds: end.maxRounds ?? null,
+    question: end.question ?? '',
+    shown: end.shown ?? '',
+    note: end.note,
+    sentBack: end.sent_back,
+  };
 }
 
 export interface ThinkingSegment {
@@ -471,7 +502,10 @@ export function thinkingRun(
       maxRounds: end?.maxRounds,
       status,
       durationMs: durationOf(step, options.nowMs, lastAt),
-      outcome: end?.outcome,
+      outcome:
+        step.kind === 'approval'
+          ? undefined
+          : (end?.outcome as ActivityLlmOutcome | undefined),
       reasoning: end?.reasoning,
       requests: end?.tool_calls ?? [],
       calls: [],
@@ -518,6 +552,7 @@ export function thinkingRun(
           value: end.route.value,
           to: end.route.to,
         };
+      open.approval = approvalOf(end) ?? open.approval;
       rowOfStep[index] = open;
       return;
     }
@@ -556,6 +591,7 @@ export function thinkingRun(
             }
           : undefined,
       coding: step.kind === 'coding' ? codingOf(step, status) : undefined,
+      approval: approvalOf(end),
     };
     rows.push(row);
     rowOfStep[index] = row;
@@ -734,7 +770,7 @@ function timelineOf(
       ? 'failed'
       : step.kind === 'memory'
         ? 'memory'
-        : step.kind === 'input'
+        : step.kind === 'input' || step.kind === 'approval'
           ? 'human'
           : step.kind === 'coding'
             ? 'coding'

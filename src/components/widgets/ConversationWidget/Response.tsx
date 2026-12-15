@@ -13,8 +13,14 @@ import {
   useConversationAuth,
   useConversationLayout,
   useConversationServices,
+  useRunRequests,
   useToast,
 } from './ConversationWidgetContext';
+import {
+  ApprovalDecision,
+  ApprovalRounds,
+  ToolCallArgs,
+} from './hitl/RequestCardParts';
 import { useAskSelection } from './AskSelectionContext';
 import ReaderFriendlyTextContainer from '../../common/ReaderFriendlyTextContainer/ReaderFriendlyTextContainer';
 import { ErrorBoundary } from '../../common/ErrorBoundary/ErrorBoundary';
@@ -279,6 +285,7 @@ function Response({
     getActivityDetail,
   } = useConversationServices();
   const { width: windowWidth } = useWindowSize();
+  const { waiting: runRequestsWaiting } = useRunRequests();
   const { queueAsk, enabled: asksEnabled } = useAskSelection();
   const { showToast } = useToast();
 
@@ -493,6 +500,33 @@ function Response({
       byVendorPriority(a.aiVendor ?? '', b.aiVendor ?? '')
     );
   }, [visibleMessages, effectiveSelectedVendors, byVendorPriority]);
+
+  // The reply a request in the composer's place asks about is shown, so what's
+  // being approved is on screen even when another model's reply was showing.
+  // Only a new front request moves it; the person can switch away after.
+  const frontRequest = runRequestsWaiting[0];
+  const frontRequestKey = frontRequest
+    ? `${frontRequest.messageId}:${frontRequest.request.request_id}`
+    : '';
+  const frontRequestVendor = frontRequest
+    ? visibleMessages.find(m => m.messageId === frontRequest.messageId)
+        ?.aiVendor
+    : undefined;
+  const showRequestRef = useRef<() => void>(() => {});
+  showRequestRef.current = () => {
+    if (
+      !frontRequestVendor ||
+      effectiveSelectedVendors.includes(frontRequestVendor)
+    )
+      return;
+    setVendorSelectionForBlock(blockId, [
+      frontRequestVendor,
+      ...effectiveSelectedVendors.slice(0, Math.max(0, maxVendors - 1)),
+    ]);
+  };
+  useEffect(() => {
+    if (frontRequestKey) showRequestRef.current();
+  }, [frontRequestKey]);
 
   const switchVendorRef = useRef<(vendor: string) => void>(() => {});
   const swipe = useResponseSwipe({
@@ -782,9 +816,19 @@ function Response({
             stopReason,
           }) => {
             const isSelected = selectedResponseId === messageId;
+            const waitingRequest = runRequestsWaiting.find(
+              r => r.messageId === messageId
+            )?.request;
+            // An Approval waiting on the person shows what it asks them to
+            // approve, exactly as the step wrote it: text streamed by another
+            // step must never stand in for it.
+            const shownText =
+              waitingRequest?.type === 'approval'
+                ? waitingRequest.content
+                : text;
             // The answer area's own placeholder: loading with no text yet.
             // The activity panel never looks at the text (see ActivityPanel).
-            const isAwaitingText = !!isLoading && text.trim().length === 0;
+            const isAwaitingText = !!isLoading && shownText.trim().length === 0;
             const isSwipeNeighbor =
               messageId === swipeNeighborMessage?.messageId;
             const swipeClassName = isSwipeNeighbor
@@ -837,26 +881,29 @@ function Response({
                   <ReaderFriendlyTextContainer
                     variant="turn"
                     title={HeaderComponent}
-                    content={text}
+                    content={shownText}
                     sources={webSources}
                     subheader={
-                      <ActivityPanel
-                        className={styles.activityPanel}
-                        events={activity}
-                        isLive={!!isLoading}
-                        citedSources={webSources}
-                        stopReason={stopReason}
-                        loadStepTexts={
-                          getActivityDetail && conversationId && !isLoading
-                            ? async () =>
-                                getActivityDetail(
-                                  await getAccessTokenSilently(),
-                                  conversationId,
-                                  messageId
-                                )
-                            : undefined
-                        }
-                      />
+                      <>
+                        <ActivityPanel
+                          className={styles.activityPanel}
+                          events={activity}
+                          isLive={!!isLoading}
+                          citedSources={webSources}
+                          stopReason={stopReason}
+                          loadStepTexts={
+                            getActivityDetail && conversationId && !isLoading
+                              ? async () =>
+                                  getActivityDetail(
+                                    await getAccessTokenSilently(),
+                                    conversationId,
+                                    messageId
+                                  )
+                              : undefined
+                          }
+                        />
+                        <ApprovalRounds activity={activity} />
+                      </>
                     }
                     isLoading={isAwaitingText}
                     loadingContent={null}
@@ -875,6 +922,9 @@ function Response({
                       vendor: aiVendor,
                     })}
                   >
+                    {waitingRequest?.type === 'tool_approval' && (
+                      <ToolCallArgs request={waitingRequest} />
+                    )}
                     {error && (
                       <div
                         className={styles.errorBanner}
@@ -899,6 +949,7 @@ function Response({
                           attachments={generatedAttachments}
                         />
                       )}
+                    {!isLoading && <ApprovalDecision activity={activity} />}
                     {!isLoading && stopReason && (
                       <StopReasonNote reason={stopReason} />
                     )}
@@ -928,13 +979,20 @@ function Response({
                         >
                           <div style={{ display: 'flex', gap: '8px' }}>
                             {isLoading ? (
-                              <RectangleButton
-                                label={t('conversation.response.stop')}
-                                onClick={() =>
-                                  stopGenerating(blockId, aiVendor as AIVendor)
-                                }
-                                data-testid="stop-button"
-                              />
+                              // While the run waits on the person, Stop is in
+                              // the request that took the composer's place.
+                              !waitingRequest && (
+                                <RectangleButton
+                                  label={t('conversation.response.stop')}
+                                  onClick={() =>
+                                    stopGenerating(
+                                      blockId,
+                                      aiVendor as AIVendor
+                                    )
+                                  }
+                                  data-testid="stop-button"
+                                />
+                              )
                             ) : (
                               <>
                                 {isLastResponseBlock && (

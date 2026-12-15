@@ -14,12 +14,19 @@ import {
   useConversationAuth,
 } from './ConversationWidgetContext';
 import '@testing-library/jest-dom';
+import approvalRequest from './hitl/fixtures/request_approval_round1.json';
+import approveAnswer from './hitl/fixtures/answer_approve.json';
 
 // Mock the injection context (conversation state, auth, toast and the
 // attachment upload service all flow through it)
 const mockShowToast = jest.fn();
 const mockUploadAttachment = jest.fn();
 const mockComposer: { controls?: React.ReactNode } = {};
+const mockRunRequests: {
+  waiting: any[];
+  answer: jest.Mock;
+  stop?: jest.Mock;
+} = { waiting: [], answer: jest.fn() };
 jest.mock('./ConversationWidgetContext', () => ({
   useConversation: jest.fn(),
   useConversationUI: jest.fn(),
@@ -27,6 +34,7 @@ jest.mock('./ConversationWidgetContext', () => ({
   useConversationServices: () => ({ uploadAttachment: mockUploadAttachment }),
   useConversationComposer: () => mockComposer,
   useToast: () => ({ showToast: mockShowToast }),
+  useRunRequests: () => mockRunRequests,
 }));
 
 const mockPrepareImageForUpload = jest.fn();
@@ -137,6 +145,87 @@ describe('Request Widget Component', () => {
       user: { name: 'Auth0 User' },
       customerId: 'cust-123',
       getAccessTokenSilently: jest.fn().mockResolvedValue('test-token'),
+    });
+  });
+
+  describe('while a paused run waits on the person', () => {
+    afterEach(() => {
+      mockRunRequests.waiting = [];
+      mockRunRequests.stop = undefined;
+    });
+
+    test('its request takes the composer’s place, and answers go to its message', async () => {
+      mockRunRequests.stop = jest.fn();
+      mockRunRequests.waiting = [
+        { messageId: 'msg-1', request: approvalRequest, canAnswer: true },
+      ];
+      render(<Request blockId="block-1" data-testid="request-comp" />);
+      expect(screen.getByTestId('request-comp')).toHaveAttribute(
+        'data-composer-state',
+        'request'
+      );
+      expect(screen.queryByTestId('text-editor')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('generate-button')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('run-request-stop'));
+      expect(mockRunRequests.stop).toHaveBeenCalledWith('msg-1');
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('run-request-approve'));
+      });
+      expect(mockRunRequests.answer).toHaveBeenCalledWith(
+        'msg-1',
+        approveAnswer
+      );
+    });
+
+    test('two models waiting on the same step each get a fresh request, named by model', async () => {
+      mockRunRequests.waiting = [
+        {
+          messageId: 'msg-openai',
+          request: approvalRequest,
+          canAnswer: true,
+          source: 'OpenAI',
+        },
+        {
+          messageId: 'msg-xai',
+          request: approvalRequest,
+          canAnswer: true,
+          source: 'xAI',
+        },
+      ];
+      const { rerender } = render(
+        <Request blockId="block-1" data-testid="request-comp" />
+      );
+      expect(screen.getByTestId('run-request')).toHaveTextContent(
+        'OpenAI · Round 1 of 3'
+      );
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('run-request-approve'));
+      });
+      expect(mockRunRequests.answer).toHaveBeenLastCalledWith(
+        'msg-openai',
+        approveAnswer
+      );
+      // OpenAI's answer went through: xAI's request, with the same id, is next.
+      // (Request is memoized; in the app the context change re-renders it.)
+      mockRunRequests.waiting = [mockRunRequests.waiting[1]];
+      rerender(<Request blockId="block-1" data-testid="request-comp-next" />);
+      expect(screen.getByTestId('run-request')).toHaveTextContent(
+        'xAI · Round 1 of 3'
+      );
+      expect(screen.getByTestId('run-request-approve')).toBeEnabled();
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('run-request-approve'));
+      });
+      expect(mockRunRequests.answer).toHaveBeenLastCalledWith(
+        'msg-xai',
+        approveAnswer
+      );
+    });
+
+    test('with nothing waiting the composer is back', () => {
+      render(<Request blockId="block-1" data-testid="request-comp" />);
+      expect(screen.getByTestId('text-editor')).toBeInTheDocument();
+      expect(screen.queryByTestId('run-request')).not.toBeInTheDocument();
     });
   });
 

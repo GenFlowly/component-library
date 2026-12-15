@@ -16,6 +16,7 @@ jest.mock('./ConversationWidgetContext', () => ({
   useConversationServices: () => ({}),
   useConversationComposer: () => ({}),
   useToast: () => ({ showToast: jest.fn() }),
+  useRunRequests: () => ({ waiting: [], answer: jest.fn() }),
 }));
 
 // The editor mock mirrors the real TextEditor's surface: value/onChange plus

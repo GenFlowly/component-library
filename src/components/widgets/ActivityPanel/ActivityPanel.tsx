@@ -14,7 +14,7 @@ import {
   isTrainingSource,
 } from '../ConversationWidget/conversation.models';
 import { ActivityEvent } from './activity.models';
-import { reduceActivity } from './activity.reduce';
+import { isWaitingOnPerson, reduceActivity } from './activity.reduce';
 import { headerParts } from './activity.format';
 import ActivityReceipt from './ActivityReceipt';
 import ThinkingStory, {
@@ -70,7 +70,8 @@ const FOCUS_HIGHLIGHT_MS = 1600;
 /**
  * Milliseconds since the turn started on the server's clock, ticking while
  * live. Anchored to the newest event's `at`, so network delay never makes
- * the clock run behind the events it shows.
+ * the clock run behind the events it shows. It stands still while the run
+ * waits on the person: that wait isn't the agent's time.
  */
 function useLiveNow(
   events: ActivityEvent[],
@@ -84,13 +85,15 @@ function useLiveNow(
   if (!anchor.current || lastAt > anchor.current.at) {
     anchor.current = { at: lastAt, local: performance.now() };
   }
+  const waiting = isLive && isWaitingOnPerson(events);
   const [, setTick] = useState(0);
   useEffect(() => {
-    if (!isLive) return undefined;
+    if (!isLive || waiting) return undefined;
     const id = setInterval(() => setTick(n => n + 1), LIVE_TICK_MS);
     return () => clearInterval(id);
-  }, [isLive]);
+  }, [isLive, waiting]);
   if (!isLive) return undefined;
+  if (waiting) return anchor.current.at;
   return anchor.current.at + (performance.now() - anchor.current.local);
 }
 

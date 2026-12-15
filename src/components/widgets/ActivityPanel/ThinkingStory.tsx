@@ -42,6 +42,7 @@ const KIND_COLORS: Record<ThinkingRow['kind'], string> = {
   llm: 'var(--color-accent-violet)',
   memory: 'var(--color-accent-amber)',
   input: 'var(--color-accent-teal)',
+  approval: 'var(--color-accent-teal)',
   coding: 'var(--color-accent-fuchsia)',
 };
 
@@ -73,6 +74,10 @@ export function rowTitle(t: TFunction, row: ThinkingRow): string {
       : agent;
   }
   const parts = [row.name];
+  if (row.approval && row.approval.round > 1)
+    parts.push(
+      t('conversation.activity.steps.round', { round: row.approval.round })
+    );
   if (row.itemLabel) parts.push(row.itemLabel);
   if (row.pass)
     parts.push(
@@ -145,6 +150,15 @@ export function rowSummary(
     return row.status === 'running'
       ? t('conversation.activity.steps.waiting')
       : t('conversation.activity.steps.asked');
+  }
+  if (row.kind === 'approval') {
+    if (row.approval)
+      return t(
+        `conversation.activity.approval.outcome.${row.approval.outcome}`
+      );
+    return row.status === 'stopped'
+      ? t('conversation.activity.steps.youStopped')
+      : t('conversation.activity.approval.waiting');
   }
   if (row.kind === 'coding' && row.coding) return codingSummary(t, row.coding);
   if (row.status === 'running' && last.status !== 'running') {
@@ -983,6 +997,65 @@ function MemoryDetail({ row }: { row: ThinkingRow }) {
   );
 }
 
+/** What an Approval step asked, whose response it showed, and the person's answer. */
+function ApprovalDetail({ row }: { row: ThinkingRow }) {
+  const { t } = useTranslation();
+  const approval = row.approval;
+  if (!approval)
+    return (
+      <p className={styles.muted} data-testid="activity-approval-waiting">
+        {t('conversation.activity.approval.waitingDetail')}
+      </p>
+    );
+  const showed =
+    approval.round > 1
+      ? t('conversation.activity.approval.showedRound', {
+          name: approval.shown,
+          round: approval.round,
+        })
+      : t('conversation.activity.approval.showed', { name: approval.shown });
+  return (
+    <div
+      className={styles.detail}
+      style={{ paddingTop: 0 }}
+      data-testid="activity-approval-detail"
+    >
+      <div className={styles.section}>
+        <div className={styles.label}>
+          {t('conversation.activity.approval.asked')}
+        </div>
+        <p className={styles.prose}>{approval.question}</p>
+        {approval.shown && <p className={styles.muted}>{showed}</p>}
+      </div>
+      <div className={styles.section}>
+        <div className={styles.label}>
+          {t('conversation.activity.approval.yourAnswer')}
+        </div>
+        <p className={styles.prose}>
+          {t(`conversation.activity.approval.answer.${approval.outcome}`)}
+        </p>
+        {approval.note && (
+          <p className={styles.prose} data-testid="activity-approval-note">
+            “{approval.note}”
+          </p>
+        )}
+        {approval.outcome === 'changes' && approval.sentBack && (
+          <p className={styles.muted}>
+            {t('conversation.activity.approval.sentBack', {
+              name: approval.sentBack,
+            })}
+          </p>
+        )}
+        {approval.outcome === 'approved' && (
+          <p className={styles.muted}>
+            {t('conversation.activity.approval.passedOn')}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StepRow({
   row,
   isLast,
@@ -1064,6 +1137,8 @@ function StepRow({
           <div className={styles.detail} data-testid="thinking-step-detail">
             {row.kind === 'memory' ? (
               <MemoryDetail row={row} />
+            ) : row.kind === 'approval' ? (
+              <ApprovalDetail row={row} />
             ) : row.kind === 'coding' && row.coding ? (
               <CodingDetail coding={row.coding} />
             ) : (

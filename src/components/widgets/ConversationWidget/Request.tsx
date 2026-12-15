@@ -14,8 +14,10 @@ import {
   useConversationComposer,
   useConversationServices,
   useConversationUI,
+  useRunRequests,
   useToast,
 } from './ConversationWidgetContext';
+import RunRequestDock from './hitl/RunRequestDock';
 import ReaderFriendlyTextContainer from '../../common/ReaderFriendlyTextContainer/ReaderFriendlyTextContainer';
 import styles from './Request.module.scss';
 import { UserBrandName } from './BrandName';
@@ -82,6 +84,11 @@ function Request({
   } = useConversationAuth();
   const { uploadAttachment } = useConversationServices();
   const { controls: composerControls } = useConversationComposer();
+  const {
+    waiting: runRequestsWaiting,
+    answer: answerRunRequest,
+    stop: stopRun,
+  } = useRunRequests();
   const { showToast } = useToast();
   const validateAttachments = useAttachmentValidation();
   const hasAnyValidApiKey = aiVendorAPIKeyStatusList.some(s => s.isAPIKeyValid);
@@ -727,6 +734,36 @@ function Request({
       data-testid="attachment-file-input"
     />
   ) : null;
+
+  // A paused run's request takes the composer's place until it's answered
+  // or the run is stopped; then the composer comes back.
+  const pending = isLastBlock ? runRequestsWaiting[0] : undefined;
+  if (pending) {
+    return (
+      <div
+        className={
+          isNarrow
+            ? `${styles.container} ${styles.followUp}`
+            : `${styles.composer} ${styles.grown}`
+        }
+        data-testid={testId || 'request-widget-container'}
+        data-composer-state="request"
+        data-composer-sticky={isFollowUpBlock}
+      >
+        <RunRequestDock
+          // Two models' runs can wait on the same step and round: the key
+          // names the message too, so each request gets a fresh dock.
+          key={`${pending.messageId}:${pending.request.request_id ?? ''}`}
+          request={pending.request}
+          source={pending.source}
+          canAnswer={pending.canAnswer}
+          answererName={pending.answererName}
+          onAnswer={answer => answerRunRequest(pending.messageId, answer)}
+          onStop={stopRun ? () => stopRun(pending.messageId) : undefined}
+        />
+      </div>
+    );
+  }
 
   if (isNarrow) {
     // 📱 One rounded box docked at the bottom: as tall as its text, its

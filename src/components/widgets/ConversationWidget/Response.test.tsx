@@ -6,12 +6,20 @@ import { AIVendor } from './vendors';
 import '@testing-library/jest-dom';
 import completedActivity from '../ActivityPanel/fixtures/completed_six_searches.json';
 import liveActivity from '../ActivityPanel/fixtures/live_mid_turn.json';
+import approvedActivity from '../ActivityPanel/fixtures/approval_changes_then_approved.json';
+import toolRequest from './hitl/fixtures/request_tool_approval_call1_of2.json';
+import approvalRequest from './hitl/fixtures/request_approval_round1.json';
 
 // Mock the injection context: one module replaces the app's separate
 // Conversation/Layout/Auth contexts and the injected services
 let mockVendorKeyStatuses: any[] = [];
 const mockGetLearnedFacts = jest.fn();
 const mockDeleteMemoryFact = jest.fn();
+const mockRunRequests: {
+  waiting: any[];
+  answer: jest.Mock;
+  stop?: jest.Mock;
+} = { waiting: [], answer: jest.fn() };
 jest.mock('./ConversationWidgetContext', () => ({
   useConversation: jest.fn(),
   useConversationLayout: jest.fn(),
@@ -26,6 +34,7 @@ jest.mock('./ConversationWidgetContext', () => ({
     getAttachmentViewUrl: jest.fn(),
   }),
   useToast: () => ({ showToast: jest.fn() }),
+  useRunRequests: () => mockRunRequests,
 }));
 const { useConversationLayout } = require('./ConversationWidgetContext');
 
@@ -1542,5 +1551,133 @@ describe('Response Widget Component', () => {
         screen.queryByText('conversation.response.noResponsesGenerated')
       ).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('a response whose run waits on the person', () => {
+  const mockUseConversation = useConversation as jest.Mock;
+  beforeEach(() => {
+    mockRunRequests.waiting = [];
+    mockUseConversation.mockReturnValue({
+      setSelectedResponseForBlock: jest.fn(),
+      getSelectedResponseForBlock: () => null,
+      getVendorSelectionForBlock: () => [],
+      setVendorSelectionForBlock: jest.fn(),
+      generateResponsesStream: jest.fn(),
+      stopGenerating: jest.fn(),
+    });
+    (useConversationLayout as jest.Mock).mockReturnValue({
+      isLeftSidebarExpanded: true,
+      isRightSidebarExpanded: true,
+    });
+  });
+  const waiting = [
+    {
+      messageId: 'msg-wait',
+      text: '',
+      aiVendor: AIVendor.OPENAI,
+      isLoading: true,
+      timestamp: 0,
+    },
+  ];
+
+  test('has no Stop of its own, and shows the tool call it asks about', () => {
+    mockRunRequests.waiting = [
+      { messageId: 'msg-wait', request: toolRequest, canAnswer: true },
+    ];
+    render(<Response blockId="block-1" responseMessages={waiting} />);
+    expect(screen.queryByTestId('stop-button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('run-request-tool-call')).toHaveTextContent(
+      'Web search'
+    );
+  });
+
+  test('shows the draft an Approval asks about while the reply has no text', () => {
+    mockRunRequests.waiting = [
+      { messageId: 'msg-wait', request: approvalRequest, canAnswer: true },
+    ];
+    render(<Response blockId="block-1" responseMessages={waiting} />);
+    expect(screen.getByTestId('tc-content')).toHaveTextContent(
+      'Hope you’re doing well!'
+    );
+  });
+
+  test('shows exactly the draft an Approval asks about, even after other text streamed', () => {
+    mockRunRequests.waiting = [
+      { messageId: 'msg-wait', request: approvalRequest, canAnswer: true },
+    ];
+    render(
+      <Response
+        blockId="block-1"
+        responseMessages={[
+          { ...waiting[0], text: 'Here is what I found about the visit.' },
+        ]}
+      />
+    );
+    const shown = screen.getByTestId('tc-content');
+    expect(shown.textContent).toBe(approvalRequest.content);
+  });
+
+  test("a request from a reply that isn't showing brings that reply into view", () => {
+    const setVendorSelectionForBlock = jest.fn();
+    mockUseConversation.mockReturnValue({
+      ...mockUseConversation(),
+      getVendorSelectionForBlock: () => [AIVendor.OPENAI, AIVendor.GEMINI],
+      setVendorSelectionForBlock,
+    });
+    mockMaxVendors = 1;
+    mockRunRequests.waiting = [
+      { messageId: 'msg-gemini', request: toolRequest, canAnswer: true },
+    ];
+    render(
+      <Response
+        blockId="block-1"
+        responseMessages={[
+          { ...waiting[0], text: 'Searching.' },
+          {
+            ...waiting[0],
+            messageId: 'msg-gemini',
+            aiVendor: AIVendor.GEMINI,
+            text: 'Searching.',
+          },
+        ]}
+      />
+    );
+    mockMaxVendors = 2;
+    expect(setVendorSelectionForBlock).toHaveBeenCalledWith('block-1', [
+      AIVendor.GEMINI,
+    ]);
+  });
+
+  test('keeps its Stop when nothing waits', () => {
+    render(<Response blockId="block-1" responseMessages={waiting} />);
+    expect(screen.getByTestId('stop-button')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('run-request-tool-call')
+    ).not.toBeInTheDocument();
+  });
+
+  test('once answered, says the rounds sent back and the decision', () => {
+    render(
+      <Response
+        blockId="block-1"
+        responseMessages={[
+          {
+            messageId: 'msg-done',
+            text: 'Subject: Fence painting quote visit',
+            aiVendor: AIVendor.OPENAI,
+            isLoading: false,
+            timestamp: 0,
+            activity: approvedActivity.events as any,
+          },
+        ]}
+      />
+    );
+    expect(screen.getByTestId('approval-round-changed')).toHaveTextContent(
+      'Draft 1 · You asked for changes: Suggest 10am on Thursday, and make it a bit shorter.'
+    );
+    expect(screen.getByTestId('approval-decision')).toHaveTextContent(
+      'Approved· Send this email? · round 2'
+    );
   });
 });
