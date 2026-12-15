@@ -351,10 +351,17 @@ describe('the Coding agent step', () => {
         'It edits files and runs commands, such as tests. Commands can change files only in the folder (not its .git folder) and connect only to package registries and GitHub.',
       ],
     ];
-    const OPENCODE_NOTE =
-      "OpenCode can't run commands in the Mac app yet: macOS can't keep its commands to the folder, package registries and GitHub.";
-    const CAPPED =
-      'Saved as "Edit files and run commands". OpenCode caps it at Edit files.';
+    const OPENCODE_HINTS = [
+      ['Read only', 'It reads the folder and answers. Nothing is changed.'],
+      [
+        'Edit files',
+        'It reads and edits files in the folder (not its .git folder). It runs no commands.',
+      ],
+      [
+        'Edit files and run commands',
+        "It edits files and runs commands, such as tests. Commands can change files only in the folder (not its .git folder) and connect only to package registries, GitHub and OpenCode's model service; they can read files elsewhere on this Mac, except personal and credential folders.",
+      ],
+    ];
 
     const open = (config: Record<string, unknown>) => {
       const latest: { graph?: AgentGraph } = {};
@@ -407,21 +414,10 @@ describe('the Coding agent step', () => {
       expect(modelHint()).not.toContain('haiku');
     });
 
-    it('OpenCode: only Read only and Edit files, with why, and its free default model', () => {
+    it("OpenCode: its three levels in OpenCode's own words, and its free default model", () => {
       open({ agent: 'opencode' });
-      expect(levelsWithHints()).toEqual(CLAUDE_HINTS.slice(0, 2));
-      expect(
-        Array.from(field('max_level').querySelectorAll('option')).map(
-          o => o.textContent
-        )
-      ).toEqual([
-        "No limit: the chat's or project's choice",
-        'Read only',
-        'Edit files',
-      ]);
-      expect(note()).toHaveTextContent(OPENCODE_NOTE);
-      // Its own line, under the level's hint.
-      expect(note()).toHaveClass('fieldNote');
+      expect(levelsWithHints()).toEqual(OPENCODE_HINTS);
+      expect(note()).not.toBeInTheDocument();
       expect(field('model')).toHaveAttribute(
         'placeholder',
         "OpenCode's free default"
@@ -432,30 +428,17 @@ describe('the Coding agent step', () => {
       expect(modelHint()).not.toContain('haiku');
     });
 
-    it('OpenCode: a step saved at "Edit files and run commands" shows capped at Edit files, and keeps what was saved', () => {
+    it('every agent shows a saved "Edit files and run commands" as it is, in its own words, and switching agents keeps it', () => {
       const latest = open({ agent: 'opencode', max_level: 'edit_and_run' });
-      expect(field('max_level')).toHaveValue('edit');
-      expect(explained()).toHaveTextContent(CAPPED);
-      expect(note()).toHaveTextContent(OPENCODE_NOTE);
+      expect(field('max_level')).toHaveValue('edit_and_run');
+      expect(explained()).toHaveTextContent(OPENCODE_HINTS[2][1]);
       expect(latest.graph).toBeUndefined();
 
       fireEvent.change(field('agent'), { target: { value: 'claude-code' } });
       expect(configOf(latest.graph, 'code').max_level).toBe('edit_and_run');
-      expect(field('max_level')).toHaveValue('edit_and_run');
       expect(explained()).toHaveTextContent(CLAUDE_HINTS[2][1]);
-      expect(note()).not.toBeInTheDocument();
 
-      fireEvent.change(field('agent'), { target: { value: 'opencode' } });
-      expect(field('max_level')).toHaveValue('edit');
-      expect(explained()).toHaveTextContent(CAPPED);
-
-      fireEvent.change(field('max_level'), { target: { value: 'read' } });
-      expect(configOf(latest.graph, 'code').max_level).toBe('read');
-      expect(explained()).toHaveTextContent(CLAUDE_HINTS[0][1]);
-    });
-
-    it('Codex and Claude Code show a saved "Edit files and run commands" as it is', () => {
-      open({ agent: 'codex', max_level: 'edit_and_run' });
+      fireEvent.change(field('agent'), { target: { value: 'codex' } });
       expect(field('max_level')).toHaveValue('edit_and_run');
       expect(explained()).toHaveTextContent(CODEX_HINTS[2][1]);
     });
@@ -615,7 +598,7 @@ describe('the Coding agent step', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('gives OpenCode its own levels there too, a saved top level capped', () => {
+    it('gives OpenCode its own levels there too, a saved top level as it is', () => {
       useAgent(MAC_APP);
       render(
         <GraphEditor
@@ -629,18 +612,18 @@ describe('the Coding agent step', () => {
       );
       fireEvent.click(screen.getByTestId('graph-editor-node-code'));
       const level = screen.getByTestId('graph-editor-config-field-max_level');
-      expect(level).toHaveValue('edit');
+      expect(level).toHaveValue('edit_and_run');
       expect(
         Array.from(level.querySelectorAll('option')).map(o => o.value)
-      ).toEqual(['', 'read', 'edit']);
+      ).toEqual(['', 'read', 'edit', 'edit_and_run']);
       expect(
         screen.getByTestId('graph-editor-config-field-max_level-explained')
       ).toHaveTextContent(
-        'Saved as "Edit files and run commands". OpenCode caps it at Edit files.'
+        "connect only to package registries, GitHub and OpenCode's model service"
       );
       expect(
-        screen.getByTestId('graph-editor-config-field-max_level-note')
-      ).toHaveTextContent("OpenCode can't run commands in the Mac app yet");
+        screen.queryByTestId('graph-editor-config-field-max_level-note')
+      ).not.toBeInTheDocument();
       expect(
         screen.getByTestId('graph-editor-config-field-model')
       ).toHaveAttribute('placeholder', "OpenCode's free default");

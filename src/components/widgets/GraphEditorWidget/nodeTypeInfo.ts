@@ -56,10 +56,22 @@ export const CODEX_LEVELS = CODING_LEVELS.map(level => ({
   hint: CODEX_LEVEL_HINTS[level.value],
 }));
 
-/** OpenCode's levels: the Mac app runs it at Read only and Edit files only. */
-export const OPENCODE_LEVELS = CODING_LEVELS.filter(
-  level => level.value !== 'edit_and_run'
-);
+/**
+ * OpenCode's levels, worded as the Mac app's run dialog words them (its
+ * OpenCode adapter's LEVEL_DETAILS). All of OpenCode runs in the Mac app's
+ * sandbox, its commands included: they reach the network only through the
+ * app's proxy, which lets OpenCode's model service through too.
+ */
+const OPENCODE_LEVEL_HINTS: Record<string, string> = {
+  read: 'It reads the folder and answers. Nothing is changed.',
+  edit: 'It reads and edits files in the folder (not its .git folder). It runs no commands.',
+  edit_and_run:
+    "It edits files and runs commands, such as tests. Commands can change files only in the folder (not its .git folder) and connect only to package registries, GitHub and OpenCode's model service; they can read files elsewhere on this Mac, except personal and credential folders.",
+};
+export const OPENCODE_LEVELS = CODING_LEVELS.map(level => ({
+  ...level,
+  hint: OPENCODE_LEVEL_HINTS[level.value],
+}));
 
 /** Accent colour of the LLM primitive — shared by every LLM-backed type alias. */
 const LLM_COLOR = 'var(--color-accent-violet)';
@@ -290,17 +302,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
           key: 'agent',
           byValue: {
             codex: { options: CODEX_LEVELS },
-            opencode: {
-              options: OPENCODE_LEVELS,
-              note: "OpenCode can't run commands in the Mac app yet: macOS can't keep its commands to the folder, package registries and GitHub.",
-              // A step saved above Edit files runs at Edit files at most, as the Mac app caps it.
-              capped: {
-                edit_and_run: {
-                  value: 'edit',
-                  hint: 'Saved as "Edit files and run commands". OpenCode caps it at Edit files.',
-                },
-              },
-            },
+            opencode: { options: OPENCODE_LEVELS },
           },
         },
       },
