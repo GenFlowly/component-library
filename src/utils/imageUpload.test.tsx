@@ -1,6 +1,7 @@
 import pica from 'pica';
 import {
   prepareImageForUpload,
+  IMAGE_PROCESSING_BLOCKED,
   MAX_IMAGE_UPLOAD_BYTES,
   MAX_IMAGE_UPLOAD_PIXELS,
 } from './imageUpload';
@@ -267,5 +268,91 @@ describe('prepareImageForUpload', () => {
     resizer.toBlob.mockResolvedValue(blobOf(1 * MB));
     const out = await prepareImageForUpload(makeFile('', 'image/png', 6 * MB));
     expect(out.name).toBe('pasted-image.png');
+  });
+});
+
+describe('prepareImageForUpload when pica fails', () => {
+  /** A 2D context whose getImageData returns what was put, or that plus noise. */
+  const useCanvas = (readsBack: boolean) => {
+    let stored = new Uint8ClampedArray(0);
+    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
+      () =>
+        ({
+          createImageData: (w: number, h: number) => ({
+            data: new Uint8ClampedArray(w * h * 4),
+          }),
+          putImageData: (image: ImageData) => {
+            stored = image.data.slice();
+          },
+          getImageData: () => ({
+            data: readsBack ? stored : stored.map(v => v ^ 1),
+          }),
+        }) as unknown as CanvasRenderingContext2D
+    );
+  };
+
+  beforeEach(() => {
+    resizer.resize.mockRejectedValue(new Error('Pica: cannot create canvas'));
+  });
+
+  test('uploads a full-screen Retina screenshot unconverted when canvas reads are blocked', async () => {
+    useCanvas(false);
+    decoded = { width: 3024, height: 1964 };
+    const file = makeFile('Screenshot.png', 'image/png', 2 * MB);
+
+    expect(await prepareImageForUpload(file)).toBe(file);
+  });
+
+  test.each([
+    ['a photo', makeFile('IMG_0001.jpg', 'image/jpeg', 2 * MB), 4032, 3024],
+    ['a PNG over 3 MB', makeFile('big.png', 'image/png', 4 * MB), 3024, 1964],
+    [
+      'a PNG over 8000 px',
+      makeFile('pano.png', 'image/png', 1 * MB),
+      9000,
+      400,
+    ],
+  ])(
+    'refuses %s with IMAGE_PROCESSING_BLOCKED when canvas reads are blocked',
+    async (_label, file, width, height) => {
+      useCanvas(false);
+      decoded = { width, height };
+
+      await expect(prepareImageForUpload(file)).rejects.toMatchObject({
+        name: IMAGE_PROCESSING_BLOCKED,
+      });
+    }
+  );
+
+  test('treats a browser with no 2D context as blocking canvas reads', async () => {
+    jest
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockImplementation(() => null);
+    decoded = { width: 1200, height: 800 };
+    const file = makeFile('Screenshot.png', 'image/png', 1 * MB);
+
+    expect(await prepareImageForUpload(file)).toBe(file);
+  });
+
+  test('passes the failure on when canvas reads work', async () => {
+    useCanvas(true);
+    decoded = { width: 1200, height: 800 };
+
+    await expect(
+      prepareImageForUpload(makeFile('Screenshot.png', 'image/png', 1 * MB))
+    ).rejects.toThrow('Pica: cannot create canvas');
+  });
+
+  test('still closes a HEIC bitmap', async () => {
+    useCanvas(false);
+    decoded = null;
+    const bitmap = { width: 3024, height: 4032, close: jest.fn() };
+    mockHeic.isHeic.mockResolvedValue(true);
+    mockHeic.heicTo.mockResolvedValue(bitmap);
+
+    await expect(
+      prepareImageForUpload(makeFile('IMG_0036.HEIC', '', 2 * MB))
+    ).rejects.toMatchObject({ name: IMAGE_PROCESSING_BLOCKED });
+    expect(bitmap.close).toHaveBeenCalled();
   });
 });

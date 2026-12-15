@@ -65,13 +65,67 @@ function pngName(name: string): string {
 }
 
 /**
+ * The `name` of the error prepareImageForUpload throws when the browser won't
+ * let the page read canvas pixels and the image can't go up as it is. A name,
+ * not a subclass: the library compiles to ES5, where `instanceof` on an Error
+ * subclass is always false.
+ */
+export const IMAGE_PROCESSING_BLOCKED = 'ImageProcessingBlocked';
+
+/**
+ * Whether pixels put on a canvas read back unchanged, probed the way pica
+ * probes before it resizes. Firefox's fingerprinting protection perturbs them:
+ * resistFingerprinting on every canvas, the lighter protection of private
+ * windows and Strict tracking protection only on small ones like this 2x1.
+ * When they come back changed, pica refuses to resize at all.
+ */
+function canvasReadsBack(): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2;
+    canvas.height = 1;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return false;
+    const probe = ctx.createImageData(2, 1);
+    probe.data.set([12, 23, 34, 255, 45, 56, 67, 255]);
+    ctx.putImageData(probe, 0, 0);
+    const back = ctx.getImageData(0, 0, 2, 1).data;
+    return probe.data.every((value, i) => back[i] === value);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The image unconverted, when it's a PNG the server sends on without decoding
+ * (it goes by bytes and edge length, not pixel count, so a full-screen Retina
+ * screenshot qualifies). Not a PNG exported from a canvas instead: under
+ * resistFingerprinting that export is noise, not the picture.
+ */
+function asIsWithinLimits(file: File, { width, height }: Decoded): File {
+  if (
+    file.type === 'image/png' &&
+    file.size <= MAX_IMAGE_UPLOAD_BYTES &&
+    Math.max(width, height) <= MAX_EDGE_PX
+  )
+    return file;
+  const error = new Error(
+    'This browser blocks reading canvas pixels, so the image cannot be resized'
+  );
+  error.name = IMAGE_PROCESSING_BLOCKED;
+  throw error;
+}
+
+/**
  * The file to upload in place of `file`: every image this browser can decode,
  * whatever its format and size, is re-encoded as an upright (EXIF/HEIF
  * rotation applied), lossless PNG within MAX_IMAGE_UPLOAD_BYTES and
  * MAX_IMAGE_UPLOAD_PIXELS, so the retrieval server never has to decode it.
  * PDFs, and anything this browser can't decode even with heic-to (camera
- * RAW, ...), are returned as-is for the backend to convert. ConversationWidget
- * calls it before uploadAttachment.
+ * RAW, ...), are returned as-is for the backend to convert. When the browser
+ * blocks canvas reads, a PNG the server takes as it is goes up unconverted
+ * and anything else throws an IMAGE_PROCESSING_BLOCKED error.
+ * ConversationWidget calls it before uploadAttachment.
  */
 export async function prepareImageForUpload(file: File): Promise<File> {
   if (file.type === 'application/pdf') return file;
@@ -80,6 +134,9 @@ export async function prepareImageForUpload(file: File): Promise<File> {
   if (!decoded) return file;
   try {
     return await toPng(file, decoded);
+  } catch (err) {
+    if (canvasReadsBack()) throw err;
+    return asIsWithinLimits(file, decoded);
   } finally {
     if ('close' in decoded.source) decoded.source.close();
   }

@@ -35,7 +35,10 @@ import {
   isPdfFile,
 } from './attachment.models';
 import { useAttachmentValidation } from './useAttachmentValidation';
-import { prepareImageForUpload } from '../../../utils/imageUpload';
+import {
+  IMAGE_PROCESSING_BLOCKED,
+  prepareImageForUpload,
+} from '../../../utils/imageUpload';
 import { useWindowSize } from './useWindowSize';
 import { NARROW_BREAKPOINT } from '../../../constants/breakpoints';
 
@@ -296,7 +299,13 @@ function Request({
         );
       } catch (err) {
         console.error('Attachment upload failed:', err);
-        showToast(t('conversation.request.attachmentUploadFailed'));
+        showToast(
+          t(
+            err instanceof Error && err.name === IMAGE_PROCESSING_BLOCKED
+              ? 'conversation.request.attachmentProcessingBlocked'
+              : 'conversation.request.attachmentUploadFailed'
+          )
+        );
         removeAttachment(localId);
       }
     },

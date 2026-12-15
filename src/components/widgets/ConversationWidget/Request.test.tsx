@@ -39,6 +39,7 @@ jest.mock('./ConversationWidgetContext', () => ({
 
 const mockPrepareImageForUpload = jest.fn();
 jest.mock('../../../utils/imageUpload', () => ({
+  IMAGE_PROCESSING_BLOCKED: 'ImageProcessingBlocked',
   prepareImageForUpload: (file: File) => mockPrepareImageForUpload(file),
 }));
 
@@ -723,6 +724,48 @@ describe('Request Widget Component', () => {
       expect(thumb).toHaveAttribute('src', 'blob:converted');
       expect(thumb).toHaveAttribute('alt', 'IMG_0036.png');
       expect(global.URL.revokeObjectURL).toHaveBeenCalledWith('blob:original');
+    });
+
+    test('says the browser blocks image resizing when it does', async () => {
+      const blocked = new Error('canvas reads blocked');
+      blocked.name = 'ImageProcessingBlocked';
+      mockPrepareImageForUpload.mockRejectedValue(blocked);
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      render(<Request blockId="block-1" />);
+      pasteImage(
+        screen.getByTestId('request-widget-container'),
+        makeImageFile('image/jpeg', 2 * 1024 * 1024)
+      );
+
+      await waitFor(() =>
+        expect(mockShowToast).toHaveBeenCalledWith(
+          "Your browser's privacy settings block image resizing on this page, so this image can't be attached. PNG screenshots under 3 MB still work"
+        )
+      );
+      expect(mockUploadAttachment).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(
+          screen.queryByTestId('attachment-thumbnail')
+        ).not.toBeInTheDocument()
+      );
+    });
+
+    test('keeps the generic toast for any other upload failure', async () => {
+      mockPrepareImageForUpload.mockRejectedValue(new Error('network'));
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      render(<Request blockId="block-1" />);
+      pasteImage(
+        screen.getByTestId('request-widget-container'),
+        makeImageFile('image/jpeg', 2 * 1024 * 1024)
+      );
+
+      await waitFor(() =>
+        expect(mockShowToast).toHaveBeenCalledWith(
+          'Image upload failed. Please try again'
+        )
+      );
     });
 
     test('pastes blank-type files only when they are images', async () => {
