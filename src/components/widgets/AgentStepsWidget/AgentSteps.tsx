@@ -95,6 +95,18 @@ import RouteSettings, {
   RouteLabels,
   ruleText,
 } from './RouteSettings';
+import {
+  approvalChoices,
+  approvalOf,
+  DEFAULT_APPROVAL_QUESTION,
+  insertApprovalStep,
+  setApproval,
+} from './approvalModel';
+import ApprovalSettings, {
+  ApprovalLabels,
+  DEFAULT_APPROVAL_LABELS,
+} from './ApprovalSettings';
+import { APPROVAL_NODE_TYPE } from '../GraphEditorWidget/types';
 import type { HelperLibrary } from './helperLibrary';
 import { Check } from 'lucide-react';
 import { formatDuration } from '../ActivityPanel/activity.format';
@@ -188,6 +200,20 @@ export interface AgentStepsLabels {
   rounds: string;
   memorySummary: string;
   humanSummary: string;
+  /** An Approval step: the step it shows, its question, and its rounds when it sends back. */
+  approvalSummary: string;
+  approvalSummaryNoRounds: string;
+  approvalSummaryNoShow: string;
+  /** How many of an LLM step's tools ask the person before each call. */
+  asksFirst: string;
+  oneAsksFirst: string;
+  /** The lanes after an Approval step. */
+  approvalAfter: string;
+  approvalApproved: string;
+  approvalChanges: string;
+  approvalNotApproved: string;
+  approvalNotApprovedNote: string;
+  approvalBackTo: string;
   /** A Coding agent step: its CLI and workspace, and its model when it has one. */
   codingSummary: string;
   codingSummaryModel: string;
@@ -204,6 +230,8 @@ export interface AgentStepsLabels {
   loopSummary: string;
   unknownType: string;
   runRunning: string;
+  /** A step the run is paused in, waiting for the person's answer. */
+  runAsking: string;
   runStopped: string;
   runFailed: string;
   runRounds: string;
@@ -321,6 +349,17 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   rounds: 'up to {count} rounds',
   memorySummary: '{core} core memories · recalls up to {recall} related',
   humanSummary: 'Asks: {prompt}',
+  approvalSummary: 'Shows {name} · asks “{question}” · up to {count} rounds',
+  approvalSummaryNoRounds: 'Shows {name} · asks “{question}”',
+  approvalSummaryNoShow: 'Pick the step whose response it shows',
+  asksFirst: '{count} ask first',
+  oneAsksFirst: '1 asks first',
+  approvalAfter: 'After the answer',
+  approvalApproved: 'Approved',
+  approvalChanges: 'Ask for changes',
+  approvalNotApproved: 'Not approved',
+  approvalNotApprovedNote: '· rejected, no reply, or out of rounds',
+  approvalBackTo: 'Back to {name} · while rounds are left',
   codingSummary: '{agent} in {workspace}',
   codingSummaryModel: '{agent} ({model}) in {workspace}',
   codingSummaryNoWorkspace: '{agent} · no workspace yet',
@@ -335,6 +374,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   loopSummary: 'Up to {count} passes',
   unknownType: 'Unknown step type: {type}',
   runRunning: 'running',
+  runAsking: 'waiting for you',
   runStopped: 'stopped',
   runFailed: 'failed',
   runRounds: '{used} of {max} rounds',
@@ -403,6 +443,7 @@ export interface AgentStepsProps {
   labels?: Partial<AgentStepsLabels>;
   llmStepLabels?: Partial<LlmStepLabels>;
   routeLabels?: Partial<RouteLabels>;
+  approvalLabels?: Partial<ApprovalLabels>;
   /** The agent check's values per step (names and sources of the variables). */
   readableKeys?: ReadableKeys;
   /** The account's helper library, for the cards under an LLM step's Helpers switch. */
@@ -471,7 +512,8 @@ function summaryOf(
   maxIterations: number,
   answering: boolean,
   onItemModel: boolean,
-  labels: AgentStepsLabels
+  labels: AgentStepsLabels,
+  nameOf: (stepId: string) => string = id => id
 ): string {
   const config = parseConfig(node);
   if (!info) return fill(labels.unknownType, { type: node.nodeType });
@@ -506,9 +548,27 @@ function summaryOf(
           : []
       )
     );
+    const asked = toolCount(
+      (Array.isArray(config.tools)
+        ? [config.ask_before]
+        : loopConfigs.map(c => c.ask_before)
+      ).flatMap(list =>
+        Array.isArray(list)
+          ? list.filter((n): n is string => typeof n === 'string')
+          : []
+      )
+    );
     if (tools > 0) {
+      const toolsPart =
+        tools === 1 ? labels.oneTool : fill(labels.tools, { count: tools });
       parts.push(
-        tools === 1 ? labels.oneTool : fill(labels.tools, { count: tools })
+        asked > 0
+          ? `${toolsPart}, ${
+              asked === 1
+                ? labels.oneAsksFirst
+                : fill(labels.asksFirst, { count: asked })
+            }`
+          : toolsPart
       );
     } else if (hasToolLoop) parts.push(labels.toolsOn);
     // Library helpers on the step, plus legacy inline ones on its loop.
@@ -554,6 +614,18 @@ function summaryOf(
         core: Number(config.max_memories) || 20,
         recall: Number(config.recall_top_k ?? 4),
       });
+    case APPROVAL_NODE_TYPE: {
+      const approval = approvalOf(node);
+      if (!approval.show) return labels.approvalSummaryNoShow;
+      const values = {
+        name: nameOf(approval.show),
+        question: approval.question || 'Approve this?',
+        count: approval.rounds,
+      };
+      return approval.sendBack
+        ? fill(labels.approvalSummary, values)
+        : fill(labels.approvalSummaryNoRounds, values);
+    }
     case 'HUMAN_INPUT':
       return fill(labels.humanSummary, {
         prompt: typeof config.prompt === 'string' ? config.prompt : '',
@@ -777,6 +849,7 @@ export default function AgentSteps({
   labels: labelsProp,
   llmStepLabels,
   routeLabels: routeLabelsProp,
+  approvalLabels,
   readableKeys: checkedKeys,
   helperLibrary,
   run,
@@ -791,6 +864,7 @@ export default function AgentSteps({
     const byType = new Map(typeInfos.map(info => [info.nodeType, info]));
     return (nodeType: string) => byType.get(nodeType);
   }, [typeInfos]);
+  const kindOf = (nodeType: string) => infoOf(nodeType)?.kind;
   const layout = useMemo(() => buildSteps(graph), [graph]);
   const runs = useMemo(
     () => (run ? stepRunsOf(run, layout.toolsOf) : null),
@@ -894,6 +968,60 @@ export default function AgentSteps({
       />
     );
   };
+  /** An Approval step's settings, its question with the editor's variable tags. */
+  const approvalSettings = (id: string, node: AgentGraphNode) => {
+    const value = approvalOf(node);
+    const choice = (n: AgentGraphNode) => ({ id: n.nodeId, name: n.name });
+    const question = {
+      ...DEFAULT_APPROVAL_LABELS,
+      ...approvalLabels,
+    }.question;
+    const tag = (key: string) => (
+      <VariableTag
+        key={key}
+        label={variableLabel(key, knownValues)}
+        sourceType={APPROVAL_NODE_TYPE}
+        color={colorOfType(APPROVAL_NODE_TYPE)}
+        title={node.name}
+      />
+    );
+    return (
+      <ApprovalSettings
+        value={value}
+        onChange={next => change(setApproval(graph, id, next))}
+        showChoices={approvalChoices(graph, id, kindOf, '').show.map(choice)}
+        sendBackChoicesFor={show =>
+          approvalChoices(graph, id, kindOf, show).sendBack.map(choice)
+        }
+        questionField={
+          <TemplateField
+            value={value.question}
+            onChange={text =>
+              change(setApproval(graph, id, { ...value, question: text }))
+            }
+            readable={keys?.[id] ?? null}
+            later={keys?.[id] ? laterValues(id, keys) : []}
+            inputName={graph.inputName}
+            stepName={stepName}
+            colorOfType={colorOfType}
+            label={question}
+            placeholder={DEFAULT_APPROVAL_QUESTION}
+            aria-label={question}
+            data-testid={`${testId}-approval-question-${id}`}
+          />
+        }
+        saves={
+          <>
+            {tag('approved')}
+            {tag('approval')}
+          </>
+        }
+        readOnly={readOnly}
+        labels={approvalLabels}
+        data-testid={`${testId}-approval-settings-${id}`}
+      />
+    );
+  };
   /** Text with its placeholders as tags. */
   const withTags = (text: string) => {
     const parts = parseTemplate(text);
@@ -955,6 +1083,18 @@ export default function AgentSteps({
 
   const add = (position: StepPosition, choice: StepChoice) => {
     const names = graph.nodes.map(n => n.name);
+    if (choice.nodeType === APPROVAL_NODE_TYPE) {
+      if (position.at === 'flow') return;
+      const made = insertApprovalStep(
+        graph,
+        uniqueStepName(choice.label, names),
+        position,
+        kindOf
+      );
+      change(made.graph);
+      openStep(made.node.nodeId, made.graph);
+      return;
+    }
     if (choice.nodeType === ROUTE_NODE_TYPE) {
       if (position.at === 'flow') return;
       const made = insertRouteStep(
@@ -1028,7 +1168,11 @@ export default function AgentSteps({
   );
   /** Steps a flow step may hold: LLM steps and Memory. */
   const innerChoices = offeredChoices.filter(
-    c => c.group === 'steps' && c.nodeType !== 'HUMAN_INPUT' && !c.desktopOnly
+    c =>
+      c.group === 'steps' &&
+      c.nodeType !== 'HUMAN_INPUT' &&
+      c.nodeType !== APPROVAL_NODE_TYPE &&
+      !c.desktopOnly
   );
 
   const addStep = (position: StepPosition, key: string) =>
@@ -1217,7 +1361,9 @@ export default function AgentSteps({
         )}
         {open && (
           <div className={styles.cardBody}>
-            {info?.kind === 'route' ? (
+            {info?.kind === 'approval' ? (
+              approvalSettings(id, node)
+            ) : info?.kind === 'route' ? (
               <RouteSettings
                 paths={pathsOf(node)}
                 onPathsChange={paths => change(setRoutePaths(graph, id, paths))}
@@ -1306,7 +1452,8 @@ export default function AgentSteps({
       graph.maxIterations,
       isAnsweringStep(graph, id),
       runsOnItemModel(graph, id),
-      labels
+      labels,
+      stepName
     );
 
   /** What a step that ran did, in place of its settings' summary. */
@@ -1351,7 +1498,7 @@ export default function AgentSteps({
         })
       );
     if (ran.status === 'running' && !ran.branches)
-      parts.push(labels.runRunning);
+      parts.push(ran.waiting ? labels.runAsking : labels.runRunning);
     if (ran.status === 'stopped') parts.push(labels.runStopped);
     if (ran.status === 'failed') parts.push(labels.runFailed);
     const time = formatDuration(ran.durationMs);
@@ -2065,9 +2212,26 @@ export default function AgentSteps({
     </div>
   );
 
+  const approvalLaneNames: Record<string, string> = {
+    approved: labels.approvalApproved,
+    changes: labels.approvalChanges,
+    not_approved: labels.approvalNotApproved,
+  };
   /** "If [Verdict] is approved"; the default route is just "Default". */
   const laneLabel = (row: RouteRow, label: string) =>
-    row.conditionType === 'rules' ? (
+    row.conditionType === 'approval' ? (
+      <>
+        <span>{labels.routeIf}</span>{' '}
+        <span className={styles.laneChip}>
+          {approvalLaneNames[label] ?? label}
+        </span>
+        {label === 'not_approved' && (
+          <span className={styles.laneNote}>
+            {labels.approvalNotApprovedNote}
+          </span>
+        )}
+      </>
+    ) : row.conditionType === 'rules' ? (
       routeLaneLabel(row.fromId, label)
     ) : label === DEFAULT_ROUTE_LABEL ? (
       labels.defaultRoute
@@ -2095,7 +2259,9 @@ export default function AgentSteps({
         data-testid={`${testId}-route-${row.fromId}`}
       >
         <div className={styles.routeHeader}>
-          {row.conditionType === 'rules' ? (
+          {row.conditionType === 'approval' ? (
+            <span>{labels.approvalAfter}</span>
+          ) : row.conditionType === 'rules' ? (
             <span>{labels.routePaths}</span>
           ) : (
             <>
@@ -2141,9 +2307,15 @@ export default function AgentSteps({
               {rowList(lane.rows, false)}
               <div className={styles.laneEnd}>
                 {lane.jumpsTo
-                  ? fill(labels.laneGoesTo, {
-                      name: nodeById.get(lane.jumpsTo)?.name ?? lane.jumpsTo,
-                    })
+                  ? fill(
+                      row.conditionType === 'approval' &&
+                        lane.label === 'changes'
+                        ? labels.approvalBackTo
+                        : labels.laneGoesTo,
+                      {
+                        name: nodeById.get(lane.jumpsTo)?.name ?? lane.jumpsTo,
+                      }
+                    )
                   : lane.endsRun
                     ? labels.laneEnds
                     : labels.laneContinues}

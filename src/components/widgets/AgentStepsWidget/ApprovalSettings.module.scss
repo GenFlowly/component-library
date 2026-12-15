@@ -1,0 +1,62 @@
+@import '../../../styles/themes.scss';
+
+.approval {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: $color-text-primary;
+}
+
+.hint {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: $color-text-muted;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 7.5rem;
+  gap: 12px;
+}
+
+.select,
+.input {
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid $color-border;
+  border-radius: 6px;
+  background-color: $color-surface;
+  color: $color-text-primary;
+  font-size: 0.8125rem;
+
+  &:focus {
+    border-color: $color-primary;
+    outline: none;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+  }
+}
+
+.saves {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: $color-text-muted;
+}

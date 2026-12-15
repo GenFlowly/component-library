@@ -23,8 +23,12 @@ import {
   runsOnItemModel,
 } from './flowModel';
 import {
+  askBeforeNames,
   callsTools,
+  canAskBefore,
   harnessPromptOf,
+  isAskedBefore,
+  setAskBefore,
   isAnsweringStep,
   isInFlow,
   isToolOn,
@@ -87,6 +91,9 @@ export interface LlmStepLabels extends HelperLabels {
   toolsBlockedParallel: string;
   toolUnavailableInnerHelpers: string;
   toolUnavailableInnerAskUser: string;
+  /** The switch under a tool that's on: its calls wait for the person's Approve. */
+  askBefore: string;
+  askBeforeOn: string;
   creativity: string;
   creativityHint: string;
   creativityDefault: string;
@@ -175,6 +182,8 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
     'Steps inside a For each or Loop can’t use helpers yet.',
   toolUnavailableInnerAskUser:
     'Steps inside a For each or Loop can’t ask the person: their reply would run every branch again.',
+  askBefore: 'Ask before using',
+  askBeforeOn: '· shows each call and waits for Approve',
   creativity: 'Creativity',
   creativityHint: 'How much the wording may vary from run to run.',
   creativityDefault: 'Vendor default',
@@ -328,6 +337,7 @@ export default function LlmStepSettings({
   const answering = isAnsweringStep(graph, id);
   const source = stepToolsSource(graph, id);
   const names = stepToolNames(graph, id);
+  const asked = askBeforeNames(graph, id);
   // Every step lists every tool. One it can't turn on here stays on the list,
   // switched off and greyed, with the reason; one already on stays switchable
   // so it can be turned off.
@@ -795,6 +805,25 @@ export default function LlmStepSettings({
                   data-testid={`${testId}-tool-${tool.id}`}
                 />
               </div>
+              {on && canAskBefore(graph, id, tool) && (
+                <div
+                  className={styles.askBefore}
+                  data-testid={`${testId}-tool-${tool.id}-ask-row`}
+                >
+                  <Switch
+                    checked={isAskedBefore(asked, tool)}
+                    onChange={value =>
+                      onChange(setAskBefore(graph, id, tool, value))
+                    }
+                    label={`${labels.askBefore}: ${tool.label}`}
+                    data-testid={`${testId}-tool-${tool.id}-ask`}
+                  />
+                  <span>{labels.askBefore}</span>
+                  {isAskedBefore(asked, tool) && (
+                    <span className={styles.hint}>{labels.askBeforeOn}</span>
+                  )}
+                </div>
+              )}
               {reason && (
                 <span
                   className={`${styles.hint} ${styles.toolReason}`}

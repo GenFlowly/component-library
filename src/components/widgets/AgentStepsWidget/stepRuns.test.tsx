@@ -25,19 +25,20 @@ const end = (at: number, interrupted?: boolean): ActivityEvent =>
   }) as ActivityEvent;
 
 describe('stepRunsOf', () => {
-  test('a step the run paused in shows stopped, not done', () => {
-    const runs = stepRunsOf(
-      {
-        events: [
-          { v: 2, at: 0, type: 'turn.start' } as ActivityEvent,
-          start(100),
-          end(200, true),
-        ],
-        isLive: true,
-      },
-      {}
-    );
-    expect(runs.steps.check.status).toBe('stopped');
+  test('a step the live run is paused in waits for the person; once the run ended there it is stopped', () => {
+    const paused = [
+      { v: 2, at: 0, type: 'turn.start' } as ActivityEvent,
+      start(100),
+      end(200, true),
+    ];
+    const live = stepRunsOf({ events: paused, isLive: true }, {});
+    expect(live.steps.check).toMatchObject({
+      status: 'running',
+      waiting: true,
+    });
+    const ended = stepRunsOf({ events: paused, isLive: false }, {});
+    expect(ended.steps.check.status).toBe('stopped');
+    expect(ended.steps.check.waiting).toBeUndefined();
   });
 
   test('after the reply, the same step ends done', () => {

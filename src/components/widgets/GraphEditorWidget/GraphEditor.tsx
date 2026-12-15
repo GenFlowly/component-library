@@ -30,6 +30,13 @@ import RouteSettings, {
   ruleText,
 } from '../AgentStepsWidget/RouteSettings';
 import { pathsOf, ROUTE_NODE_TYPE } from '../AgentStepsWidget/routeModel';
+import ApprovalSettings from '../AgentStepsWidget/ApprovalSettings';
+import {
+  approvalChoices,
+  approvalOf,
+  ApprovalSettingsValue,
+  setApproval,
+} from '../AgentStepsWidget/approvalModel';
 import VariableTag, {
   BUILTIN_SOURCE,
   tagColorOf,
@@ -55,6 +62,8 @@ import { settingsCatalogEntry, settingsConfigFields } from './nodeSettings';
 import { isDesktopApp } from '../../../utils/desktopApp';
 import {
   AgentFlowNode,
+  AgentGraphNode,
+  APPROVAL_NODE_TYPE,
   DEFAULT_ROUTE_LABEL,
   EditorFlowEdge,
   EditorFlowNode,
@@ -488,6 +497,41 @@ function GraphEditorInner({
     },
     [setNodes, setEdges, routeDisplay]
   );
+
+  /** Writes an Approval step's settings, and its Ask for changes route to its Send back step. */
+  const changeApproval = (id: string, value: ApprovalSettingsValue) => {
+    const node = setApproval(currentGraph, id, value).nodes.find(
+      n => n.nodeId === id
+    );
+    if (node) changeNodeConfig(id, node.config);
+    changeNodeConditional(id, {
+      key: '',
+      type: 'approval',
+      routes: value.sendBack
+        ? ['approved', 'changes', 'not_approved']
+        : ['approved', 'not_approved'],
+    });
+    const handle = routeHandleId('changes');
+    setEdges(eds => {
+      const others = eds.filter(
+        e => !(e.source === id && e.sourceHandle === handle)
+      );
+      return value.sendBack
+        ? [
+            ...others,
+            {
+              id: conditionalEdgeId(id, 'changes'),
+              source: id,
+              target: value.sendBack,
+              sourceHandle: handle,
+              label: routeDisplay('changes'),
+            },
+          ]
+        : others;
+    });
+  };
+  const approvalKindOf = (nodeType: string) =>
+    typeInfoByType.get(nodeType)?.kind;
 
   const isValidConnection = useCallback((conn: Edge | Connection): boolean => {
     if (!conn.source || !conn.target) return false;
@@ -1031,6 +1075,34 @@ function GraphEditorInner({
                   }}
                   readOnly={readOnly}
                   data-testid="graph-editor-route"
+                />
+              )}
+              {selectedNode.data.nodeType === APPROVAL_NODE_TYPE && (
+                <ApprovalSettings
+                  key={`approval-${selectedNode.id}`}
+                  value={approvalOf({
+                    nodeId: selectedNode.id,
+                    nodeType: APPROVAL_NODE_TYPE,
+                    name: selectedNode.data.name,
+                    config: selectedNode.data.config,
+                  } as AgentGraphNode)}
+                  onChange={value => changeApproval(selectedNode.id, value)}
+                  showChoices={approvalChoices(
+                    currentGraph,
+                    selectedNode.id,
+                    approvalKindOf,
+                    ''
+                  ).show.map(n => ({ id: n.nodeId, name: n.name }))}
+                  sendBackChoicesFor={show =>
+                    approvalChoices(
+                      currentGraph,
+                      selectedNode.id,
+                      approvalKindOf,
+                      show
+                    ).sendBack.map(n => ({ id: n.nodeId, name: n.name }))
+                  }
+                  readOnly={readOnly}
+                  data-testid="graph-editor-approval"
                 />
               )}
             </div>

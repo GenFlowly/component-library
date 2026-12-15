@@ -33,6 +33,8 @@ export interface RoundSpan {
 /** How one step of the agent did in a test run. */
 export interface StepRun {
   status: ActivityStepStatus;
+  /** The live run is paused in this step, waiting for the person. */
+  waiting?: boolean;
   /** From its first start to its last end; null while it runs. */
   durationMs: number | null;
   /** A step that called tools: the rounds it ran and its cap. */
@@ -145,9 +147,12 @@ export function stepRunsOf(
       status: 'done',
       durationMs: null,
     });
-    // A step the run paused in (a Human check, Ask the person) or that Stop
-    // ended is stopped, not done; its next end after a reply says done.
-    step.status = event.interrupted ? 'stopped' : 'done';
+    // A step the run paused in (an Approval, a Human check, Ask the person)
+    // waits while the run is live, and is stopped once the run ended there;
+    // its next end after an answer says done.
+    const waiting = !!event.interrupted && view.status === 'live';
+    step.status = waiting ? 'running' : event.interrupted ? 'stopped' : 'done';
+    step.waiting = waiting || undefined;
     if (event.kind === 'llm' && event.round != null && !event.forEach) {
       step.rounds = {
         used: Math.max(step.rounds?.used ?? 0, event.round),

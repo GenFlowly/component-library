@@ -554,7 +554,7 @@ describe('GraphEditor palette node types', () => {
         screen.queryByTestId(`graph-editor-palette-type-${info.nodeType}`)
       ).not.toBeInTheDocument();
     });
-    // Exactly the step types the backend runs: LLM (GENERATION), Memory, Tools, Human input.
+    // The step types to add: LLM (GENERATION), Memory, Tools, Approval. Human input still runs but isn't offered.
     const listed = Array.from(
       document.querySelectorAll('[data-testid^="graph-editor-palette-type-"]')
     ).map(el =>
@@ -564,7 +564,7 @@ describe('GraphEditor palette node types', () => {
       'GENERATION',
       'MEMORY',
       'TOOL_EXECUTOR',
-      'HUMAN_INPUT',
+      'APPROVAL',
     ]);
     ['RETRIEVAL', 'WEB_SEARCH', 'RESPONSE_GENERATOR_WITH_REFLECTION'].forEach(
       gone => {
@@ -583,14 +583,14 @@ describe('GraphEditor palette node types', () => {
 
   test('type items show label, raw type, description and contract lines', () => {
     render(<GraphEditor {...defaultProps} graph={buildGraph()} />);
-    const item = screen.getByTestId('graph-editor-palette-type-HUMAN_INPUT');
-    expect(item).toHaveTextContent('Human input');
-    expect(item).toHaveTextContent('HUMAN_INPUT');
+    const item = screen.getByTestId('graph-editor-palette-type-APPROVAL');
+    expect(item).toHaveTextContent('Approval');
+    expect(item).toHaveTextContent('APPROVAL');
     expect(item).toHaveTextContent(
-      'Pauses the run to ask the person a question, then continues with their reply.'
+      'Shows an earlier step’s response and waits: approve, ask for changes, or reject.'
     );
     expect(item).toHaveTextContent(
-      'Writes the reply to output_key (default human_response)'
+      'Writes approved (the shown text) and approval (decision, note, round)'
     );
     // Three contract lines collapse behind a <details> toggle.
     expect(item.querySelector('details')).not.toBeNull();

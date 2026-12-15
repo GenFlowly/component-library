@@ -1,6 +1,7 @@
 import {
   AgentGraph,
   AgentGraphNode,
+  APPROVAL_NODE_TYPE,
   ConditionalEdgeSpec,
   ConditionType,
   DEFAULT_ROUTE_LABEL,
@@ -173,7 +174,10 @@ export function buildSteps(graph: AgentGraph): StepsLayout {
         continue;
       }
       const labels = conditionRouteLabels(cond);
-      const paths = labels.map(label => forwardPath(edges, cond.routes[label]));
+      // An Approval step's Ask for changes lane goes back up; the others meet.
+      const paths = labels
+        .filter(l => !(cond.condition_type === 'approval' && l === 'changes'))
+        .map(label => forwardPath(edges, cond.routes[label]));
       const mergeId = paths[0]?.find(
         pid =>
           pid !== id && !placed.has(pid) && paths.every(p => p.includes(pid))
@@ -407,7 +411,37 @@ function detach(graph: AgentGraph, id: string, keep: boolean): AgentGraph {
 }
 
 export function removeStep(graph: AgentGraph, id: string): AgentGraph {
-  return detach(graph, id, false);
+  return withoutLostApprovalSteps(detach(graph, id, false));
+}
+
+/**
+ * An Approval step whose shown or Send back step is gone forgets it; without
+ * a Send back step it has no Ask for changes route.
+ */
+function withoutLostApprovalSteps(graph: AgentGraph): AgentGraph {
+  const ids = new Set(graph.nodes.map(n => n.nodeId));
+  const edges = edgesOf(graph);
+  let changed = false;
+  const nodes = graph.nodes.map(n => {
+    if (n.nodeType !== APPROVAL_NODE_TYPE) return n;
+    const config = { ...parseConfig(n) };
+    const lost = (key: string) =>
+      typeof config[key] === 'string' &&
+      config[key] !== '' &&
+      !ids.has(config[key] as string);
+    const lostShow = lost('show');
+    const lostSendBack = lost('send_back');
+    if (!lostShow && !lostSendBack) return n;
+    if (lostShow) delete config.show;
+    if (lostSendBack) {
+      delete config.send_back;
+      const cond = edges.conditional_edges.find(c => c.from === n.nodeId);
+      if (cond) delete cond.routes.changes;
+    }
+    changed = true;
+    return { ...n, config: JSON.stringify(config) };
+  });
+  return changed ? { ...withEdges(graph, edges), nodes } : graph;
 }
 
 function routes(graph: AgentGraph, id: string): boolean {

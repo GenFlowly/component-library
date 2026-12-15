@@ -26,9 +26,10 @@ export const DEFAULT_STEP_CHOICES: StepChoice[] = [
     group: 'steps',
   },
   {
-    nodeType: 'HUMAN_INPUT',
-    label: 'Human check',
-    description: 'Pauses the run until a person replies.',
+    nodeType: 'APPROVAL',
+    label: 'Approval',
+    description:
+      'Shows an earlier step’s response and waits: approve, ask for changes, or reject.',
     group: 'steps',
   },
   {

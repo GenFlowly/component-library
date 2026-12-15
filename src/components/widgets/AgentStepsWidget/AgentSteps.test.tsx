@@ -244,7 +244,10 @@ describe('AgentSteps', () => {
     expect(within(menu).getByText('Steps')).toBeInTheDocument();
     expect(within(menu).getByText('Flow')).toBeInTheDocument();
     expect(screen.getByTestId('agent-steps-add-mem-GENERATION')).toBeEnabled();
-    expect(screen.getByTestId('agent-steps-add-mem-HUMAN_INPUT')).toBeEnabled();
+    expect(screen.getByTestId('agent-steps-add-mem-APPROVAL')).toBeEnabled();
+    expect(
+      screen.queryByTestId('agent-steps-add-mem-HUMAN_INPUT')
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId('agent-steps-add-mem-LOOP')).toBeEnabled();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(
@@ -256,16 +259,11 @@ describe('AgentSteps', () => {
     const latest: { graph?: AgentGraph } = {};
     render(<Harness initial={agent()} latest={latest} />);
     fireEvent.click(screen.getByTestId('agent-steps-add-mem'));
-    fireEvent.click(screen.getByTestId('agent-steps-add-mem-HUMAN_INPUT'));
+    fireEvent.click(screen.getByTestId('agent-steps-add-mem-MEMORY'));
     const graph = latest.graph!;
     expect(graph.nodes.map(n => [n.nodeId, n.nodeType, n.name])).toContainEqual(
-      ['new-1', 'HUMAN_INPUT', 'Human check']
+      ['new-1', 'MEMORY', 'Memory 2']
     );
-    expect(
-      JSON.parse(graph.nodes.find(n => n.nodeId === 'new-1')!.config)
-    ).toEqual({
-      prompt: 'Input is needed to continue.',
-    });
     expect(edges(graph).edges).toEqual([
       { from: 'mem', to: 'new-1' },
       { from: 'tools', to: 'agent' },
@@ -276,7 +274,7 @@ describe('AgentSteps', () => {
       'true'
     );
     expect(screen.getByTestId('agent-steps-name-new-1')).toHaveValue(
-      'Human check'
+      'Memory 2'
     );
   });
 
@@ -387,7 +385,7 @@ describe('AgentSteps', () => {
     render(<Harness initial={agent()} latest={{}} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-agent'));
     fireEvent.click(screen.getByTestId('agent-steps-add-mem'));
-    fireEvent.click(screen.getByTestId('agent-steps-add-mem-HUMAN_INPUT'));
+    fireEvent.click(screen.getByTestId('agent-steps-add-mem-MEMORY'));
     expect(screen.getByTestId('agent-steps-toggle-new-1')).toHaveAttribute(
       'aria-expanded',
       'true'

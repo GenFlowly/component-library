@@ -13,6 +13,9 @@ export const TEMP_NODE_ID_PREFIX = 'new-';
  */
 export const TOOL_EXECUTOR_NODE_TYPE = 'TOOL_EXECUTOR';
 
+/** A step that shows an earlier step's response and waits for the person's decision. */
+export const APPROVAL_NODE_TYPE = 'APPROVAL';
+
 /**
  * Special route label of `value` conditions acting as the fallback route when
  * no other label matches. Rendered as "default" in the editor.
@@ -49,7 +52,7 @@ export interface AgentGraph {
 }
 
 export type ConditionType =
-  'bool' | 'list_empty' | 'value' | 'tool_route' | 'rules';
+  'bool' | 'list_empty' | 'value' | 'tool_route' | 'rules' | 'approval';
 
 export interface PlainEdgeSpec {
   from: string;
@@ -144,7 +147,14 @@ export interface NodeCatalogEntry {
  * (Parallel, For each, Loop) hold other steps.
  */
 export type NodeKind =
-  'llm' | 'memory' | 'tools' | 'human_input' | 'flow' | 'route' | 'coding';
+  | 'llm'
+  | 'memory'
+  | 'tools'
+  | 'human_input'
+  | 'approval'
+  | 'flow'
+  | 'route'
+  | 'coding';
 
 export interface NodeTypeInfo {
   nodeType: string;
@@ -323,7 +333,8 @@ export interface NodeConditional {
    * Ordered route labels (rendered as handles top → bottom, serialized in
    * this order). `bool` / `list_empty`: always `['true', 'false']`. `value`:
    * arbitrary labels, optionally ending with {@link DEFAULT_ROUTE_LABEL}.
-   * `tool_route`: always {@link TOOL_ROUTE_LABELS}.
+   * `tool_route`: always {@link TOOL_ROUTE_LABELS}. `approval`:
+   * {@link APPROVAL_ROUTE_LABELS}, `changes` only when it sends back.
    */
   routes: string[];
 }
@@ -372,6 +383,16 @@ export const TOOL_ROUTE_LABELS: readonly string[] = [
   'builtin',
   'caller',
   'none',
+];
+
+/**
+ * Route labels of an Approval step's `approval` condition, in lane order.
+ * `changes` (Ask for changes) is there only when the step sends back.
+ */
+export const APPROVAL_ROUTE_LABELS: readonly string[] = [
+  'approved',
+  'changes',
+  'not_approved',
 ];
 
 /** Canonical editor state: everything needed to rebuild an AgentGraph. */

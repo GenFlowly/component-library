@@ -86,10 +86,10 @@ function renderEditor(
   return { ...utils, onSave };
 }
 
-/** Adds a Human check after Memory, from the Steps view. */
-function addHumanCheck() {
+/** Adds a second Memory step after Memory, from the Steps view. */
+function addMemoryStep() {
   fireEvent.click(screen.getByTestId('agent-editor-steps-add-mem'));
-  fireEvent.click(screen.getByTestId('agent-editor-steps-add-mem-HUMAN_INPUT'));
+  fireEvent.click(screen.getByTestId('agent-editor-steps-add-mem-MEMORY'));
 }
 
 describe('AgentEditor', () => {
@@ -192,14 +192,14 @@ describe('AgentEditor', () => {
 
   test('switching Steps → Graph → Steps keeps every edit', () => {
     renderEditor();
-    addHumanCheck();
+    addMemoryStep();
     fireEvent.change(screen.getByTestId('agent-editor-max-rounds'), {
       target: { value: '12' },
     });
 
     fireEvent.click(screen.getByTestId('agent-editor-view-graph'));
     expect(screen.getByTestId('graph-editor-node-new-1')).toHaveTextContent(
-      'Human check'
+      'Memory 2'
     );
     // Edits in the Graph view: a step renamed in its settings, the agent renamed in the rail
     fireEvent.click(screen.getByTestId('graph-editor-node-agent'));
@@ -212,7 +212,7 @@ describe('AgentEditor', () => {
 
     fireEvent.click(screen.getByTestId('agent-editor-view-steps'));
     expect(screen.getByTestId('agent-editor-steps-name-new-1')).toHaveValue(
-      'Human check'
+      'Memory 2'
     );
     expect(
       screen.getByTestId('agent-editor-steps-step-agent')
@@ -238,7 +238,7 @@ describe('AgentEditor', () => {
     expect(onDraftChange).toHaveBeenCalledTimes(1);
     expect(onDraftChange.mock.calls[0][0].graphId).toBe('g1');
 
-    addHumanCheck();
+    addMemoryStep();
     const drafted = onDraftChange.mock.calls.at(-1)[0];
     expect(drafted.nodes.map((n: { nodeId: string }) => n.nodeId)).toContain(
       'new-1'
@@ -264,14 +264,14 @@ describe('AgentEditor', () => {
 
   test('Save from Steps sends the same payload the Graph view would', () => {
     const { onSave: stepsSave, unmount } = renderEditor();
-    addHumanCheck();
+    addMemoryStep();
     fireEvent.click(screen.getByTestId('agent-editor-save'));
     expect(stepsSave).toHaveBeenCalledTimes(1);
     const stepsPayload = stepsSave.mock.calls[0][0];
     unmount();
 
     const { onSave: graphSave } = renderEditor();
-    addHumanCheck();
+    addMemoryStep();
     fireEvent.click(screen.getByTestId('agent-editor-view-graph'));
     fireEvent.click(screen.getByTestId('agent-editor-save'));
     const graphPayload = graphSave.mock.calls[0][0];
@@ -296,7 +296,7 @@ describe('AgentEditor', () => {
     fireEvent.click(screen.getByTestId('agent-editor-view-steps'));
     expect(screen.getByTestId('agent-editor-save')).toBeDisabled();
     expect(onDirtyChange).not.toHaveBeenCalledWith(true);
-    addHumanCheck();
+    addMemoryStep();
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     expect(screen.getByTestId('agent-editor-save')).toBeEnabled();
   });
@@ -398,7 +398,7 @@ describe('AgentEditor', () => {
 
   test('a new graph from the host resets the draft', () => {
     const { rerender } = renderEditor();
-    addHumanCheck();
+    addMemoryStep();
     const saved = { ...agent(), name: 'Saved' };
     rerender(
       <AgentEditor

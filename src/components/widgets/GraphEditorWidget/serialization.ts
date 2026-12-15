@@ -1,6 +1,7 @@
 import {
   AgentGraph,
   AgentFlowNode,
+  APPROVAL_ROUTE_LABELS,
   BOOL_ROUTE_LABELS,
   ConditionalEdgeSpec,
   DEFAULT_ROUTE_LABEL,
@@ -96,6 +97,11 @@ export function conditionRouteLabels(ce: ConditionalEdgeSpec): string[] {
   }
   if (type === 'tool_route') {
     return [...TOOL_ROUTE_LABELS];
+  }
+  if (type === 'approval') {
+    return APPROVAL_ROUTE_LABELS.filter(
+      label => label !== 'changes' || ce.routes?.changes !== undefined
+    );
   }
   return [...BOOL_ROUTE_LABELS];
 }

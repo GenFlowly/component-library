@@ -15,6 +15,7 @@ export function tagIconOf(sourceType: string): string {
     case 'MEMORY':
       return ICONS.BRAIN;
     case 'HUMAN_INPUT':
+    case 'APPROVAL':
       return ICONS.USER_CIRCLE;
     case 'FOR_EACH':
     case 'LOOP':

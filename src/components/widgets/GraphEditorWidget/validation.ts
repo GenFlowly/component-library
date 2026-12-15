@@ -1,6 +1,7 @@
 import { conditionRouteLabels, parseEdgesJson } from './serialization';
 import {
   AgentGraph,
+  APPROVAL_ROUTE_LABELS,
   BOOL_ROUTE_LABELS,
   DEFAULT_ROUTE_LABEL,
   END_NODE_ID,
@@ -155,10 +156,12 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
     }
 
     // Any non-blank condition key is legal (nodes can write custom output
-    // keys that conditions read) — but blank is not. tool_route ignores the
-    // key entirely, so blank is fine there.
+    // keys that conditions read) — but blank is not. tool_route, rules and
+    // approval ignore the key entirely, so blank is fine there.
     if (
-      !['tool_route', 'rules'].includes(ce.condition_type ?? 'bool') &&
+      !['tool_route', 'rules', 'approval'].includes(
+        ce.condition_type ?? 'bool'
+      ) &&
       (!ce.condition_key || ce.condition_key.trim() === '')
     ) {
       issues.push({
@@ -199,6 +202,16 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
         issues.push({
           code: 'condition-routes-invalid',
           message: `Node "${nodeName(ce.from)}" must have exactly a "builtin", a "caller" and a "none" route.`,
+        });
+      }
+    } else if (type === 'approval') {
+      if (
+        !['approved', 'not_approved'].every(l => declaredLabels.includes(l)) ||
+        !declaredLabels.every(l => APPROVAL_ROUTE_LABELS.includes(l))
+      ) {
+        issues.push({
+          code: 'condition-routes-invalid',
+          message: `Approval "${nodeName(ce.from)}" needs an Approved and a Not approved route.`,
         });
       }
     } else if (
@@ -259,13 +272,16 @@ export function validateAgentGraph(graph: AgentGraph): ValidationIssue[] {
   };
   edges.forEach(e => addEdge(e.from, e.to));
   conditionalEdges.forEach(ce => {
-    Object.values(ce.routes ?? {}).forEach(target => {
+    Object.entries(ce.routes ?? {}).forEach(([label, target]) => {
+      if (ce.condition_type === 'approval' && label === 'changes') return;
       if (target) addEdge(ce.from, target);
     });
   });
 
   // A cycle may only run through a Tools step: its tool_route loop ends when
-  // the model stops calling tools. Repeating steps is a Loop step's job.
+  // the model stops calling tools. Repeating steps is a Loop step's job. An
+  // Approval step's Ask for changes route, back to the step it sends to, is
+  // the one other way back, so it isn't counted.
   if (
     hasDirectedCycle(adjacency) &&
     !graph.nodes.some(n => n.nodeType === TOOL_EXECUTOR_NODE_TYPE)

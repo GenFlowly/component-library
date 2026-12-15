@@ -207,8 +207,9 @@ function pathsFromCondition(cond: ConditionalEdgeSpec): {
 
 /**
  * Moves routing a step does itself (by a value, yes/no or an empty list) into
- * a Route step right after it, with the same paths. Tool loops stay as they
- * are. The new steps have `new-` ids, so the next save stores them.
+ * a Route step right after it, with the same paths. Tool loops and an
+ * Approval step's decisions stay as they are. The new steps have `new-` ids,
+ * so the next save stores them.
  */
 export function withRouteSteps(graph: AgentGraph): AgentGraph {
   const edges = edgesOf(graph);
@@ -216,6 +217,7 @@ export function withRouteSteps(graph: AgentGraph): AgentGraph {
     c =>
       c.condition_type !== 'tool_route' &&
       c.condition_type !== 'rules' &&
+      c.condition_type !== 'approval' &&
       !isRouteStep(graph.nodes.find(n => n.nodeId === c.from))
   );
   if (legacy.length === 0) return graph;

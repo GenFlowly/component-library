@@ -379,6 +379,29 @@
   color: $color-text-muted;
 }
 
+// An Approval step's decision, drawn like a variable tag in the step's color.
+.laneChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 8px;
+  border-radius: 7px;
+  border: 1px solid
+    color-mix(in srgb, var(--color-accent-teal) 45%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--color-accent-teal) 13%,
+    #{$color-surface}
+  );
+  color: $color-text-primary;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.laneNote {
+  font-weight: 400;
+}
+
 .laneEnd {
   padding-left: 4px;
   font-size: 0.6875rem;

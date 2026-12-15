@@ -1,3 +1,4 @@
+import { APPROVAL_NODE_TYPE } from './types';
 import type { NodeTypeInfo } from './types';
 
 /**
@@ -154,6 +155,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
     kind: 'human_input',
     color: 'var(--color-accent-teal)',
     hasPrompt: false,
+    paletteHidden: true,
     description:
       'Pauses the run to ask the person a question, then continues with their reply.',
     requiredAttributes: [
@@ -176,6 +178,25 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
         placeholder: 'human_response',
       },
     ],
+  },
+  {
+    nodeType: APPROVAL_NODE_TYPE,
+    label: 'Approval',
+    kind: 'approval',
+    color: 'var(--color-accent-teal)',
+    hasPrompt: false,
+    description:
+      'Shows an earlier step’s response and waits: approve, ask for changes, or reject.',
+    requiredAttributes: [
+      'No model call',
+      'show: the earlier step whose response the person reads',
+      'question: what the person is asked ({key} fields render)',
+      'send_back: the earlier LLM step that rewrites on Ask for changes (optional)',
+      'max_rounds: 1 to 5 (default 3)',
+      'Routes: approved, not_approved, and changes back to send_back',
+      'Writes approved (the shown text) and approval (decision, note, round)',
+    ],
+    defaultConfig: JSON.stringify({ question: 'Approve this?', max_rounds: 3 }),
   },
 
   {

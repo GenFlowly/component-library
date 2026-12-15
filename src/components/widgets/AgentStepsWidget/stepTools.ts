@@ -336,20 +336,82 @@ export function setStepToolNames(
 ): AgentGraph {
   const source = stepToolsSource(graph, id);
   if (source.kind === 'blocked') return graph;
+  // A tool the step can't call any more asks nothing.
+  const asked = askBeforeNames(graph, id).filter(n => names.includes(n));
+  const askBefore = asked.length > 0 ? asked : undefined;
   if (source.kind === 'loop') {
     return source.toolsSteps.reduce(
-      (g, t) => setConfig(g, t, { tools: names }),
+      (g, t) => setConfig(g, t, { tools: names, ask_before: askBefore }),
       graph
     );
   }
   // An empty list, not none: without one the answering step would call
   // whatever the graph's other Tools steps run.
-  const next = setConfig(graph, id, { tools: names });
+  const next = setConfig(graph, id, { tools: names, ask_before: askBefore });
   if (ownerOf(graph, id)) return next;
   const hasLoop = (buildSteps(next).toolsOf[id] ?? []).length > 0;
   if (names.length > 0 && !hasLoop) return wireToolLoop(next, id);
   if (names.length === 0 && hasLoop) return unwireToolLoop(next, id);
   return next;
+}
+
+/** The runtime tool names the step asks the person about before each call. */
+export function askBeforeNames(graph: AgentGraph, id: string): string[] {
+  const source = stepToolsSource(graph, id);
+  if (source.kind === 'blocked') return [];
+  const listOf = (stepId: string) =>
+    stringList(
+      parseConfig(graph.nodes.find(n => n.nodeId === stepId)).ask_before
+    ) ?? [];
+  if (source.kind === 'own') return listOf(id);
+  const names: string[] = [];
+  source.toolsSteps.forEach(t =>
+    listOf(t).forEach(name => {
+      if (!names.includes(name)) names.push(name);
+    })
+  );
+  return names;
+}
+
+/**
+ * Whether the tool's calls can wait for the person's approval here: Ask the
+ * person already asks, and a step inside a flow step can't pause.
+ */
+export function canAskBefore(
+  graph: AgentGraph,
+  id: string,
+  tool: StepTool
+): boolean {
+  return (
+    tool.id !== 'askUser' &&
+    !ownerOf(graph, id) &&
+    stepToolsSource(graph, id).kind !== 'blocked'
+  );
+}
+
+export function isAskedBefore(names: string[], tool: StepTool): boolean {
+  return tool.names.some(n => names.includes(n));
+}
+
+/** Turns a tool's "Ask before using" on or off, where the step's tool list lives. */
+export function setAskBefore(
+  graph: AgentGraph,
+  id: string,
+  tool: StepTool,
+  on: boolean
+): AgentGraph {
+  const source = stepToolsSource(graph, id);
+  if (source.kind === 'blocked') return graph;
+  const kept = askBeforeNames(graph, id).filter(n => !tool.names.includes(n));
+  const names = on ? [...kept, ...tool.names] : kept;
+  const askBefore = names.length > 0 ? names : undefined;
+  if (source.kind === 'loop') {
+    return source.toolsSteps.reduce(
+      (g, t) => setConfig(g, t, { ask_before: askBefore }),
+      graph
+    );
+  }
+  return setConfig(graph, id, { ask_before: askBefore });
 }
 
 /** Turns one switch on or off, keeping every other name in the list. */
