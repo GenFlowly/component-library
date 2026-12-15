@@ -567,6 +567,42 @@ describe('ActivityPanel', () => {
       expect(header()).toHaveTextContent('Stopped after 4.2s');
     });
 
+    it('stopped while it waits on the person, it keeps the time the wait began', () => {
+      const waiting = [
+        { v: 2, at: 0, type: 'turn.start' },
+        {
+          v: 2,
+          at: 400,
+          type: 'step.start',
+          id: 'A:1',
+          kind: 'llm',
+          node: 'A',
+          name: 'Agent',
+        },
+        {
+          v: 2,
+          at: 3000,
+          type: 'step.end',
+          id: 'A:1',
+          kind: 'llm',
+          node: 'A',
+          name: 'Agent',
+          duration_ms: 2600,
+          interrupted: true,
+        },
+      ] as ActivityEvent[];
+      now.mockReturnValue(1000);
+      const { rerender } = render(<ActivityPanel events={waiting} isLive />);
+      now.mockReturnValue(9000);
+      act(() => {
+        jest.advanceTimersByTime(8000);
+      });
+      rerender(
+        <ActivityPanel events={waiting} isLive={false} stopReason="cancelled" />
+      );
+      expect(header()).toHaveTextContent('Stopped after 3.0s');
+    });
+
     it('a log it never saw live ends at its last event', () => {
       now.mockReturnValue(1000);
       render(

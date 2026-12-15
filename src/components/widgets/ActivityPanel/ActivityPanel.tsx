@@ -95,7 +95,8 @@ function useTurnClock(
   if (!anchor.current || lastAt > anchor.current.at) {
     anchor.current = { at: lastAt, local: performance.now() };
   }
-  const waiting = isLive && isWaitingOnPerson(events ?? []);
+  const paused = isWaitingOnPerson(events ?? []);
+  const waiting = isLive && paused;
   const sawLive = useRef(false);
   const stopped = useRef<{ log: unknown; ms: number } | null>(null);
   const [, setTick] = useState(0);
@@ -104,7 +105,7 @@ function useTurnClock(
     const id = setInterval(() => setTick(n => n + 1), LIVE_TICK_MS);
     return () => clearInterval(id);
   }, [isLive, waiting]);
-  const now = waiting
+  const now = paused
     ? anchor.current.at
     : anchor.current.at + (performance.now() - anchor.current.local);
   if (isLive) {
