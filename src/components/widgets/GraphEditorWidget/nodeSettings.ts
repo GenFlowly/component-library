@@ -36,3 +36,21 @@ export function settingsConfigFields(
     info?.configFields
   );
 }
+
+/**
+ * A field as it reads for this config: its variant for the value its
+ * `variants.key` has, laid over the field, else the field itself.
+ */
+export function configFieldFor(
+  field: NodeConfigField,
+  config: Record<string, unknown>
+): NodeConfigField {
+  if (!field.variants) return field;
+  const value = config[field.variants.key];
+  const variant =
+    typeof value === 'string' &&
+    Object.prototype.hasOwnProperty.call(field.variants.byValue, value)
+      ? field.variants.byValue[value]
+      : undefined;
+  return variant ? { ...field, ...variant } : field;
+}

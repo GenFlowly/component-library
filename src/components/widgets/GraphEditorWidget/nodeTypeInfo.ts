@@ -18,7 +18,10 @@ export const CODING_AGENTS = [
   { value: 'opencode', label: 'OpenCode' },
 ];
 
-/** What a coding agent may do, lowest first: the same levels the Mac app's run dialog offers. */
+/**
+ * What a coding agent may do, lowest first: the same levels the Mac app's run
+ * dialog offers, worded for Claude Code.
+ */
 export const CODING_LEVELS = [
   {
     value: 'read',
@@ -36,6 +39,27 @@ export const CODING_LEVELS = [
     hint: 'It edits files and runs commands, such as tests. Commands can change files only in the folder and connect only to package registries and GitHub.',
   },
 ];
+
+/**
+ * Codex's levels, worded as the Mac app's run dialog words them (its Codex
+ * adapter's LEVEL_DETAILS). Codex reads files only with commands, so at Edit
+ * files, which has no commands, it edits without reading first.
+ */
+const CODEX_LEVEL_HINTS: Record<string, string> = {
+  read: "It reads files, in the folder and elsewhere on this Mac, and answers. Nothing is changed: its commands can't change files, connect anywhere or read saved credentials.",
+  edit: "It edits files in the folder with patches. It runs no commands, so it can't read or test files first.",
+  edit_and_run:
+    'It edits files and runs commands, such as tests. Commands can change files only in the folder (not its .git folder) and connect only to package registries and GitHub.',
+};
+export const CODEX_LEVELS = CODING_LEVELS.map(level => ({
+  ...level,
+  hint: CODEX_LEVEL_HINTS[level.value],
+}));
+
+/** OpenCode's levels: the Mac app runs it at Read only and Edit files only. */
+export const OPENCODE_LEVELS = CODING_LEVELS.filter(
+  level => level.value !== 'edit_and_run'
+);
 
 /** Accent colour of the LLM primitive — shared by every LLM-backed type alias. */
 const LLM_COLOR = 'var(--color-accent-violet)';
@@ -234,6 +258,19 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
         type: 'text',
         placeholder: "The coding agent's default",
         hint: 'A model name the coding agent knows, such as haiku. Leave it empty to use its default.',
+        variants: {
+          key: 'agent',
+          byValue: {
+            codex: {
+              placeholder: "Codex's default",
+              hint: "A model name Codex knows, such as gpt-5.6-sol. An effort may follow it, such as gpt-5.6-sol low. Leave it empty to use Codex's default.",
+            },
+            opencode: {
+              placeholder: "OpenCode's free default",
+              hint: "Leave it empty to use OpenCode's free default. For another of its free models, write opencode/<name>. Providers you connected in OpenCode aren't used.",
+            },
+          },
+        },
       },
       {
         key: 'workspace',
@@ -249,6 +286,23 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
         placeholder: "No limit: the chat's or project's choice",
         options: CODING_LEVELS,
         hint: "The level itself comes from the chat's or project's coding preferences. This caps it.",
+        variants: {
+          key: 'agent',
+          byValue: {
+            codex: { options: CODEX_LEVELS },
+            opencode: {
+              options: OPENCODE_LEVELS,
+              note: "OpenCode can't run commands in the Mac app yet: macOS can't keep its commands to the folder, package registries and GitHub.",
+              // A step saved above Edit files runs at Edit files at most, as the Mac app caps it.
+              capped: {
+                edit_and_run: {
+                  value: 'edit',
+                  hint: 'Saved as "Edit files and run commands". OpenCode caps it at Edit files.',
+                },
+              },
+            },
+          },
+        },
       },
       {
         key: 'time_limit_minutes',

@@ -110,7 +110,28 @@ export interface NodeConfigField {
   max?: number;
   /** Optional hint rendered under the input. */
   hint?: string;
+  /** A line always shown under a select or text input, such as why a choice isn't offered. */
+  note?: string;
+  /**
+   * Saved values a select doesn't offer, each shown as the option it runs as
+   * (`value`), with `hint` saying so. The config keeps the saved value.
+   */
+  capped?: Record<string, { value: string; hint: string }>;
+  /**
+   * How the field reads while another config key (`key`) has a given value,
+   * such as the Coding agent step's levels for each agent. A value with no
+   * entry in `byValue` reads as the field itself.
+   */
+  variants?: {
+    key: string;
+    byValue: Record<string, NodeConfigFieldVariant>;
+  };
 }
+
+/** What a field's variant changes; the rest is the field's own. */
+export type NodeConfigFieldVariant = Partial<
+  Pick<NodeConfigField, 'options' | 'placeholder' | 'hint' | 'note' | 'capped'>
+>;
 
 export interface NodeCatalogEntry {
   nodeType: string;

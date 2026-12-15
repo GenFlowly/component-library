@@ -210,26 +210,43 @@ describe('a coding step in the thinking panel', () => {
     const usage = within(detail).getByTestId('coding-usage');
     expect(usage).toHaveTextContent('18,200 tokens in · 950 out · $0.06');
     expect(usage).toHaveTextContent(
-      'Billed to your own Claude login, not to Unbiase AI.'
+      'Billed to your own Claude login or Anthropic API key, not to Unbiase AI.'
     );
     expect(within(row).getByTestId('thinking-step-toggle')).toHaveTextContent(
       'changed 2 files · +5 −1'
     );
   });
 
-  it('bills Codex to ChatGPT and any other agent to the person’s own account', () => {
-    const codex = log(
+  it.each([
+    [
+      'claude-code',
+      'Claude Code',
+      'Billed to your own Claude login or Anthropic API key, not to Unbiase AI.',
+    ],
+    [
+      'codex',
+      'Codex',
+      'Billed to your own ChatGPT login or OpenAI API key, not to Unbiase AI.',
+    ],
+    [
+      'opencode',
+      'OpenCode',
+      'Not billed to you or to Unbiase AI: OpenCode runs only its free models.',
+    ],
+    ['aider', 'aider', 'Billed to your own account, not to Unbiase AI.'],
+  ])('says who %s usage is billed to', (agent, name, billed) => {
+    const row = openPanel([
+      { v: 2, at: 0, type: 'turn.start' },
+      { ...START, agent },
       batch([]),
-      end({ agent: 'codex', usage: { inputTokens: 1, outputTokens: 1 } })
-    );
-    (codex[1] as { agent?: string }).agent = 'codex';
-    const row = openPanel(codex);
+      end({ agent, usage: { inputTokens: 1, outputTokens: 1 } }),
+    ] as ActivityEvent[]);
     expect(within(row).getByTestId('thinking-step-toggle')).toHaveTextContent(
-      'Codex in genai-proxy-service'
+      `${name} in genai-proxy-service`
     );
-    expect(within(openRow(row)).getByTestId('coding-usage')).toHaveTextContent(
-      'Billed to your own ChatGPT login'
-    );
+    const usage = within(openRow(row)).getByTestId('coding-usage');
+    expect(usage).toHaveTextContent(billed);
+    expect(usage.textContent).not.toMatch(/ChatGPT login,/);
   });
 
   describe('each state', () => {

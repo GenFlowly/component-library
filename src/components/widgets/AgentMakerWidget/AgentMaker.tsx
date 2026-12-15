@@ -15,6 +15,7 @@ import { ICONS } from '../../../constants/icons';
 import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelectWithHint';
 import TextEditor from '../TextEditorWidget/TextEditor';
 import { parseNodeConfig } from '../GraphEditorWidget/serialization';
+import { configFieldFor } from '../GraphEditorWidget/nodeSettings';
 import {
   savedInstructionText,
   SavedInstructionTexts,
@@ -1109,10 +1110,22 @@ function NodeFlavor({
         </div>
       )}
 
-      {configFields.map(field => {
+      {configFields.map(declared => {
+        const field = configFieldFor(declared, parsed);
         const raw = parsed[field.key];
+        const note = field.note && (
+          <span
+            className={`${styles.fieldHint} ${styles.fieldNote}`}
+            data-testid={`${testId}-field-${field.key}-note`}
+          >
+            {field.note}
+          </span>
+        );
         if (field.type === 'select') {
-          const chosen = field.options?.find(option => option.value === raw);
+          const cap = typeof raw === 'string' ? field.capped?.[raw] : undefined;
+          const shown = cap?.value ?? (typeof raw === 'string' ? raw : '');
+          const chosen = field.options?.find(option => option.value === shown);
+          const explained = cap?.hint ?? chosen?.hint;
           return (
             <label key={field.key} className={styles.fieldLabel}>
               <span>
@@ -1126,7 +1139,7 @@ function NodeFlavor({
               </span>
               <select
                 className={styles.plainInput}
-                value={typeof raw === 'string' ? raw : ''}
+                value={shown}
                 onChange={e =>
                   updateConfig({ [field.key]: e.target.value || undefined })
                 }
@@ -1141,14 +1154,15 @@ function NodeFlavor({
                   </option>
                 ))}
               </select>
-              {chosen?.hint && (
+              {explained && (
                 <span
                   className={styles.fieldHint}
                   data-testid={`${testId}-field-${field.key}-explained`}
                 >
-                  {chosen.hint}
+                  {explained}
                 </span>
               )}
+              {note}
             </label>
           );
         }
@@ -1215,6 +1229,7 @@ function NodeFlavor({
               }}
               data-testid={`${testId}-field-${field.key}`}
             />
+            {note}
           </label>
         );
       })}

@@ -307,11 +307,16 @@ function codingError(t: TFunction, coding: ThinkingCoding): string {
     : fallback;
 }
 
-/** Whose login a CLI's usage is billed to: the person's own, never ours. */
+/**
+ * Who a CLI's usage is billed to: the person's own sign-in or API key, never
+ * us. OpenCode runs only its free models, so no one is billed.
+ */
 function billedTo(t: TFunction, agent?: string): string {
   if (agent === 'claude-code')
     return t('conversation.activity.coding.billedClaude');
-  if (agent === 'codex') return t('conversation.activity.coding.billedChatGpt');
+  if (agent === 'codex') return t('conversation.activity.coding.billedCodex');
+  if (agent === 'opencode')
+    return t('conversation.activity.coding.billedOpenCode');
   return t('conversation.activity.coding.billedOwn');
 }
 
