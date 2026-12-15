@@ -32,7 +32,7 @@ export const CODING_LEVELS = [
   {
     value: 'edit_and_run',
     label: 'Edit files and run commands',
-    hint: 'It edits files and runs commands, such as tests, in the folder.',
+    hint: 'It edits files and runs commands, such as tests. Commands can change files only in the folder and connect only to package registries and GitHub.',
   },
 ];
 
