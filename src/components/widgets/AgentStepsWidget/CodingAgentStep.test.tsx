@@ -340,7 +340,7 @@ describe('the Coding agent step', () => {
     const CODEX_HINTS = [
       [
         'Read only',
-        "It reads files, in the folder and elsewhere on this Mac, and answers. Nothing is changed: its commands can't change files, connect anywhere or read saved credentials.",
+        "It reads files in the folder and elsewhere on this Mac, except personal and credential folders, and answers. Nothing is changed: its commands can't change files or connect anywhere.",
       ],
       [
         'Edit files',
