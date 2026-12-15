@@ -334,7 +334,7 @@ describe('the Coding agent step', () => {
       ['Edit files', 'It reads and edits files. It runs no commands.'],
       [
         'Edit files and run commands',
-        'It edits files and runs commands, such as tests. Commands can change files only in the folder and connect only to package registries and GitHub.',
+        "It edits files and runs commands, such as tests. Commands can change files only in the folder and connect only to package registries and GitHub. Commands can also read what other programs on this Mac were started with, which can include a local MCP server's secrets or an API key you set for Claude Code.",
       ],
     ];
     const CODEX_HINTS = [
@@ -348,7 +348,7 @@ describe('the Coding agent step', () => {
       ],
       [
         'Edit files and run commands',
-        'It edits files and runs commands, such as tests. Commands can change files only in the folder (not its .git folder) and connect only to package registries and GitHub.',
+        "It edits files and runs commands, such as tests. Commands can change files only in the folder (not its .git folder) and connect only to package registries and GitHub. Commands can also read what other programs on this Mac were started with, which can include a local MCP server's secrets or an API key you set for Codex.",
       ],
     ];
     const OPENCODE_HINTS = [
