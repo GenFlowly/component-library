@@ -1,5 +1,5 @@
 import React from 'react';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import TextContainerCore, { REHYPE_PLUGINS } from './TextContainerCore';
 
@@ -39,5 +39,27 @@ describe('TextContainerCore with untrusted text', () => {
     expect(props.skipHtml).not.toBe(false);
     expect(props.allowElement).toBeUndefined();
     expect(props.allowedElements).toBeUndefined();
+  });
+
+  test('an image is a link and is never loaded', () => {
+    render(<TextContainerCore content="x" data-testid="card" />);
+    const Img = mockMarkdownProps[mockMarkdownProps.length - 1].components.img;
+    const { container } = render(
+      <>
+        <Img src="https://example.com/p.png?data=secret" alt="Chart" />
+        <Img src="https://x.test/a.png?k=1" alt="" />
+      </>
+    );
+    expect(container.querySelector('img')).toBeNull();
+    const chart = screen.getByRole('link', { name: 'Chart' });
+    expect(chart).toHaveAttribute(
+      'href',
+      'https://example.com/p.png?data=secret'
+    );
+    expect(chart).toHaveAttribute('target', '_blank');
+    expect(screen.getByRole('link', { name: 'x.test/a.png' })).toHaveAttribute(
+      'href',
+      'https://x.test/a.png?k=1'
+    );
   });
 });

@@ -72,6 +72,28 @@ export const MarkdownLink = ({ node, children, ...props }: any) => (
   </a>
 );
 
+/** Where an image with no alt text is: its host and path, without the query. */
+export const imageLinkText = (src: string): string => {
+  try {
+    const url = new URL(src);
+    return url.host + url.pathname;
+  } catch {
+    return src;
+  }
+};
+
+/**
+ * An image in rendered markdown is never loaded: fetching it would tell its
+ * host that the text was opened, and its address can carry what the model
+ * read. It shows as a link instead.
+ */
+export const MarkdownImage = ({ node, src, alt }: any) =>
+  src ? (
+    <MarkdownLink href={src}>{alt || imageLinkText(src)}</MarkdownLink>
+  ) : (
+    <>{alt}</>
+  );
+
 const isElement = (node: any, tagName?: string): boolean =>
   node?.type === 'element' && (!tagName || node.tagName === tagName);
 
@@ -366,6 +388,7 @@ export const REHYPE_PLUGINS = [rehypeTableMeta, rehypeKatex, rehypeHighlight];
 const MARKDOWN_COMPONENTS = {
   pre: PreBlock,
   a: MarkdownLink,
+  img: MarkdownImage,
   table: MarkdownTable,
 };
 
