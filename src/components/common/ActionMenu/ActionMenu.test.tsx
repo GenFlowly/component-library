@@ -115,6 +115,29 @@ describe('ActionMenu', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  test('the first item takes focus only once the menu is placed and visible', () => {
+    // A browser won't focus an item while its menu is visibility: hidden.
+    const original = HTMLElement.prototype.focus;
+    const menuVisibility: string[] = [];
+    const focus = jest
+      .spyOn(HTMLElement.prototype, 'focus')
+      .mockImplementation(function (this: HTMLElement, options) {
+        if (this.getAttribute('role') === 'menuitem') {
+          menuVisibility.push(
+            this.closest<HTMLElement>('[role="menu"]')?.style.visibility ?? ''
+          );
+        }
+        original.call(this, options);
+      });
+    renderMenu();
+    fireEvent.click(screen.getByTestId('kebab'));
+
+    expect(menuVisibility.length).toBeGreaterThan(0);
+    expect(menuVisibility).not.toContain('hidden');
+    expect(screen.getByTestId('move')).toHaveFocus();
+    focus.mockRestore();
+  });
+
   test('opens above the button when there is no room below', () => {
     layout({
       button: { top: 700, bottom: 720, left: 200, right: 220 },

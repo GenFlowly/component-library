@@ -90,8 +90,14 @@ export default function ActionMenu({
       top: fitsBelow || above < EDGE_MARGIN ? below : above,
       left,
     });
-    itemRefs.current[0]?.focus({ preventScroll: true });
   }, [isOpen]);
+
+  // Only a placed menu is visible, and a hidden item can't take focus.
+  useLayoutEffect(() => {
+    if (isOpen && position) {
+      itemRefs.current[0]?.focus({ preventScroll: true });
+    }
+  }, [isOpen, position]);
 
   useEffect(() => {
     if (!isOpen) return;
