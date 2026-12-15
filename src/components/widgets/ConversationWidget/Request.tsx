@@ -119,6 +119,8 @@ function Request({
     conversationBlockList.length > 0 &&
     conversationBlockList[conversationBlockList.length - 1]
       .conversationBlockId === blockId;
+  // A paused run's request takes the composer's place in the last block
+  const isAsking = isLastBlock && runRequestsWaiting.length > 0;
 
   const editorWrapperRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -133,18 +135,30 @@ function Request({
     const wrapper = editorWrapperRef.current;
     if (!isNarrow || !isEditorView || !isFollowUpBlock) return;
     if (!container || !wrapper) return;
+    // Written on the next frame: the block's new height moves the layout
+    // the wrapper sits in, and writing it inside the observer's callback
+    // made the browser report a ResizeObserver loop
+    let frame: number | null = null;
     const observer = new ResizeObserver(() => {
-      container.style.setProperty(
-        '--editor-live-height',
-        `${wrapper.offsetHeight}px`
-      );
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        const height = `${wrapper.offsetHeight}px`;
+        if (
+          container.style.getPropertyValue('--editor-live-height') !== height
+        ) {
+          container.style.setProperty('--editor-live-height', height);
+        }
+      });
     });
     observer.observe(wrapper);
     return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
       observer.disconnect();
       container.style.removeProperty('--editor-live-height');
     };
-  }, [isNarrow, isEditorView, isFollowUpBlock]);
+    // isAsking: the request and the composer are different wrappers
+  }, [isNarrow, isEditorView, isFollowUpBlock, isAsking]);
 
   // 📱 iOS Safari force-scrolls the page on focus when it thinks the
   // keyboard will cover the caret — before our CSS has moved the editor up
@@ -192,7 +206,7 @@ function Request({
       window.visualViewport?.removeEventListener('scroll', handleScroll);
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [isEditorView]);
+  }, [isEditorView, isAsking]);
 
   // ✅ Local draft state to prevent global re-renders on typing
   const [draftPrompt, setDraftPrompt] = React.useState(
@@ -739,8 +753,24 @@ function Request({
   // or the run is stopped; then the composer comes back.
   const pending = isLastBlock ? runRequestsWaiting[0] : undefined;
   if (pending) {
+    const dock = (
+      <RunRequestDock
+        // Two models' runs can wait on the same step and round: the key
+        // names the message too, so each request gets a fresh dock.
+        key={`${pending.messageId}:${pending.request.request_id ?? ''}`}
+        request={pending.request}
+        source={pending.source}
+        canAnswer={pending.canAnswer}
+        answererName={pending.answererName}
+        onAnswer={answer => answerRunRequest(pending.messageId, answer)}
+        onStop={stopRun ? () => stopRun(pending.messageId) : undefined}
+      />
+    );
+    // 📱 Docked like the phone editor: anchored to the bottom, riding the
+    // keyboard, and the block reserves its measured height
     return (
       <div
+        ref={isNarrow ? narrowContainerRef : undefined}
         className={
           isNarrow
             ? `${styles.container} ${styles.followUp}`
@@ -750,17 +780,13 @@ function Request({
         data-composer-state="request"
         data-composer-sticky={isFollowUpBlock}
       >
-        <RunRequestDock
-          // Two models' runs can wait on the same step and round: the key
-          // names the message too, so each request gets a fresh dock.
-          key={`${pending.messageId}:${pending.request.request_id ?? ''}`}
-          request={pending.request}
-          source={pending.source}
-          canAnswer={pending.canAnswer}
-          answererName={pending.answererName}
-          onAnswer={answer => answerRunRequest(pending.messageId, answer)}
-          onStop={stopRun ? () => stopRun(pending.messageId) : undefined}
-        />
+        {isNarrow ? (
+          <div className={styles.editorWrapper} ref={editorWrapperRef}>
+            {dock}
+          </div>
+        ) : (
+          dock
+        )}
       </div>
     );
   }

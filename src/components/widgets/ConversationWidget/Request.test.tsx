@@ -1302,7 +1302,14 @@ describe('Request Widget Component', () => {
       });
     });
 
-    test('reserves the height its text grows it to, without scrolling the conversation while typing', () => {
+    // The height is written on the frame after the observer fires
+    const resizeSettles = (resized: () => void) =>
+      act(async () => {
+        resized();
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      });
+
+    test('reserves the height its text grows it to, without scrolling the conversation while typing', async () => {
       let resized = () => {};
       const OriginalResizeObserver = window.ResizeObserver;
       window.ResizeObserver = class {
@@ -1323,14 +1330,14 @@ describe('Request Widget Component', () => {
         const editor = container.firstElementChild as HTMLElement;
         Object.defineProperty(editor, 'offsetHeight', { value: 480 });
 
-        act(() => resized());
+        await resizeSettles(resized);
         expect(container.style.getPropertyValue('--editor-live-height')).toBe(
           '480px'
         );
         expect(scroller.scrollTop).toBe(0);
 
         screen.getByTestId('text-editor').focus();
-        act(() => resized());
+        await resizeSettles(resized);
         expect(scroller.scrollTop).toBe(0);
 
         unmount();
@@ -1339,6 +1346,39 @@ describe('Request Widget Component', () => {
         );
       } finally {
         scroller.remove();
+        window.ResizeObserver = OriginalResizeObserver;
+      }
+    });
+
+    test('a request in the composer’s place is docked the same way, and the block reserves its height', async () => {
+      let resized = () => {};
+      const OriginalResizeObserver = window.ResizeObserver;
+      window.ResizeObserver = class {
+        constructor(callback: () => void) {
+          resized = callback;
+        }
+        observe() {}
+        disconnect() {}
+      } as unknown as typeof ResizeObserver;
+      mockRunRequests.waiting = [
+        { messageId: 'msg-1', request: approvalRequest, canAnswer: true },
+      ];
+
+      try {
+        render(<Request blockId="block-2" />);
+        const container = screen.getByTestId('request-widget-container');
+        expect(container).toHaveAttribute('data-composer-state', 'request');
+        const wrapper = container.firstElementChild as HTMLElement;
+        expect(wrapper).toHaveClass('editorWrapper');
+        expect(wrapper).toContainElement(screen.getByTestId('run-request'));
+        Object.defineProperty(wrapper, 'offsetHeight', { value: 140 });
+
+        await resizeSettles(resized);
+        expect(container.style.getPropertyValue('--editor-live-height')).toBe(
+          '140px'
+        );
+      } finally {
+        mockRunRequests.waiting = [];
         window.ResizeObserver = OriginalResizeObserver;
       }
     });
