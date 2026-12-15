@@ -46,7 +46,7 @@ export const CODING_LEVELS = [
  * files, which has no commands, it edits without reading first.
  */
 const CODEX_LEVEL_HINTS: Record<string, string> = {
-  read: "It reads files in the folder and elsewhere on this Mac, except personal and credential folders, and answers. Nothing is changed: its commands can't change files or connect anywhere.",
+  read: "It reads files in the folder and elsewhere on this Mac, except personal and credential folders, and answers. Nothing is changed: its commands can't change files or connect anywhere. Commands can also read what other programs on this Mac were started with, which can include a local MCP server's secrets or an API key you set for Codex.",
   edit: "It edits files in the folder with patches. It runs no commands, so it can't read or test files first.",
   edit_and_run:
     "It edits files and runs commands, such as tests. Commands can change files only in the folder (not its .git folder) and connect only to package registries and GitHub. Commands can also read what other programs on this Mac were started with, which can include a local MCP server's secrets or an API key you set for Codex.",
