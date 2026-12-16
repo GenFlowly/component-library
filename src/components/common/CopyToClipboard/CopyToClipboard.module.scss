@@ -43,7 +43,7 @@
   // Color variants
   &.primary {
     color: $color-text-on-primary;
-    background-color: $color-primary;
+    background-color: $color-primary-fill;
 
     &:hover:not(:disabled) {
       background-color: $color-primary-hover;

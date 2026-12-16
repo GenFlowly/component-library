@@ -42,7 +42,7 @@
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  background-color: $color-primary;
+  background-color: $color-primary-fill;
   font-size: 0.6875rem;
   font-weight: 700;
   color: $color-text-on-primary;
@@ -50,6 +50,7 @@
 
 .markB {
   background-color: $color-accent-violet;
+  color: $color-text-inverse;
 }
 
 .headTitle {

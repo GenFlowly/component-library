@@ -446,7 +446,7 @@
   // Matches PillButton's primary treatment: on dark, $color-background sits
   // almost on top of the card's own background, so the pill needs a branded
   // fill (not the card surface) to read as a button rather than a smudge.
-  background: $color-primary;
+  background: $color-primary-fill;
   color: $color-text-on-primary;
   border: none;
   border-radius: 999px;

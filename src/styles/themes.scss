@@ -1,10 +1,11 @@
 :root {
-  // Colour palette: 30 tokens, each with a light value here and a dark value
+  // Colour palette: 37 tokens, each with a light value here and a dark value
   // in [data-theme='dark']. Same names and values as the Figma "Color"
   // variables (color-palette file), which are the source of truth.
 
   // Primary
-  --color-primary: #006be8;
+  --color-primary: #0067e1;
+  --color-primary-fill: #0067e1;
   --color-primary-hover: #1674e1;
   --color-primary-pressed: #005bc5;
   --color-primary-subtle: #e6f3ff;
@@ -29,7 +30,7 @@
 
   // Text
   --color-text-primary: #2c2c2c;
-  --color-text-muted: #6b6b6b;
+  --color-text-muted: #696969;
   --color-text-disabled: #454545;
   --color-text-on-primary: #ffffff;
   --color-text-inverse: #ffffff;
@@ -59,7 +60,7 @@
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-  --shadow-focus: 0 0 6px rgba(0, 107, 232, 0.4);
+  --shadow-focus: 0 0 6px rgba(0, 103, 225, 0.4);
 
   // Spacing
   --spacing-xs: 0.25rem;
@@ -128,8 +129,9 @@
 
 // Dark Theme
 [data-theme='dark'] {
-  --color-primary: #0a84ff;
-  --color-primary-hover: #0070e0;
+  --color-primary: #3e95ff;
+  --color-primary-fill: #0073e3;
+  --color-primary-hover: #0060c2;
   --color-primary-pressed: #005a9e;
   --color-primary-subtle: #1c2a3a;
 
@@ -149,7 +151,7 @@
   --color-surface-inverse: #e5e5e7;
 
   --color-text-primary: #ffffff;
-  --color-text-muted: #9ca3af;
+  --color-text-muted: #9fa6b2;
   --color-text-disabled: #636366;
   --color-text-on-primary: #ffffff;
   --color-text-inverse: #1c1c1e;
@@ -161,7 +163,7 @@
   --color-overlay-strong: rgba(255, 255, 255, 0.25);
 
   --color-accent-amber: #c47a10;
-  --color-accent-violet: #a04ed8;
+  --color-accent-violet: #b160eb;
   --color-accent-green: #22a040;
   --color-accent-teal: #2a9ac4;
   --color-accent-rose: #ff6b9d;
@@ -175,11 +177,12 @@
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
-  --shadow-focus: 0 0 6px rgba(10, 132, 255, 0.6);
+  --shadow-focus: 0 0 6px rgba(62, 149, 255, 0.6);
 }
 
 // SCSS aliases of the colour tokens
 $color-primary: var(--color-primary);
+$color-primary-fill: var(--color-primary-fill);
 $color-primary-hover: var(--color-primary-hover);
 $color-primary-pressed: var(--color-primary-pressed);
 $color-primary-subtle: var(--color-primary-subtle);
