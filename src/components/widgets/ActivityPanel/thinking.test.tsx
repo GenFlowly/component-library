@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
@@ -865,5 +867,22 @@ describe('a step that waited for the person', () => {
       ['Confirm with a person', 'done', 2],
       ['Agent', 'done', 1],
     ]);
+  });
+});
+
+describe('the panel inside the response article', () => {
+  // UA-266: the article's turn typography sizes every paragraph at 1em of the
+  // panel's 14px; the panel's reading text and muted lines keep their own
+  test('keeps its reading text at 17px and its muted lines at 13px', () => {
+    const read = (file: string) =>
+      fs.readFileSync(path.join(__dirname, file), 'utf8');
+    const turn = read('../../common/TextContainer/TextContainer.module.scss');
+    const panel = read('Thinking.module.scss');
+    // Two classes and an element: three classes outrank it
+    expect(turn).toMatch(/\.article\.turn \{[^}]*\bp \{\s+font-size: 1em;/);
+    expect(panel).toMatch(/\n\.prose \{[^}]*font-size: 17px;/);
+    expect(panel).toMatch(/\n\.prose\.prose\.prose \{\s+font-size: 17px;\s+\}/);
+    expect(panel).toMatch(/\n\.muted \{[^}]*font-size: 13px;/);
+    expect(panel).toMatch(/\n\.muted\.muted\.muted \{\s+font-size: 13px;\s+\}/);
   });
 });

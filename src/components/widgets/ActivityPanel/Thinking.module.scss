@@ -315,6 +315,17 @@ $text-secondary: color-mix(in srgb, #{$color-text-primary} 78%, transparent);
   color: $color-text-muted;
 }
 
+// The panel renders inside the response's article, whose turn typography
+// (.article.turn p: two classes and an element) sizes every paragraph at 1em
+// of the panel's 14px. Tripling the class outranks it without !important.
+.prose.prose.prose {
+  font-size: 17px;
+}
+
+.muted.muted.muted {
+  font-size: 13px;
+}
+
 .link {
   align-self: flex-start;
   padding: 0;
