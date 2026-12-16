@@ -206,3 +206,11 @@ $text-secondary: color-mix(in srgb, #{$color-text-primary} 78%, transparent);
   color: $color-text-primary;
   overflow-wrap: anywhere;
 }
+
+// The card renders inside the response's article, whose turn typography
+// (.article.turn p: two classes and an element) sizes every paragraph at 1em
+// of the panel's 14px. Tripling the class outranks it without !important.
+.query.query.query,
+.pairText.pairText.pairText {
+  font-size: 16px;
+}

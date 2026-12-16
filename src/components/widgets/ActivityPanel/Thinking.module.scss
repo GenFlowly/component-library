@@ -318,7 +318,9 @@ $text-secondary: color-mix(in srgb, #{$color-text-primary} 78%, transparent);
 // The panel renders inside the response's article, whose turn typography
 // (.article.turn p: two classes and an element) sizes every paragraph at 1em
 // of the panel's 14px. Tripling the class outranks it without !important.
-.prose.prose.prose {
+.prose.prose.prose,
+.quote.quote.quote,
+.fieldValue.fieldValue.fieldValue {
   font-size: 17px;
 }
 

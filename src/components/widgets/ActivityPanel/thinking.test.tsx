@@ -872,17 +872,33 @@ describe('a step that waited for the person', () => {
 
 describe('the panel inside the response article', () => {
   // UA-266: the article's turn typography sizes every paragraph at 1em of the
-  // panel's 14px; the panel's reading text and muted lines keep their own
-  test('keeps its reading text at 17px and its muted lines at 13px', () => {
+  // panel's 14px; the panel's paragraphs keep their own sizes
+  test('keeps every paragraph style at its own size', () => {
     const read = (file: string) =>
       fs.readFileSync(path.join(__dirname, file), 'utf8');
     const turn = read('../../common/TextContainer/TextContainer.module.scss');
-    const panel = read('Thinking.module.scss');
     // Two classes and an element: three classes outrank it
     expect(turn).toMatch(/\.article\.turn \{[^}]*\bp \{\s+font-size: 1em;/);
-    expect(panel).toMatch(/\n\.prose \{[^}]*font-size: 17px;/);
-    expect(panel).toMatch(/\n\.prose\.prose\.prose \{\s+font-size: 17px;\s+\}/);
-    expect(panel).toMatch(/\n\.muted \{[^}]*font-size: 13px;/);
-    expect(panel).toMatch(/\n\.muted\.muted\.muted \{\s+font-size: 13px;\s+\}/);
+    const guarded: [string, string, number][] = [
+      ['Thinking.module.scss', 'prose', 17],
+      ['Thinking.module.scss', 'quote', 17],
+      ['Thinking.module.scss', 'fieldValue', 17],
+      ['Thinking.module.scss', 'muted', 13],
+      ['ToolCard.module.scss', 'query', 16],
+      ['ToolCard.module.scss', 'pairText', 16],
+    ];
+    for (const [file, name, size] of guarded) {
+      const scss = read(file);
+      const tripled = `\\.${name}\\.${name}\\.${name}`;
+      const other = '\\.\\w+\\.\\w+\\.\\w+';
+      expect(scss).toMatch(
+        new RegExp(`\\n\\.${name} \\{[^}]*font-size: ${size}px;`)
+      );
+      expect(scss).toMatch(
+        new RegExp(
+          `\\n(?:${other},\\n)*${tripled}(?:,\\n${other})* \\{\\s+font-size: ${size}px;\\s+\\}`
+        )
+      );
+    }
   });
 });
