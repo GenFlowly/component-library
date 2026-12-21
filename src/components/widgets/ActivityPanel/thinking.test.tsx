@@ -902,3 +902,49 @@ describe('the panel inside the response article', () => {
     }
   });
 });
+
+describe('the reader find bar', () => {
+  const themes = fs.readFileSync(
+    path.join(__dirname, '../../../styles/themes.scss'),
+    'utf8'
+  );
+  const [light, dark] = themes.split("\n[data-theme='dark'] {");
+  const token = (block: string, name: string) => {
+    const value = block.match(new RegExp(`--${name}: (#[0-9a-f]{6});`))?.[1];
+    if (!value) throw new Error(`--${name} is missing`);
+    return value;
+  };
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map(i => {
+      const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a: string, b: string) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  test('draws the current match in its own colours', () => {
+    const scss = fs.readFileSync(
+      path.join(__dirname, 'StepReader.module.scss'),
+      'utf8'
+    );
+    expect(scss).toMatch(
+      /\.markCurrent \{[^}]*background-color: \$color-find-match;[^}]*color: \$color-text-inverse;/
+    );
+  });
+
+  test.each([
+    ['light', light],
+    ['dark', dark],
+  ])('the current match reads at 4.5:1 or more in %s', (_theme, block) => {
+    expect(
+      contrast(
+        token(block, 'color-find-match'),
+        token(block, 'color-text-inverse')
+      )
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+});

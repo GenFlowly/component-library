@@ -1,5 +1,5 @@
 :root {
-  // Colour palette: 37 tokens, each with a light value here and a dark value
+  // Colour palette: 38 tokens, each with a light value here and a dark value
   // in [data-theme='dark']. Same names and values as the Figma "Color"
   // variables (color-palette file), which are the source of truth.
 
@@ -47,6 +47,8 @@
   --color-accent-violet: #8a3fc4;
   --color-accent-green: #1d8a3a;
   --color-accent-teal: #1a7fa8;
+  // The current find match: white text on it reads at 4.76:1
+  --color-find-match: #a86209;
   // Thinking-panel tool lanes (subagent, files, documents, to-dos, similarity)
   --color-accent-rose: #c2185b;
   --color-accent-indigo: #3f51b5;
@@ -166,6 +168,8 @@
   --color-accent-violet: #b160eb;
   --color-accent-green: #22a040;
   --color-accent-teal: #2a9ac4;
+  // The current find match: the inverse text on it reads at 4.97:1
+  --color-find-match: #c47a10;
   --color-accent-rose: #ff6b9d;
   --color-accent-indigo: #7b8cff;
   --color-accent-orange: #ff8a3d;
@@ -215,6 +219,7 @@ $color-overlay-pressed: var(--color-overlay-pressed);
 $color-overlay-strong: var(--color-overlay-strong);
 
 $color-accent-amber: var(--color-accent-amber);
+$color-find-match: var(--color-find-match);
 $color-accent-violet: var(--color-accent-violet);
 $color-accent-green: var(--color-accent-green);
 $color-accent-teal: var(--color-accent-teal);
