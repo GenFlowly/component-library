@@ -11,8 +11,9 @@ const meta: Meta<typeof Toast> = {
 export default meta;
 type Story = StoryObj<typeof Toast>;
 
-// Toast auto-dismisses via internal timers (default 3s + 300ms exit animation),
-// so every story keeps its own list state and lets the user re-add toasts.
+// Toast asks to be removed after its timer (default 3s + 300ms exit animation)
+// or, when sticky, after a click, so every story keeps its own list state and
+// lets the user re-add toasts.
 function ToastDemo({
   makeToast,
   buttonLabel,
@@ -99,4 +100,35 @@ export const Stacked: Story = {
       </>
     );
   },
+};
+
+export const WithActions: Story = {
+  render: () => (
+    <ToastDemo
+      buttonLabel="Show update toast"
+      makeToast={n => ({
+        id: `actions-${n}`,
+        message:
+          'Unbiase Code 0.2.0 is available. Faster start-up, and coding jobs pick up where they left off.',
+        sticky: true,
+        actions: [
+          { label: 'Update', onClick: () => undefined, primary: true },
+          { label: 'Not now', onClick: () => undefined },
+        ],
+      })}
+    />
+  ),
+};
+
+export const StickyWithClose: Story = {
+  render: () => (
+    <ToastDemo
+      buttonLabel="Show sticky toast"
+      makeToast={n => ({
+        id: `sticky-${n}`,
+        message: 'Downloading Unbiase Code 0.2.0…',
+        sticky: true,
+      })}
+    />
+  ),
 };

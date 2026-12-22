@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 import { Toast } from './Toast';
 import '@testing-library/jest-dom';
 
@@ -88,6 +88,131 @@ describe('Toast Component', () => {
     });
 
     expect(mockOnRemove).toHaveBeenCalledTimes(1);
+  });
+
+  test('the old shape renders the bare message, with no buttons', () => {
+    render(
+      <Toast
+        toast={defaultToast}
+        onRemove={mockOnRemove}
+        data-testid="test-toast"
+      />
+    );
+
+    const toast = screen.getByTestId('test-toast');
+    expect(toast.firstChild).toEqual(document.createTextNode('Test Message'));
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  describe('with actions', () => {
+    const onUpdate = jest.fn();
+    const onLater = jest.fn();
+    const actionToast = {
+      id: 'toast-3',
+      message: 'Version 2 is available.',
+      sticky: true,
+      actions: [
+        { label: 'Update', onClick: onUpdate, primary: true },
+        { label: 'Not now', onClick: onLater },
+      ],
+    };
+
+    test('renders each action as a named button, and a named close button', () => {
+      render(<Toast toast={actionToast} onRemove={mockOnRemove} />);
+
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Version 2 is available.'
+      );
+      expect(screen.getByRole('button', { name: 'Update' })).toHaveAttribute(
+        'type',
+        'button'
+      );
+      expect(
+        screen.getByRole('button', { name: 'Not now' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    });
+
+    test('an action runs its onClick, then removes the toast', () => {
+      const calls: string[] = [];
+      onUpdate.mockImplementation(() => calls.push('onClick'));
+      const onRemove = jest.fn(() => calls.push('onRemove'));
+      render(<Toast toast={actionToast} onRemove={onRemove} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Update' }));
+
+      expect(calls).toEqual(['onClick', 'onRemove']);
+      expect(onRemove).toHaveBeenCalledWith('toast-3');
+      expect(onLater).not.toHaveBeenCalled();
+    });
+
+    test('a sticky toast never removes itself', () => {
+      render(<Toast toast={actionToast} onRemove={mockOnRemove} />);
+
+      act(() => {
+        jest.advanceTimersByTime(60 * 60 * 1000);
+      });
+
+      expect(mockOnRemove).not.toHaveBeenCalled();
+      expect(screen.getByRole('status')).toBeInTheDocument();
+    });
+
+    test('a sticky toast ignores a duration', () => {
+      render(
+        <Toast
+          toast={{ ...actionToast, duration: 1000 }}
+          onRemove={mockOnRemove}
+        />
+      );
+
+      act(() => {
+        jest.advanceTimersByTime(10000);
+      });
+
+      expect(mockOnRemove).not.toHaveBeenCalled();
+    });
+
+    test('the close button removes the toast without running an action', () => {
+      render(<Toast toast={actionToast} onRemove={mockOnRemove} />);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect(mockOnRemove).toHaveBeenCalledWith('toast-3');
+      expect(onUpdate).not.toHaveBeenCalled();
+      expect(onLater).not.toHaveBeenCalled();
+    });
+
+    test('a sticky toast without actions has only the close button', () => {
+      render(
+        <Toast
+          toast={{ id: 'toast-4', message: 'Downloading…', sticky: true }}
+          onRemove={mockOnRemove}
+        />
+      );
+
+      expect(screen.getAllByRole('button')).toHaveLength(1);
+      expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    });
+
+    test('a toast with actions but not sticky still times out, with no close button', () => {
+      render(
+        <Toast
+          toast={{ ...actionToast, sticky: false, duration: 1000 }}
+          onRemove={mockOnRemove}
+        />
+      );
+
+      expect(
+        screen.queryByRole('button', { name: 'Close' })
+      ).not.toBeInTheDocument();
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      act(() => {
+        jest.advanceTimersByTime(300);
+      });
+      expect(mockOnRemove).toHaveBeenCalledWith('toast-3');
+    });
   });
 
   test('cleans up timers on unmount', () => {

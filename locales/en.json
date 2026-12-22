@@ -193,6 +193,9 @@
     },
     "vendorModelSelect": {
       "noModelsAvailable": "No models available"
+    },
+    "toast": {
+      "close": "Close"
     }
   },
   "conversation": {

@@ -35,6 +35,68 @@
   // For now, reusing generic tooltip style as requested
 }
 
+// With buttons, the message and its close button share the first row and the
+// buttons get a row of their own under them, at every width the toast takes
+.actionable {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  row-gap: 0.625rem;
+}
+
+.message {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+}
+
+.actions {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+// The close button and the secondary pill are coloured for page surfaces; on
+// the inverse toast they take its text colour instead
+.toast .close {
+  margin: -0.125rem -0.375rem -0.125rem 0;
+  color: $color-text-inverse;
+  opacity: 0.75;
+
+  &:hover:not(:disabled) {
+    color: $color-text-inverse;
+    opacity: 1;
+    background-color: color-mix(
+      in srgb,
+      #{$color-text-inverse} 14%,
+      transparent
+    );
+  }
+}
+
+.toast .quietAction {
+  color: $color-text-inverse;
+  border-color: color-mix(in srgb, #{$color-text-inverse} 45%, transparent);
+
+  &:hover:not(:disabled) {
+    background-color: color-mix(
+      in srgb,
+      #{$color-text-inverse} 12%,
+      transparent
+    );
+    border-color: $color-text-inverse;
+  }
+
+  &:active:not(:disabled) {
+    background-color: color-mix(
+      in srgb,
+      #{$color-text-inverse} 20%,
+      transparent
+    );
+    box-shadow: none;
+  }
+}
+
 @keyframes slideIn {
   to {
     opacity: 1;
