@@ -194,6 +194,21 @@ describe('AgentSteps', () => {
     ).toHaveLength(3);
   });
 
+  test('one round and one core memory read in the singular', () => {
+    const graph = { ...agent(), maxIterations: 1 };
+    graph.nodes[0] = {
+      ...graph.nodes[0],
+      config: '{"max_memories":1,"recall_top_k":10}',
+    };
+    render(<AgentSteps graph={graph} onChange={jest.fn()} />);
+    expect(screen.getByTestId('agent-steps-summary-mem')).toHaveTextContent(
+      /^1 core memory · recalls up to 10 related$/
+    );
+    expect(screen.getByTestId('agent-steps-summary-agent')).toHaveTextContent(
+      /^Platform default · 5 tools · 3 helpers · up to 1 round$/
+    );
+  });
+
   test("an LLM step's tools and helpers come from its tool loop when it lists none", () => {
     const graph = agent();
     graph.nodes[1] = { ...graph.nodes[1], config: '{"model":"gpt-5.4-nano"}' };

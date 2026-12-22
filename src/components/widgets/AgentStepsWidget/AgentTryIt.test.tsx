@@ -293,7 +293,7 @@ describe('AgentTryIt', () => {
     fireEvent.click(screen.getByTestId('agent-try-it-more'));
     expect(
       screen.getByTestId('agent-try-it-delete-all-confirm')
-    ).toHaveTextContent('Delete all 1 runs?');
+    ).toHaveTextContent('Delete 1 run?');
     fireEvent.click(screen.getByTestId('agent-try-it-delete-all'));
     expect(onDeleteAll).toHaveBeenCalledTimes(1);
   });
@@ -605,6 +605,154 @@ describe('a run on the Steps view', () => {
     expect(
       screen.getByTestId('agent-steps-run-output-NODREPORT01')
     ).toHaveTextContent('**Short answer:** about 330 m, built 1887–1889.');
+  });
+
+  test('counts of one read in the singular: 1 result, 1 source, 1 branch', () => {
+    const agentRound = (
+      round: number,
+      at: number,
+      end: Record<string, unknown>
+    ) => [
+      {
+        v: 2,
+        at,
+        type: 'step.start',
+        id: `NODAGENT001:${round}`,
+        kind: 'llm',
+        node: 'NODAGENT001',
+        name: 'Agent',
+      },
+      {
+        v: 2,
+        at: at + 100,
+        type: 'step.end',
+        id: `NODAGENT001:${round}`,
+        kind: 'llm',
+        node: 'NODAGENT001',
+        name: 'Agent',
+        duration_ms: 100,
+        round,
+        maxRounds: 10,
+        ...end,
+      },
+    ];
+    const search = (
+      round: number,
+      at: number,
+      call: Record<string, unknown>
+    ) => [
+      ...agentRound(round, at, {
+        outcome: 'tool_calls',
+        tool_calls: [
+          { id: call.id, name: 'search_knowledge_base', args: { query: 'q' } },
+        ],
+      }),
+      {
+        v: 2,
+        at: at + 100,
+        type: 'step.start',
+        id: `NODTOOLS001:${round}`,
+        kind: 'tools',
+        node: 'NODTOOLS001',
+        name: 'Tools',
+      },
+      {
+        v: 2,
+        at: at + 200,
+        type: 'step.end',
+        id: `NODTOOLS001:${round}`,
+        kind: 'tools',
+        node: 'NODTOOLS001',
+        name: 'Tools',
+        duration_ms: 100,
+        calls: [
+          {
+            seq: 1,
+            name: 'search_knowledge_base',
+            args: { query: 'q' },
+            mode: 'run',
+            duration_ms: 100,
+            artifacts: [],
+            error: null,
+            ...call,
+          },
+        ],
+      },
+    ];
+    const events = [
+      {
+        v: 2,
+        at: 0,
+        type: 'turn.start',
+        steps: [{ node: 'NODAGENT001', name: 'Agent', kind: 'llm' }],
+      },
+      ...search(1, 0, {
+        id: 'c1',
+        result_count: 1,
+        sources: [{ index: 1, title: 'Note', url: 'https://example.com/a' }],
+      }),
+      ...search(2, 300, { id: 'c2', result_count: 0, sources: [] }),
+      ...agentRound(3, 600, { outcome: 'answer' }),
+      {
+        v: 2,
+        at: 800,
+        type: 'turn.end',
+        outcome: 'completed',
+        duration_ms: 800,
+        cited: [1],
+      },
+    ] as ActivityEvent[];
+    const { unmount: closeOneSource } = render(
+      <AgentSteps
+        graph={loopAgent()}
+        onChange={jest.fn()}
+        run={{ events, isLive: false, answer: 'One note.' }}
+      />
+    );
+    expect(
+      screen.getByTestId('agent-steps-round-NODAGENT001-1')
+    ).toHaveTextContent(/^1–2 of 10Knowledge2 calls · 1 result$/);
+    expect(
+      screen.getByTestId('agent-steps-round-NODAGENT001-3')
+    ).toHaveTextContent(/1 source, 1 cited$/);
+    expect(screen.getByTestId('agent-steps-run-end')).toHaveTextContent(
+      'Answered · 1 source, 1 cited'
+    );
+    closeOneSource();
+
+    const { unmount: closeCapped } = render(
+      <AgentSteps
+        graph={loopAgent()}
+        onChange={jest.fn()}
+        run={{ events: loopEvents, isLive: false }}
+      />
+    );
+    expect(
+      screen.getByTestId('agent-steps-round-NODAGENT001-1')
+    ).toHaveTextContent('Knowledge2 results');
+    expect(
+      screen.getByTestId('agent-steps-round-NODAGENT001-2')
+    ).toHaveTextContent(/Knowledge · 1 result$/);
+    closeCapped();
+
+    const oneBranch = forEachEvents.filter(
+      e =>
+        !('id' in e && e.id === 'NODANSWER01:2') &&
+        !(e.type === 'step.branch' && e.branch === 2)
+    );
+    render(
+      <AgentSteps
+        graph={comparison()}
+        onChange={jest.fn()}
+        run={{ events: oneBranch, isLive: false }}
+      />
+    );
+    expect(
+      screen.getByTestId('agent-steps-summary-NODFOREACH1')
+    ).toHaveTextContent(/^1 branch$/);
+    expect(screen.getByTestId('agent-steps-run-NODFOREACH1')).toHaveTextContent(
+      '1 of 1'
+    );
   });
 
   test('without a run the steps stay as they were', () => {

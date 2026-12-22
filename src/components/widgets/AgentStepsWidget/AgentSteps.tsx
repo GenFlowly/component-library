@@ -157,6 +157,7 @@ export interface AgentStepsLabels {
   pickList: string;
   useItems: string;
   forEachJoin: string;
+  forEachJoinOne: string;
   forEachJoinList: string;
   /** The switch that adds a For each step's results shuffled, without vendor names. */
   forEachBlindSwitch: string;
@@ -171,10 +172,12 @@ export interface AgentStepsLabels {
   forEachRuns: string;
   forEachAtATime: string;
   forEachItems: string;
+  forEachItemsOne: string;
   forEachLimitsHint: string;
   /** "Needs a key for at least [n] vendors". */
   forEachKeyedVendors: string;
   forEachKeyedVendorsEnd: string;
+  forEachKeyedVendorsEndOne: string;
   forEachKeyedVendorsHint: string;
   /** Human check: the name the person's reply goes under. */
   savesReplyAs: string;
@@ -188,14 +191,23 @@ export interface AgentStepsLabels {
   loopExitType: string;
   loopUpTo: string;
   loopPasses: string;
+  loopPassesOne: string;
   branch: string;
   addBranch: string;
   parallelJoin: string;
-  itemsSummary: string;
+  /** A For each over fixed items: "3 items · 2 steps inside". */
+  items: string;
+  oneItem: string;
+  stepsInside: string;
+  oneStepInside: string;
   listSummary: string;
+  listSummaryOne: string;
   loopRepeatSummary: string;
+  loopRepeatSummaryOne: string;
   loopTrueSummary: string;
+  loopTrueSummaryOne: string;
   loopEmptySummary: string;
+  loopEmptySummaryOne: string;
   addRoute: string;
   newRoutePlaceholder: string;
   defaultRoute: string;
@@ -226,10 +238,13 @@ export interface AgentStepsLabels {
   /** A step that runs on its For each item's model. */
   selectedModel: string;
   rounds: string;
+  oneRound: string;
   memorySummary: string;
+  memorySummaryOne: string;
   humanSummary: string;
   /** An Approval step: the step it shows, its question, and its rounds when it sends back. */
   approvalSummary: string;
+  approvalSummaryOne: string;
   approvalSummaryNoRounds: string;
   approvalSummaryNoShow: string;
   /** How many of an LLM step's tools ask the person before each call. */
@@ -254,8 +269,11 @@ export interface AgentStepsLabels {
   desktopOnlyNote: string;
   toolsStepSummary: string;
   parallelSummary: string;
+  parallelSummaryOne: string;
   forEachSummary: string;
+  forEachSummaryOne: string;
   loopSummary: string;
+  loopSummaryOne: string;
   unknownType: string;
   runRunning: string;
   /** A step the run is paused in, waiting for the person's answer. */
@@ -266,6 +284,7 @@ export interface AgentStepsLabels {
   runBranches: string;
   runBranchesRunning: string;
   runBranchesSummary: string;
+  runBranchesSummaryOne: string;
   runRouted: string;
   /** A Route step's run: the path it took. */
   runTookPath: string;
@@ -278,6 +297,7 @@ export interface AgentStepsLabels {
   runNotTaken: string;
   runAnswered: string;
   runAnsweredSources: string;
+  runAnsweredOneSource: string;
   runWaiting: string;
   runWaitingAnswer: string;
   runRound: string;
@@ -285,11 +305,12 @@ export interface AgentStepsLabels {
   runKind: Record<RoundSpan['kind'], string>;
   runWrapUp: string;
   runLastRound: string;
-  runCalls: string;
   runCallCount: string;
   runOneCall: string;
   runResults: string;
+  runOneResult: string;
   runAnswerSources: string;
+  runAnswerOneSource: string;
   runAnswerNoSources: string;
   runBetterQuery: string;
   runHitCap: string;
@@ -328,6 +349,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   pickList: 'Pick a list…',
   useItems: 'Use a fixed list instead',
   forEachJoin: 'When all {count} finish, their results become',
+  forEachJoinOne: 'When it finishes, its result becomes',
   forEachJoinList: 'When every item finishes, the results become',
   forEachBlindSwitch: 'Remove AI Vendor and Model attribution from responses',
   forEachBlindName: 'Name of the responses without attribution',
@@ -339,10 +361,12 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   forEachRuns: 'Runs',
   forEachAtATime: 'at a time, up to',
   forEachItems: 'items',
+  forEachItemsOne: 'item',
   forEachLimitsHint:
     'How many items run side by side, from 1 to 10 (5 when empty), and the most items the list may have, from 1 to 100 (20 when empty). A longer list stops the run.',
   forEachKeyedVendors: 'Needs a key for at least',
   forEachKeyedVendorsEnd: 'vendors',
+  forEachKeyedVendorsEndOne: 'vendor',
   forEachKeyedVendorsHint:
     'Items whose vendor has no key in the account are left out. With fewer left than this, from 1 to 10, the run stops before any call. Empty: every item runs.',
   savesReplyAs: 'Saves the reply as',
@@ -353,14 +377,22 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   loopExitType: 'How the value is checked',
   loopUpTo: 'up to',
   loopPasses: 'passes',
+  loopPassesOne: 'pass',
   branch: 'Branch {n}',
   addBranch: '+ Add a branch',
   parallelJoin: 'When every branch finishes, these are ready:',
-  itemsSummary: '{count} items · {steps} steps inside',
+  items: '{count} items',
+  oneItem: '1 item',
+  stepsInside: '{count} steps inside',
+  oneStepInside: '1 step inside',
   listSummary: 'Once per item of {list} · {steps} steps inside',
+  listSummaryOne: 'Once per item of {list} · 1 step inside',
   loopRepeatSummary: 'Until {key} is {value} · up to {count} passes',
+  loopRepeatSummaryOne: 'Until {key} is {value} · up to 1 pass',
   loopTrueSummary: 'Until {key} is true · up to {count} passes',
+  loopTrueSummaryOne: 'Until {key} is true · up to 1 pass',
   loopEmptySummary: 'Until {key} is empty · up to {count} passes',
+  loopEmptySummaryOne: 'Until {key} is empty · up to 1 pass',
   addRoute: 'Add a route',
   newRoutePlaceholder: 'Route name',
   defaultRoute: 'Default',
@@ -394,9 +426,12 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   formattedResponse: 'Formatted Response',
   selectedModel: 'Selected Model',
   rounds: 'up to {count} rounds',
+  oneRound: 'up to 1 round',
   memorySummary: '{core} core memories · recalls up to {recall} related',
+  memorySummaryOne: '1 core memory · recalls up to {recall} related',
   humanSummary: 'Asks: {prompt}',
   approvalSummary: 'Shows {name} · asks “{question}” · up to {count} rounds',
+  approvalSummaryOne: 'Shows {name} · asks “{question}” · up to 1 round',
   approvalSummaryNoRounds: 'Shows {name} · asks “{question}”',
   approvalSummaryNoShow: 'Pick the step whose response it shows',
   asksFirst: '{count} ask first',
@@ -417,8 +452,11 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   desktopOnlyNote: 'Runs only in the Mac app.',
   toolsStepSummary: 'Runs the tools the step before asked for',
   parallelSummary: '{count} branches side by side',
+  parallelSummaryOne: '1 branch',
   forEachSummary: 'Once per item · {count} steps inside',
+  forEachSummaryOne: 'Once per item · 1 step inside',
   loopSummary: 'Up to {count} passes',
+  loopSummaryOne: 'Up to 1 pass',
   unknownType: 'Unknown step type: {type}',
   runRunning: 'running',
   runAsking: 'waiting for you',
@@ -428,6 +466,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   runBranches: '{done} of {count}',
   runBranchesRunning: '{done} of {count} done',
   runBranchesSummary: '{count} branches in parallel',
+  runBranchesSummaryOne: '1 branch',
   runRouted: '{key} = {value}',
   runTookPath: 'Took: {path}',
   runWroteAnswer: 'Wrote the response',
@@ -437,6 +476,7 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   runNotTaken: 'Not taken',
   runAnswered: 'Answered',
   runAnsweredSources: 'Answered · {count} sources, {cited} cited',
+  runAnsweredOneSource: 'Answered · 1 source, {cited} cited',
   runWaiting: 'Waiting',
   runWaitingAnswer: 'Waiting for the response',
   runRound: '{round} of {max}',
@@ -453,11 +493,12 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   },
   runWrapUp: 'Told to wrap up',
   runLastRound: 'Last round · no tools',
-  runCalls: '{count} calls · {results} results',
   runCallCount: '{count} calls',
   runOneCall: '1 call',
   runResults: '{count} results',
+  runOneResult: '1 result',
   runAnswerSources: '{count} sources, {cited} cited',
+  runAnswerOneSource: '1 source, {cited} cited',
   runAnswerNoSources: 'answered',
   runBetterQuery: 'Round {round} searched again with a better query.',
   runHitCap:
@@ -647,7 +688,9 @@ function summaryOf(
       hasToolLoop ||
       (Array.isArray(config.tools) && count(config.tools) > 0)
     ) {
-      parts.push(fill(labels.rounds, { count: rounds }));
+      parts.push(
+        rounds === 1 ? labels.oneRound : fill(labels.rounds, { count: rounds })
+      );
     }
     return parts.join(' · ');
   }
@@ -658,11 +701,13 @@ function summaryOf(
         ? labels.routeSummaryOne
         : fill(labels.routeSummary, { count: paths });
     }
-    case 'MEMORY':
-      return fill(labels.memorySummary, {
-        core: Number(config.max_memories) || 20,
+    case 'MEMORY': {
+      const core = Number(config.max_memories) || 20;
+      return fill(core === 1 ? labels.memorySummaryOne : labels.memorySummary, {
+        core,
         recall: Number(config.recall_top_k ?? 4),
       });
+    }
     case APPROVAL_NODE_TYPE: {
       const approval = approvalOf(node);
       if (!approval.show) return labels.approvalSummaryNoShow;
@@ -672,7 +717,12 @@ function summaryOf(
         count: approval.rounds,
       };
       return approval.sendBack
-        ? fill(labels.approvalSummary, values)
+        ? fill(
+            approval.rounds === 1
+              ? labels.approvalSummaryOne
+              : labels.approvalSummary,
+            values
+          )
         : fill(labels.approvalSummaryNoRounds, values);
     }
     case 'HUMAN_INPUT':
@@ -693,40 +743,54 @@ function summaryOf(
     }
     case 'TOOL_EXECUTOR':
       return labels.toolsStepSummary;
-    case 'PARALLEL':
-      return fill(labels.parallelSummary, { count: count(config.branches) });
-    case 'FOR_EACH':
+    case 'PARALLEL': {
+      const branches = count(config.branches);
+      return branches === 1
+        ? labels.parallelSummaryOne
+        : fill(labels.parallelSummary, { count: branches });
+    }
+    case 'FOR_EACH': {
+      const steps = count(config.steps);
       if (typeof config.itemsFrom === 'string' && config.itemsFrom) {
-        return fill(labels.listSummary, {
+        return fill(steps === 1 ? labels.listSummaryOne : labels.listSummary, {
           list: `{${config.itemsFrom}}`,
-          steps: count(config.steps),
+          steps,
         });
       }
-      return Array.isArray(config.items)
-        ? fill(labels.itemsSummary, {
-            count: config.items.length,
-            steps: count(config.steps),
-          })
-        : fill(labels.forEachSummary, { count: count(config.steps) });
+      if (!Array.isArray(config.items)) {
+        return steps === 1
+          ? labels.forEachSummaryOne
+          : fill(labels.forEachSummary, { count: steps });
+      }
+      const items = config.items.length;
+      return [
+        items === 1 ? labels.oneItem : fill(labels.items, { count: items }),
+        steps === 1
+          ? labels.oneStepInside
+          : fill(labels.stepsInside, { count: steps }),
+      ].join(' · ');
+    }
     case 'LOOP': {
       const exit = config.exit as Record<string, unknown> | undefined;
+      const passes = Number(config.maxPasses);
       if (exit && typeof exit.key === 'string' && exit.key) {
-        return fill(
+        const [many, one] =
           exit.type === 'bool'
-            ? labels.loopTrueSummary
+            ? [labels.loopTrueSummary, labels.loopTrueSummaryOne]
             : exit.type === 'list_empty'
-              ? labels.loopEmptySummary
-              : labels.loopRepeatSummary,
-          {
-            key: `{${exit.key}}`,
-            value: Array.isArray(exit.value)
-              ? exit.value.join(' / ')
-              : String(exit.value ?? ''),
-            count: Number(config.maxPasses) || '?',
-          }
-        );
+              ? [labels.loopEmptySummary, labels.loopEmptySummaryOne]
+              : [labels.loopRepeatSummary, labels.loopRepeatSummaryOne];
+        return fill(passes === 1 ? one : many, {
+          key: `{${exit.key}}`,
+          value: Array.isArray(exit.value)
+            ? exit.value.join(' / ')
+            : String(exit.value ?? ''),
+          count: passes || '?',
+        });
       }
-      return fill(labels.loopSummary, { count: Number(config.maxPasses) || 1 });
+      return (passes || 1) === 1
+        ? labels.loopSummaryOne
+        : fill(labels.loopSummary, { count: passes });
     }
     default:
       return info.description ?? '';
@@ -1532,7 +1596,9 @@ export default function AgentSteps({
             done,
             count: ran.branches.length,
           })
-        : fill(labels.runBranchesSummary, { count: ran.branches.length });
+        : ran.branches.length === 1
+          ? labels.runBranchesSummaryOne
+          : fill(labels.runBranchesSummary, { count: ran.branches.length });
     }
     if (ran.route)
       return fill(labels.runRouted, {
@@ -1617,20 +1683,28 @@ export default function AgentSteps({
     const detail = (span: RoundSpan) => {
       if (span.kind === 'answer')
         return span.results > 0 && span.cited != null
-          ? fill(labels.runAnswerSources, {
-              count: span.results,
-              cited: span.cited,
-            })
+          ? fill(
+              span.results === 1
+                ? labels.runAnswerOneSource
+                : labels.runAnswerSources,
+              { count: span.results, cited: span.cited }
+            )
           : labels.runAnswerNoSources;
       if (span.kind === 'thinking') return '';
       const found = span.kind === 'search' || span.kind === 'knowledge';
-      const what = found
-        ? span.first !== span.last
-          ? fill(labels.runCalls, { count: span.calls, results: span.results })
-          : fill(labels.runResults, { count: span.results })
-        : span.calls === 1
+      const calls =
+        span.calls === 1
           ? labels.runOneCall
           : fill(labels.runCallCount, { count: span.calls });
+      const results =
+        span.results === 1
+          ? labels.runOneResult
+          : fill(labels.runResults, { count: span.results });
+      const what = found
+        ? span.first !== span.last
+          ? `${calls} · ${results}`
+          : results
+        : calls;
       // A tagged box names the tag; its line says what the round did.
       return span.tags.includes('wrapUp') || span.tags.includes('lastRound')
         ? `${labels.runKind[span.kind]} · ${what}`
@@ -1988,7 +2062,11 @@ export default function AgentSteps({
           {numberSetting('maxParallel', 1, 10, '5', labels.forEachRuns)}
           <span className={styles.flowLabel}>{labels.forEachAtATime}</span>
           {numberSetting('maxItems', 1, 100, '20', labels.forEachItems)}
-          <span className={styles.flowLabel}>{labels.forEachItems}</span>
+          <span className={styles.flowLabel}>
+            {config.maxItems === 1
+              ? labels.forEachItemsOne
+              : labels.forEachItems}
+          </span>
           <InfoTip
             text={labels.forEachLimitsHint}
             data-testid={`${testId}-limits-info-${id}`}
@@ -2010,7 +2088,9 @@ export default function AgentSteps({
               labels.forEachKeyedVendors
             )}
             <span className={styles.flowLabel}>
-              {labels.forEachKeyedVendorsEnd}
+              {config.minKeyedVendors === 1
+                ? labels.forEachKeyedVendorsEndOne
+                : labels.forEachKeyedVendorsEnd}
             </span>
             <InfoTip
               text={labels.forEachKeyedVendorsHint}
@@ -2025,7 +2105,9 @@ export default function AgentSteps({
         <span>
           {from
             ? labels.forEachJoinList
-            : fill(labels.forEachJoin, { count: (items ?? []).length })}
+            : items?.length === 1
+              ? labels.forEachJoinOne
+              : fill(labels.forEachJoin, { count: (items ?? []).length })}
         </span>
         {saves &&
           (readOnly ? (
@@ -2436,7 +2518,9 @@ export default function AgentSteps({
             }}
             data-testid={`${testId}-loop-cap-${id}`}
           />
-          <span className={styles.flowLabel}>{labels.loopPasses}</span>
+          <span className={styles.flowLabel}>
+            {config.maxPasses === 1 ? labels.loopPassesOne : labels.loopPasses}
+          </span>
         </div>
       </>
     );
@@ -2743,10 +2827,15 @@ export default function AgentSteps({
             )}
             {runs.status === 'done'
               ? runs.sources.found > 0 && runs.sources.cited != null
-                ? fill(labels.runAnsweredSources, {
-                    count: runs.sources.found,
-                    cited: runs.sources.cited,
-                  })
+                ? fill(
+                    runs.sources.found === 1
+                      ? labels.runAnsweredOneSource
+                      : labels.runAnsweredSources,
+                    {
+                      count: runs.sources.found,
+                      cited: runs.sources.cited,
+                    }
+                  )
                 : labels.runAnswered
               : runs.status === 'failed'
                 ? labels.runFailed

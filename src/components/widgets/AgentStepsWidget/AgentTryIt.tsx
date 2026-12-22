@@ -64,6 +64,7 @@ export interface TryItLabels {
   deleteRun: string;
   moreRuns: string;
   deleteAllConfirm: string;
+  deleteAllConfirmOne: string;
   deleteAll: string;
   cancel: string;
 }
@@ -97,6 +98,7 @@ export const DEFAULT_TRY_IT_LABELS: TryItLabels = {
   deleteRun: 'Delete {run}',
   moreRuns: 'More',
   deleteAllConfirm: 'Delete all {count} runs?',
+  deleteAllConfirmOne: 'Delete 1 run?',
   deleteAll: 'Delete all',
   cancel: 'Cancel',
 };
@@ -318,7 +320,9 @@ export default function AgentTryIt({
               data-testid={`${testId}-delete-all-confirm`}
             >
               <span>
-                {fill(labels.deleteAllConfirm, { count: finished.length })}
+                {finished.length === 1
+                  ? labels.deleteAllConfirmOne
+                  : fill(labels.deleteAllConfirm, { count: finished.length })}
               </span>
               <button
                 type="button"

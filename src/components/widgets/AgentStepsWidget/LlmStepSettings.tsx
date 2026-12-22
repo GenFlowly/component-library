@@ -177,6 +177,7 @@ export interface LlmStepLabels extends HelperLabels {
   resetRules: string;
   rulesCount: string;
   loopLine: string;
+  loopLineOne: string;
   loopExplain: string;
   /** The round cap's field in the loop line, and its tip. */
   maxRounds: string;
@@ -308,6 +309,8 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   rulesCount: '{on} of {total} rules on',
   loopLine:
     'Calls tools while the model asks for them, then answers · up to {count} rounds',
+  loopLineOne:
+    'Calls tools while the model asks for them, then answers · up to {count} round',
   loopExplain:
     'Each round the model sees “round n of {count}”. Three rounds before the cap it is told to wrap up. The last round runs without tools and answers with what it has.',
   maxRounds: 'Rounds for this step',
@@ -441,7 +444,9 @@ export default function LlmStepSettings({
   const compactModel =
     typeof config.compaction_model === 'string' ? config.compaction_model : '';
   // The round cap's field sits where the loop line says the count.
-  const [roundsBefore, roundsAfter = ''] = labels.loopLine.split('{count}');
+  const [roundsBefore, roundsAfter = ''] = (
+    rounds === 1 ? labels.loopLineOne : labels.loopLine
+  ).split('{count}');
   const numberOf = (key: string) =>
     typeof config[key] === 'number' ? (config[key] as number) : undefined;
   const helperId = typeof config.helper === 'string' ? config.helper : '';

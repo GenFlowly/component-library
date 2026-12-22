@@ -31,6 +31,7 @@ export interface HelperLabels {
   helperNoTools: string;
   helperSameModel: string;
   helperRounds: string;
+  helperRoundsOne: string;
   helperUnknown: string;
   helpersNone: string;
   addFromLibrary: string;
@@ -87,6 +88,7 @@ export const DEFAULT_HELPER_LABELS: HelperLabels = {
   helperNoTools: 'No tools',
   helperSameModel: 'Same model as the agent',
   helperRounds: 'up to {count} rounds',
+  helperRoundsOne: 'up to 1 round',
   helperUnknown: 'This helper isn’t in your library any more.',
   helpersNone:
     'No helpers from your library yet. Until you add one, it can hand work to general.',
@@ -223,7 +225,11 @@ export default function HelperCards({
           : h.model
         : labels.helperSameModel,
       ...(h.maxRounds
-        ? [fill(labels.helperRounds, { count: h.maxRounds })]
+        ? [
+            h.maxRounds === 1
+              ? labels.helperRoundsOne
+              : fill(labels.helperRounds, { count: h.maxRounds }),
+          ]
         : []),
     ].join(' · ');
 

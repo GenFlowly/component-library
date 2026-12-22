@@ -302,6 +302,24 @@ describe('an Approval step in the Steps view', () => {
     );
   });
 
+  test('with one round its summary says “up to 1 round”', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(<Harness initial={emailAgent()} latest={latest} />);
+    fireEvent.click(screen.getByTestId('agent-steps-add-draft'));
+    fireEvent.click(screen.getByTestId('agent-steps-add-draft-APPROVAL'));
+    const id = latest.graph!.nodes.find(n => n.nodeType === 'APPROVAL')!.nodeId;
+    fireEvent.change(
+      screen.getByTestId(`agent-steps-approval-settings-${id}-rounds`),
+      { target: { value: '1' } }
+    );
+    expect(
+      approvalOf(latest.graph!.nodes.find(n => n.nodeId === id)!).rounds
+    ).toBe(1);
+    expect(screen.getByTestId(`agent-steps-summary-${id}`)).toHaveTextContent(
+      /^Shows Draft · asks “Approve this\?” · up to 1 round$/
+    );
+  });
+
   test('added from the side panel, it gets its decisions and Send back to wires its way back', () => {
     const onSave = jest.fn();
     render(<AgentEditor graph={emailAgent()} onSave={onSave} />);

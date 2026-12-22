@@ -153,6 +153,20 @@ describe('HelperCards', () => {
     expect(screen.queryByTestId('helpers-card-HLP2')).not.toBeInTheDocument();
   });
 
+  it('a helper capped at one round reads “up to 1 round”', () => {
+    render(
+      <Harness
+        start={graph(['HLP1'])}
+        lib={library({ helpers: [{ ...checker, maxRounds: 1 }] })}
+      />
+    );
+    expect(
+      within(screen.getByTestId('helpers-card-HLP1')).getByText(
+        'OpenAI · gpt-5.4-nano · up to 1 round'
+      )
+    ).toBeInTheDocument();
+  });
+
   it('checking a helper in the picker adds its id to helperIds; unchecking removes it (on Done)', () => {
     const seen: AgentGraph[] = [];
     render(

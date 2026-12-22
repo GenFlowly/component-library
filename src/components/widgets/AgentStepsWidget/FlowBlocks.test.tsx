@@ -136,8 +136,11 @@ describe('flow blocks in the Steps view', () => {
       'OpenAI · gpt-5.4-nano'
     );
     expect(screen.getByTestId(`agent-steps-summary-${id}`)).toHaveTextContent(
-      '1 items · 1 steps inside'
+      '1 item · 1 step inside'
     );
+    expect(
+      screen.getByText('When it finishes, its result becomes')
+    ).toBeInTheDocument();
   });
 
   test('the arrows move a step into and out of a For each', () => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import AgentSteps from './AgentSteps';
 import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
@@ -174,6 +174,21 @@ describe('the round cap', () => {
     expect(
       screen.getByTestId('agent-steps-llm-agent-max-rounds-info-icon')
     ).toHaveAccessibleName(expect.stringContaining('Max rounds (20)'));
+  });
+
+  test('a cap of one round reads in the singular on the loop line and the summary', () => {
+    open('agent', undefined, agent({ max_rounds: 1 }));
+    const loop = field('agent', 'loop');
+    expect(within(loop).getByText('round')).toBeInTheDocument();
+    expect(within(loop).queryByText('rounds')).not.toBeInTheDocument();
+    expect(screen.getByTestId('agent-steps-summary-agent')).toHaveTextContent(
+      /up to 1 round$/
+    );
+    type(field('agent', 'max-rounds'), '2');
+    expect(within(loop).getByText('rounds')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-steps-summary-agent')).toHaveTextContent(
+      /up to 2 rounds$/
+    );
   });
 
   test('a stored cap shows, and leaving its field untouched changes nothing', () => {

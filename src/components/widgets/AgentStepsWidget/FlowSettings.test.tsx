@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import AgentSteps from './AgentSteps';
 import AgentEditor from './AgentEditor';
@@ -493,5 +493,106 @@ describe('Memory’s recall settings', () => {
       recall_recency_weight: 0.3,
       recall_half_life_days: 60,
     });
+  });
+});
+
+describe('counts of one', () => {
+  test('a For each with 1 item and 1 step reads “1 item · 1 step inside” and waits for it', () => {
+    open(forEach({ maxItems: 1, minKeyedVendors: 1 }));
+    expect(screen.getByTestId('agent-steps-summary-flow')).toHaveTextContent(
+      /^1 item · 1 step inside$/
+    );
+    expect(
+      screen.getByText('When it finishes, its result becomes')
+    ).toBeInTheDocument();
+    const limits = screen.getByTestId('agent-steps-limits-flow');
+    expect(within(limits).getByText('item')).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('agent-steps-keyed-vendors-flow')).getByText(
+        'vendor'
+      )
+    ).toBeInTheDocument();
+    type(screen.getByTestId('agent-steps-maxItems-flow'), '2');
+    expect(within(limits).getByText('items')).toBeInTheDocument();
+  });
+
+  test('a For each with 2 items keeps the plural', () => {
+    open(forEach({ items: [{ name: 'a' }, { name: 'b' }] }));
+    expect(screen.getByTestId('agent-steps-summary-flow')).toHaveTextContent(
+      /^2 items · 1 step inside$/
+    );
+    expect(
+      screen.getByText('When all 2 finish, their results become')
+    ).toBeInTheDocument();
+  });
+
+  test('a For each over a list, or with no items yet, counts its 1 step', () => {
+    const { unmount } = render(
+      <Harness
+        initial={forEach({ items: undefined, itemsFrom: 'claims' })}
+        latest={{}}
+      />
+    );
+    expect(screen.getByTestId('agent-steps-summary-flow')).toHaveTextContent(
+      /^Once per item of .+ · 1 step inside$/
+    );
+    unmount();
+    render(<Harness initial={forEach({ items: undefined })} latest={{}} />);
+    expect(screen.getByTestId('agent-steps-summary-flow')).toHaveTextContent(
+      /^Once per item · 1 step inside$/
+    );
+  });
+
+  test('a Loop with 1 pass says “up to 1 pass” however it exits', () => {
+    open(
+      withFlow('LOOP', {
+        exit: { key: 'verdict', type: 'value', value: 'approved' },
+        maxPasses: 1,
+      })
+    );
+    const summary = screen.getByTestId('agent-steps-summary-flow');
+    expect(summary).toHaveTextContent(
+      /^Until Verdict is approved · up to 1 pass$/
+    );
+    expect(
+      within(screen.getByTestId('agent-steps-loop-flow')).getByText('pass')
+    ).toBeInTheDocument();
+    const exitType = screen.getByTestId('agent-steps-loop-type-flow');
+    fireEvent.change(exitType, { target: { value: 'bool' } });
+    expect(summary).toHaveTextContent(/^Until Verdict is true · up to 1 pass$/);
+    fireEvent.change(exitType, { target: { value: 'list_empty' } });
+    expect(summary).toHaveTextContent(
+      /^Until Verdict is empty · up to 1 pass$/
+    );
+  });
+
+  test('a Loop without an exit counts its passes', () => {
+    const { unmount } = render(
+      <Harness initial={withFlow('LOOP', {})} latest={{}} />
+    );
+    expect(screen.getByTestId('agent-steps-summary-flow')).toHaveTextContent(
+      /^Up to 1 pass$/
+    );
+    unmount();
+    render(
+      <Harness initial={withFlow('LOOP', { maxPasses: 2 })} latest={{}} />
+    );
+    expect(screen.getByTestId('agent-steps-summary-flow')).toHaveTextContent(
+      /^Up to 2 passes$/
+    );
+  });
+
+  test('a Parallel with 1 branch says “1 branch”', () => {
+    const graph = withFlow('LOOP', {});
+    graph.nodes[0] = {
+      ...graph.nodes[0],
+      nodeType: 'PARALLEL',
+      name: 'Parallel',
+      config: JSON.stringify({ branches: [['inner']], join: ['verdict'] }),
+    };
+    render(<Harness initial={graph} latest={{}} />);
+    expect(screen.getByTestId('agent-steps-summary-flow')).toHaveTextContent(
+      /^1 branch$/
+    );
   });
 });
