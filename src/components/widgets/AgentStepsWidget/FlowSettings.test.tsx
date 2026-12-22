@@ -129,7 +129,7 @@ describe('a For each step’s settings', () => {
     expect(configOf(latest.graph, 'flow')).not.toHaveProperty('label');
   });
 
-  test('Runs n at a time, up to m items: maxParallel 1 to 20, maxItems 1 to 100', () => {
+  test('Runs n at a time, up to m items: maxParallel 1 to 10, maxItems 1 to 100', () => {
     const latest = open(forEach());
     const parallel = screen.getByTestId('agent-steps-maxParallel-flow');
     const most = screen.getByTestId('agent-steps-maxItems-flow');
@@ -141,8 +141,10 @@ describe('a For each step’s settings', () => {
 
     type(parallel, '8');
     expect(configOf(latest.graph, 'flow').maxParallel).toBe(8);
-    type(parallel, '25');
-    expect(configOf(latest.graph, 'flow').maxParallel).toBe(20);
+    type(parallel, '10');
+    expect(configOf(latest.graph, 'flow').maxParallel).toBe(10);
+    type(parallel, '15');
+    expect(configOf(latest.graph, 'flow').maxParallel).toBe(10);
     type(parallel, '0');
     expect(configOf(latest.graph, 'flow').maxParallel).toBe(1);
     type(parallel, '');
@@ -156,7 +158,7 @@ describe('a For each step’s settings', () => {
     expect(configOf(latest.graph, 'flow')).not.toHaveProperty('maxItems');
   });
 
-  test('the vendor key minimum shows for vendor items, 0 to 20', () => {
+  test('the vendor key minimum shows for vendor items, 1 to 10', () => {
     const { unmount } = render(<Harness initial={forEach()} latest={{}} />);
     fireEvent.click(screen.getByTestId('agent-steps-toggle-flow'));
     expect(
@@ -175,10 +177,18 @@ describe('a For each step’s settings', () => {
     const keyed = screen.getByTestId('agent-steps-minKeyedVendors-flow');
     type(keyed, '2');
     expect(configOf(latest.graph, 'flow').minKeyedVendors).toBe(2);
-    type(keyed, '0');
-    expect(configOf(latest.graph, 'flow').minKeyedVendors).toBe(0);
+    expect(keyed).toHaveAttribute('min', '1');
+    expect(keyed).toHaveAttribute('max', '10');
+    type(keyed, '10');
+    expect(configOf(latest.graph, 'flow').minKeyedVendors).toBe(10);
+    // 0 is no minimum: it is never written, and leaving the field brings it up to 1.
+    fireEvent.focus(keyed);
+    fireEvent.change(keyed, { target: { value: '0' } });
+    expect(configOf(latest.graph, 'flow').minKeyedVendors).toBe(10);
+    fireEvent.blur(keyed);
+    expect(configOf(latest.graph, 'flow').minKeyedVendors).toBe(1);
     type(keyed, '30');
-    expect(configOf(latest.graph, 'flow').minKeyedVendors).toBe(20);
+    expect(configOf(latest.graph, 'flow').minKeyedVendors).toBe(10);
     type(keyed, '');
     expect(configOf(latest.graph, 'flow')).not.toHaveProperty(
       'minKeyedVendors'

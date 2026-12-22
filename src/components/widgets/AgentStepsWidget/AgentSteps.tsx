@@ -340,11 +340,11 @@ export const DEFAULT_AGENT_STEPS_LABELS: AgentStepsLabels = {
   forEachAtATime: 'at a time, up to',
   forEachItems: 'items',
   forEachLimitsHint:
-    'How many items run side by side, from 1 to 20 (5 when empty), and the most items the list may have, from 1 to 100 (20 when empty). A longer list stops the run.',
+    'How many items run side by side, from 1 to 10 (5 when empty), and the most items the list may have, from 1 to 100 (20 when empty). A longer list stops the run.',
   forEachKeyedVendors: 'Needs a key for at least',
   forEachKeyedVendorsEnd: 'vendors',
   forEachKeyedVendorsHint:
-    'Items whose vendor has no key in the account are left out. With fewer left than this, the run stops before any call. 0 or empty: every item runs.',
+    'Items whose vendor has no key in the account are left out. With fewer left than this, from 1 to 10, the run stops before any call. Empty: every item runs.',
   savesReplyAs: 'Saves the reply as',
   repeatUntil: 'Repeat until',
   loopIs: 'is',
@@ -1985,7 +1985,7 @@ export default function AgentSteps({
         </div>
         <div className={styles.flowLine} data-testid={`${testId}-limits-${id}`}>
           <span className={styles.flowLabel}>{labels.forEachRuns}</span>
-          {numberSetting('maxParallel', 1, 20, '5', labels.forEachRuns)}
+          {numberSetting('maxParallel', 1, 10, '5', labels.forEachRuns)}
           <span className={styles.flowLabel}>{labels.forEachAtATime}</span>
           {numberSetting('maxItems', 1, 100, '20', labels.forEachItems)}
           <span className={styles.flowLabel}>{labels.forEachItems}</span>
@@ -2004,9 +2004,9 @@ export default function AgentSteps({
             </span>
             {numberSetting(
               'minKeyedVendors',
-              0,
-              20,
-              '0',
+              1,
+              10,
+              '',
               labels.forEachKeyedVendors
             )}
             <span className={styles.flowLabel}>
