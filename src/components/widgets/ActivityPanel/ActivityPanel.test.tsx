@@ -150,11 +150,8 @@ describe('ActivityPanel', () => {
     expect(last[1]).toHaveTextContent(
       'Measure how much eligible CCM billing goes unused.'
     );
-    expect(screen.getByTestId('activity-tile-searches')).toHaveTextContent(
-      '6 of 6'
-    );
-    expect(screen.getByTestId('activity-tile-sources')).toHaveTextContent(
-      'cited when answered'
+    expect(screen.getByTestId('activity-tile-cited')).toHaveTextContent(
+      'Cited–when answered'
     );
     const segments = screen.getAllByTestId('activity-timeline-segment');
     expect(segments[segments.length - 1]).toHaveAttribute(
@@ -246,11 +243,28 @@ describe('ActivityPanel', () => {
     );
     expect(header()).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(header());
-    expect(screen.getByTestId('activity-tile-time')).toHaveTextContent('22s');
-    expect(screen.getByTestId('activity-tile-sources')).toHaveTextContent(
-      '6 cited'
+    expect(
+      screen
+        .getAllByTestId(/^activity-tile-/)
+        .map(tile => tile.getAttribute('data-testid'))
+    ).toEqual([
+      'activity-tile-time',
+      'activity-tile-memories',
+      'activity-tile-sources',
+      'activity-tile-cited',
+    ]);
+    expect(screen.getByTestId('activity-tile-time')).toHaveTextContent(
+      'Time22s'
     );
-    expect(screen.getByTestId('activity-tile-steps')).toHaveTextContent('2');
+    expect(screen.getByTestId('activity-tile-memories')).toHaveTextContent(
+      'Memory recalled162 recalled · 14 core'
+    );
+    expect(screen.getByTestId('activity-tile-sources')).toHaveTextContent(
+      /^All sources31$/
+    );
+    expect(screen.getByTestId('activity-tile-cited')).toHaveTextContent(
+      /^Cited6$/
+    );
     const rows = screen.getAllByTestId('thinking-step');
     expect(rows.map(r => r.getAttribute('data-kind'))).toEqual([
       'memory',
@@ -407,9 +421,7 @@ describe('ActivityPanel', () => {
     const failed = screen.getAllByTestId('activity-evidence-failed');
     expect(failed).toHaveLength(4);
     expect(failed[3]).toHaveTextContent('Denied: search limit reached');
-    expect(screen.getByTestId('activity-tile-searches')).toHaveTextContent(
-      '5 of 5'
-    );
+    expect(header()).toHaveTextContent('5 searches');
   });
   it('marks a stopped turn and its unfinished calls', () => {
     render(
@@ -710,7 +722,8 @@ describe('ActivityPanel', () => {
         />
       );
       expect(screen.queryByTestId('activity-round')).toBeNull();
-      expect(screen.getByTestId('activity-tile-searches')).toBeVisible();
+      expect(screen.queryByTestId('activity-tile-rounds')).toBeNull();
+      expect(screen.getByTestId('activity-tile-cited')).toBeVisible();
     });
   });
 });

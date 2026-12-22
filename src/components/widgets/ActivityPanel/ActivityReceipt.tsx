@@ -10,8 +10,9 @@ import styles from './ActivityPanel.module.scss';
 
 /**
  * The turn's numbers at a glance and where its time went; ticks while live.
- * A run in the agent editor counts its loop's rounds or its branches in
- * place of searches and memories.
+ * A chat turn shows its time, the memories it recalled, every source it
+ * found and how many of them the answer cites. A run in the agent editor
+ * shows its steps and searches, or its loop's rounds, or its branches.
  */
 export default function ActivityReceipt({
   view,
@@ -51,6 +52,16 @@ export default function ActivityReceipt({
     memories.recalled > 0
       ? t('conversation.activity.tile.memoriesSplit', memories)
       : undefined;
+  const citedValue =
+    sources.cited != null
+      ? String(sources.cited)
+      : sources.found === 0
+        ? '0'
+        : '–';
+  const citedSub =
+    sources.cited == null && sources.found > 0 && view.status === 'live'
+      ? t('conversation.activity.tile.citedPending')
+      : undefined;
 
   const time = (
     <StatTile
@@ -80,7 +91,7 @@ export default function ActivityReceipt({
   const memoriesTile = (
     <StatTile
       className={styles.tile}
-      label={t('conversation.activity.tile.memories')}
+      label={t('conversation.activity.tile.memoryRecalled')}
       value={String(memories.core + memories.recalled)}
       sub={memoriesSub}
       data-testid="activity-tile-memories"
@@ -132,7 +143,25 @@ export default function ActivityReceipt({
           sourcesTile,
           searchesTile,
         ]
-      : [time, stepsTile, sourcesTile, searchesTile];
+      : variant === 'run'
+        ? [time, stepsTile, sourcesTile, searchesTile]
+        : [
+            time,
+            memoriesTile,
+            <StatTile
+              className={styles.tile}
+              label={t('conversation.activity.tile.allSources')}
+              value={String(sources.found)}
+              data-testid="activity-tile-sources"
+            />,
+            <StatTile
+              className={styles.tile}
+              label={t('conversation.activity.tile.cited')}
+              value={citedValue}
+              sub={citedSub}
+              data-testid="activity-tile-cited"
+            />,
+          ];
 
   const barLabel = t('conversation.activity.phase.barLabel', {
     parts: view.phases
