@@ -23,7 +23,13 @@ import ToolCard from './ToolCard';
 import StepFields from './StepFields';
 import PanelMarkdown from './PanelMarkdown';
 import { SiteIcon } from './SourceRow';
-import { isTrainingSource } from '../ConversationWidget/conversation.models';
+import {
+  isTrainingSource,
+  sourceDisplayTitle,
+} from '../ConversationWidget/conversation.models';
+import SourceLink, {
+  useSourceKindText,
+} from '../ConversationWidget/SourceLink';
 import styles from './Thinking.module.scss';
 
 /** A step's whole texts, kept with the message and fetched on demand (its author only). */
@@ -1195,6 +1201,7 @@ function AnsweredRow({
   onToggle: () => void;
 }) {
   const { t } = useTranslation();
+  const kindText = useSourceKindText();
   const answer = view.beats.find(b => b.type === 'answer') as
     Extract<ActivityView['beats'][number], { type: 'answer' }> | undefined;
   const cited = answer?.citedSources ?? [];
@@ -1248,31 +1255,38 @@ function AnsweredRow({
                 className={styles.sources}
                 data-testid="thinking-answered-sources"
               >
-                {cited.map(source =>
-                  isTrainingSource(source) ? (
+                {cited.map(source => {
+                  const kind = kindText(source);
+                  return isTrainingSource(source) ? (
                     <span
                       key={source.index}
                       className={styles.sourceChip}
                       title={source.title}
                     >
-                      [{source.index}]{' '}
-                      {source.title.trim() ||
-                        t('conversation.activity.evidence.training')}
+                      [{source.index}] {sourceDisplayTitle(source, kind?.label)}
                     </span>
                   ) : (
-                    <a
+                    // A page shows its site; a source without one (a note,
+                    // a past conversation) its title, or what it is.
+                    <SourceLink
                       key={source.index}
+                      source={source}
                       className={styles.sourceChip}
-                      href={source.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
                       title={source.title}
                     >
-                      <SiteIcon url={source.url} favicon={source.favicon} />[
-                      {source.index}] {source.domain}
-                    </a>
-                  )
-                )}
+                      <SiteIcon
+                        url={source.url}
+                        favicon={source.favicon}
+                        origin={source.origin}
+                        sourceRef={source.ref}
+                      />
+                      [{source.index}]{' '}
+                      {kind
+                        ? sourceDisplayTitle(source, kind.label)
+                        : source.domain}
+                    </SourceLink>
+                  );
+                })}
               </div>
             ) : (
               <p className={styles.muted}>

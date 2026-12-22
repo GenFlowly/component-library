@@ -1,6 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import Response from './Response';
+import { SourceOpenerProvider } from './SourceLink';
 import { useConversation } from './ConversationWidgetContext';
 import { AIVendor } from './vendors';
 import '@testing-library/jest-dom';
@@ -1418,6 +1419,104 @@ describe('Response Widget Component', () => {
       expect(row).toHaveClass('sourceReference');
       expect(row).not.toHaveClass('sourceLink');
       expect(row).toHaveTextContent(`${reference} (from training knowledge)`);
+    });
+
+    describe("the customer's own sources", () => {
+      const knowledgeSources = [
+        webSources[0],
+        {
+          index: 2,
+          title: 'Trip planning',
+          url: '',
+          origin: 'knowledge' as const,
+          ref: {
+            type: 'conversation' as const,
+            key: 'conv-7',
+            messageId: 'msg-3',
+          },
+        },
+        {
+          index: 3,
+          title: 'Salary notes',
+          url: '',
+          origin: 'knowledge' as const,
+          ref: { type: 'note' as const, key: 'note-9' },
+        },
+        {
+          index: 4,
+          title: 'Re: Offer letter',
+          url: '',
+          origin: 'knowledge' as const,
+          ref: { type: 'email' as const, key: 'email-2' },
+        },
+        {
+          index: 5,
+          title: 'report.pdf',
+          url: '',
+          origin: 'attachment' as const,
+          ref: { type: 'attachment' as const, key: 'att-1', page: 2 },
+        },
+        // As a viewer other than the reply's author receives one.
+        { index: 6, title: '', url: '', origin: 'knowledge' as const },
+      ];
+      const messages = [
+        {
+          messageId: 'msg-1',
+          text: 'Cited answer [1][2][3][4][5][6]',
+          aiVendor: AIVendor.OPENAI,
+          isLoading: false,
+          webSources: knowledgeSources,
+        },
+      ];
+      const rowOf = (index: number) =>
+        screen
+          .getByTestId('sources-section')
+          .querySelectorAll('li')
+          .item(index - 1);
+
+      test('a past conversation opens through the host; the rest read as what they are', () => {
+        const openSource = jest.fn();
+        render(
+          <SourceOpenerProvider openSource={openSource}>
+            <Response blockId="block-1" responseMessages={messages} />
+          </SourceOpenerProvider>
+        );
+        const section = screen.getByTestId('sources-section');
+        // Only the page has an href; nothing links to nowhere.
+        const withHref = section.querySelectorAll('a[href]');
+        expect(withHref).toHaveLength(1);
+        expect(withHref[0]).toHaveAttribute('href', 'https://example.com/fed');
+
+        const conversation = screen.getByRole('link', {
+          name: 'Trip planning',
+        });
+        expect(conversation).not.toHaveAttribute('href');
+        expect(conversation).toHaveClass('sourceLink');
+        fireEvent.click(conversation);
+        expect(openSource).toHaveBeenCalledWith(knowledgeSources[1]);
+        fireEvent.keyDown(conversation, { key: 'Enter' });
+        expect(openSource).toHaveBeenCalledTimes(2);
+
+        expect(rowOf(3)).toHaveTextContent('[3]Salary notes (note)');
+        expect(rowOf(4)).toHaveTextContent('[4]Re: Offer letter (email)');
+        expect(rowOf(5)).toHaveTextContent('[5]report.pdf (attachment)');
+        expect(rowOf(6)).toHaveTextContent(/^\[6\]Knowledge base$/);
+        expect(screen.getAllByTestId('sources-section-reference')).toHaveLength(
+          4
+        );
+      });
+
+      test('without an opener a past conversation reads as text too', () => {
+        render(<Response blockId="block-1" responseMessages={messages} />);
+        const section = screen.getByTestId('sources-section');
+        expect(section.querySelectorAll('a')).toHaveLength(1);
+        expect(rowOf(2)).toHaveTextContent(
+          '[2]Trip planning (past conversation)'
+        );
+        expect(
+          screen.queryByRole('link', { name: 'Trip planning' })
+        ).not.toBeInTheDocument();
+      });
     });
 
     test('hides the sources list while the message is still streaming', () => {

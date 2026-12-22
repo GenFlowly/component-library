@@ -7,7 +7,12 @@ import TextContainer, {
 } from '../TextContainer/TextContainer';
 import CitationChip from '../CitationTooltip/CitationChip';
 import CitationTooltip from '../CitationTooltip/CitationTooltip';
-import type { WebSource } from '../../widgets/ConversationWidget/conversation.models';
+import {
+  WebSource,
+  sourceDisplayTitle,
+  sourcePage,
+} from '../../widgets/ConversationWidget/conversation.models';
+import { useSourceKindText } from '../../widgets/ConversationWidget/SourceLink';
 import {
   citationHref,
   countCitations,
@@ -47,6 +52,7 @@ const textOf = (children: React.ReactNode): string =>
  */
 export function ReaderLink(props: any) {
   const { t } = useTranslation();
+  const kindText = useSourceKindText();
   const lookup = useContext(CitationContext);
   const { href, children } = props;
   const folded: string | undefined = props['data-citation-more'];
@@ -67,7 +73,7 @@ export function ReaderLink(props: any) {
           <CitationChip
             label={t('common.citation.more', { count: sources.length })}
             markers={textOf(children)}
-            href={sources[0].url || undefined}
+            href={sourcePage(sources[0]) ?? undefined}
             aria-label={t('common.citation.moreLabel', {
               count: sources.length,
             })}
@@ -90,10 +96,10 @@ export function ReaderLink(props: any) {
         <CitationChip
           label={marker[1]}
           markers={marker[0]}
-          href={source.url || undefined}
+          href={sourcePage(source) ?? undefined}
           aria-label={t('common.citation.label', {
             index: source.index,
-            title: source.title || source.url,
+            title: sourceDisplayTitle(source, kindText(source)?.label),
           })}
         />
       </CitationTooltip>

@@ -11,7 +11,8 @@ export interface CitationChipProps {
   markers: string;
   /**
    * The page the chip opens when its tooltip isn't in the way (no script, a
-   * new-tab click). None for a citation from the model's own knowledge.
+   * new-tab click). None for a source without one (the model's own
+   * knowledge, a note, a past conversation): its card says what it is.
    */
   href?: string;
   /** What a screen reader announces, e.g. "Source 16: Form 4 …". */

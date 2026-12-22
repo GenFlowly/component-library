@@ -23,6 +23,8 @@ import imageAttachmentIcon from '../assets/icons/image-attachment-icon.svg';
 import attachmentIcon from '../assets/icons/attachment.svg';
 import infoIcon from '../assets/icons/info.svg';
 import trashIcon from '../assets/icons/trash.svg';
+import chatBubbleIcon from '../assets/icons/chat-bubble.svg';
+import documentTextIcon from '../assets/icons/document-text.svg';
 
 export const ICONS = {
   USER_CIRCLE: userCircle,
@@ -47,4 +49,6 @@ export const ICONS = {
   ATTACHMENT: attachmentIcon,
   INFO: infoIcon,
   TRASH: trashIcon,
+  CHAT_BUBBLE: chatBubbleIcon,
+  DOCUMENT_TEXT: documentTextIcon,
 };

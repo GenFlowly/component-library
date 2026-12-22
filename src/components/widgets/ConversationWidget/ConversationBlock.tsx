@@ -100,6 +100,7 @@ function ConversationBlock({
     conversationBlockList,
     addNewConversationBlockWithId,
     setSelectedResponseForBlock,
+    revealMessageId,
   } = useConversation();
 
   // ✅ Check API key status
@@ -113,6 +114,19 @@ function ConversationBlock({
     [...conversationBlockList]
       .reverse()
       .find(b => b.responseMessages.length > 0)?.conversationBlockId === id;
+  // A cited past reply the host asks to show: its turn, not the latest
+  // response, takes the opening jump
+  const revealBlockId = revealMessageId
+    ? conversationBlockList.find(b =>
+        b.responseMessages.some(
+          m =>
+            m.messageId === revealMessageId ||
+            m.previousMessageId === revealMessageId
+        )
+      )?.conversationBlockId
+    : undefined;
+  const revealsHere = revealBlockId === id;
+  const landsHere = revealBlockId ? revealsHere : isLastResponseBlock;
   const blockRef = useRef<HTMLDivElement | null>(null);
   const responseRef = useRef<HTMLDivElement | null>(null);
   // Sent from this page (not opened finished): the turn goes to the top of
@@ -130,6 +144,8 @@ function ConversationBlock({
   // latest response takes the jump: the text renders lazily, so the page keeps
   // growing, and one smooth scroll per block would stop far short of it.
   const endLandingRef = useRef<(() => void) | null>(null);
+  // The cited reply this block last landed on, so each is shown once
+  const revealedRef = useRef<string | null>(null);
   useEffect(() => () => endLandingRef.current?.(), []);
 
   // A response appearing for the first time takes the view to it once: a
@@ -143,11 +159,11 @@ function ConversationBlock({
     ) {
       if (!conversationBlock.isLoading) {
         hasScrolledRef.current = true;
-        if (isLastResponseBlock) {
+        if (landsHere) {
+          if (revealsHere) revealedRef.current = revealMessageId ?? null;
           setTimeout(() => {
-            if (responseRef.current) {
-              endLandingRef.current = landOnElement(responseRef.current);
-            }
+            const target = revealsHere ? blockRef.current : responseRef.current;
+            if (target) endLandingRef.current = landOnElement(target);
           }, 100);
         }
         return;
@@ -167,8 +183,20 @@ function ConversationBlock({
   }, [
     conversationBlock?.responseMessages,
     conversationBlock?.isLoading,
-    isLastResponseBlock,
+    landsHere,
+    revealsHere,
+    revealMessageId,
   ]);
+
+  // A reply cited from this same conversation, asked for once it is open
+  useEffect(() => {
+    if (!revealsHere || !hasScrolledRef.current) return;
+    if (!revealMessageId || revealedRef.current === revealMessageId) return;
+    revealedRef.current = revealMessageId;
+    endLandingRef.current?.();
+    if (blockRef.current)
+      endLandingRef.current = landOnElement(blockRef.current);
+  }, [revealsHere, revealMessageId]);
 
   // The view follows the agent's thinking, not the answer: the answer grows
   // down from the response's top. A follow-up being written at the top of

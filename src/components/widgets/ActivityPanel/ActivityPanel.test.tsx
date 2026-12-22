@@ -2,6 +2,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import ActivityPanel from './ActivityPanel';
+import { SourceOpenerProvider } from '../ConversationWidget/SourceLink';
 import { ActivityEvent } from './activity.models';
 import completed from './fixtures/completed_six_searches.json';
 import live from './fixtures/live_mid_turn.json';
@@ -311,6 +312,126 @@ describe('ActivityPanel', () => {
     // A reference that came back empty still says where the citation is from.
     expect(chips).toHaveTextContent('[32] From training knowledge');
     expect(chips).toHaveTextContent('[26] thoroughcare.net');
+  });
+
+  describe("the customer's own sources", () => {
+    const knowledgeSources = [
+      {
+        index: 32,
+        title: 'Trip planning',
+        url: '',
+        origin: 'knowledge' as const,
+        ref: {
+          type: 'conversation' as const,
+          key: 'conv-7',
+          messageId: 'msg-3',
+        },
+      },
+      {
+        index: 33,
+        title: 'Salary notes',
+        url: '',
+        origin: 'knowledge' as const,
+        ref: { type: 'note' as const, key: 'note-9' },
+      },
+      // As a viewer other than the reply's author receives one.
+      { index: 34, title: '', url: '', origin: 'knowledge' as const },
+    ];
+    /** The completed log with its last search a knowledge-base search that found them. */
+    const events = (): ActivityEvent[] =>
+      JSON.parse(JSON.stringify(completedEvents)).map(
+        (e: Record<string, any>) => {
+          if (e.type === 'step.end' && e.id === 'NODTOOLS001:2') {
+            e.calls[2] = {
+              ...e.calls[2],
+              name: 'search_knowledge_base',
+              args: { query: 'trip planning' },
+              result_count: 3,
+              sources: knowledgeSources,
+            };
+          }
+          if (e.type === 'turn.end') e.cited = [...e.cited, 32, 33, 34];
+          return e;
+        }
+      );
+    const renderPanel = (openSource?: jest.Mock) =>
+      render(
+        <SourceOpenerProvider openSource={openSource}>
+          <ActivityPanel
+            events={events()}
+            isLive={false}
+            citedSources={[...completed.web_sources, ...knowledgeSources]}
+          />
+        </SourceOpenerProvider>
+      );
+    const noEmptyHref = () =>
+      expect(
+        screen.getByTestId('activity-panel').querySelectorAll('a[href=""]')
+      ).toHaveLength(0);
+
+    it('the answer chips name them, and a past conversation opens', () => {
+      const openSource = jest.fn();
+      renderPanel(openSource);
+      fireEvent.click(header());
+      fireEvent.click(
+        within(screen.getByTestId('thinking-answered')).getByRole('button')
+      );
+      const chips = screen.getByTestId('thinking-answered-sources');
+      expect(chips).toHaveTextContent('[32] Trip planning');
+      expect(chips).toHaveTextContent('[33] Salary notes');
+      expect(chips).toHaveTextContent('[34] Knowledge base');
+      expect(chips).toHaveTextContent('[26] thoroughcare.net');
+      const kinds = within(chips)
+        .getAllByTestId('activity-kind-icon')
+        .map(icon => icon.getAttribute('data-kind'));
+      expect(kinds).toEqual(['conversation', 'note', 'knowledge']);
+      const trip = within(chips).getByRole('link', {
+        name: /Trip planning/,
+      });
+      expect(trip).not.toHaveAttribute('href');
+      fireEvent.click(trip);
+      expect(openSource).toHaveBeenCalledWith(
+        expect.objectContaining({ index: 32, ref: knowledgeSources[0].ref })
+      );
+      expect(
+        within(chips).queryByRole('link', { name: /Salary notes/ })
+      ).not.toBeInTheDocument();
+      noEmptyHref();
+    });
+
+    it("the search's card and the evidence list them by title and kind", () => {
+      renderPanel();
+      fireEvent.click(header());
+      const agent = screen.getAllByTestId('thinking-step')[1];
+      fireEvent.click(within(agent).getByTestId('thinking-step-toggle'));
+      const rows = within(agent)
+        .getAllByTestId('activity-source')
+        .filter(row =>
+          /Trip planning|Salary notes|Knowledge base/.test(
+            row.textContent ?? ''
+          )
+        );
+      expect(rows.map(row => row.textContent)).toEqual([
+        expect.stringMatching(/^Trip planningPast conversation/),
+        expect.stringMatching(/^Salary notesNote/),
+        expect.stringMatching(/^Knowledge base(?!Knowledge base)/),
+      ]);
+      // No opener: a past conversation has nowhere to open either.
+      rows.forEach(row => expect(row.querySelector('a')).toBeNull());
+      noEmptyHref();
+
+      fireEvent.click(screen.getByTestId('activity-tab-evidence'));
+      const ledger = screen
+        .getAllByTestId('activity-evidence-source')
+        .filter(row => /\[3[234]\]/.test(row.textContent ?? ''));
+      expect(ledger).toHaveLength(3);
+      expect(ledger[0]).toHaveTextContent('Trip planning');
+      expect(ledger[0]).toHaveTextContent('Past conversation · query 3');
+      expect(ledger[1]).toHaveTextContent('Note · query 3');
+      expect(ledger[2]).toHaveTextContent('Knowledge base');
+      expect(ledger[2]).not.toHaveTextContent('Knowledge base · ');
+      noEmptyHref();
+    });
   });
 
   it('switches to the evidence ledger on the cited sources', () => {

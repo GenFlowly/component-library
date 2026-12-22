@@ -467,10 +467,32 @@ export type {
   ConversationBlock,
   MessageSender,
   WebSource,
+  SourceRef,
+  SourceOrigin,
+  SourceKind,
   LearnedFact,
   IConversationContext,
   IConversationUIContext,
 } from './components/widgets/ConversationWidget/conversation.models';
+export {
+  isTrainingSource,
+  sourceKind,
+  sourcePage,
+  sourceDisplayTitle,
+  opensConversation,
+} from './components/widgets/ConversationWidget/conversation.models';
+// A source as what it opens: its page, or its conversation through the host's opener
+export {
+  default as SourceLink,
+  SourceOpenerProvider,
+  useSourceOpener,
+  useSourceKindText,
+} from './components/widgets/ConversationWidget/SourceLink';
+export type {
+  OpenSource,
+  SourceLinkProps,
+  SourceKindText,
+} from './components/widgets/ConversationWidget/SourceLink';
 export type {
   AttachmentRef,
   CreateAttachmentUploadResponse,

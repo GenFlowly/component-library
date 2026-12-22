@@ -1,8 +1,18 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Brain } from 'lucide-react';
+import { Brain, Database } from 'lucide-react';
 import { ActivitySource } from './activity.models';
-import { isTrainingSource } from '../ConversationWidget/conversation.models';
+import {
+  SourceKind,
+  sourceDisplayTitle,
+  sourceKind,
+  sourcePage,
+} from '../ConversationWidget/conversation.models';
+import SourceLink, {
+  useSourceKindText,
+} from '../ConversationWidget/SourceLink';
+import { Icon } from '../../common/Icon/Icon';
+import { ICONS } from '../../../constants/icons';
 import {
   domainOf,
   formatSourceDate,
@@ -22,28 +32,60 @@ export interface SourceRowProps {
   'data-testid'?: string;
 }
 
+const KIND_ICONS: Partial<Record<SourceKind, string>> = {
+  conversation: ICONS.CHAT_BUBBLE,
+  note: ICONS.DOCUMENT_TEXT,
+  attachment: ICONS.ATTACHMENT,
+};
+
 /**
  * The site's own icon, or its first letter when there is none or it fails to
- * load. Loaded straight from the site without a referrer. A source cited from
- * the model's own knowledge has no site and shows the thinking icon.
+ * load. Loaded straight from the site without a referrer. A source without a
+ * site shows what it is instead: the thinking icon for the model's own
+ * knowledge, a note, a conversation, an attachment, or the knowledge base.
  */
 export function SiteIcon({
   url,
   favicon,
   origin,
+  sourceRef,
 }: {
   url: string;
   favicon?: string;
   origin?: ActivitySource['origin'];
+  sourceRef?: ActivitySource['ref'];
 }) {
   const [failed, setFailed] = useState(false);
-  if (isTrainingSource({ origin })) {
+  const kind = sourceKind({ origin, ref: sourceRef });
+  if (kind === 'training') {
     return (
       <Brain
         className={styles.siteIcon}
         size={16}
         aria-hidden="true"
         data-testid="activity-training-icon"
+      />
+    );
+  }
+  if (kind) {
+    const icon = KIND_ICONS[kind];
+    // The row's size for icons is the wrapper's; the icon fills it.
+    return icon ? (
+      <span
+        className={styles.siteIcon}
+        aria-hidden="true"
+        data-testid="activity-kind-icon"
+        data-kind={kind}
+      >
+        <Icon src={icon} size="100%" />
+      </span>
+    ) : (
+      <Database
+        className={styles.siteIcon}
+        size={16}
+        aria-hidden="true"
+        data-testid="activity-kind-icon"
+        data-kind={kind}
       />
     );
   }
@@ -84,33 +126,21 @@ export default function SourceRow({
   'data-testid': testId = 'activity-source',
 }: SourceRowProps) {
   const { t, i18n } = useTranslation();
-  const training = isTrainingSource(source);
-  const domain = training
-    ? t('conversation.activity.evidence.training')
-    : domainOf(source.url);
+  const kind = useSourceKindText()(source);
+  const title = sourceDisplayTitle(source, kind?.label);
+  const domain = kind ? kind.label : domainOf(source.url);
+  // An untitled source is already named by what it is.
+  const showDomain = !kind || !!source.title?.trim();
   const date = formatSourceDate(source.published_date, i18n?.language);
-  const title = source.title || source.url;
-  // A source with no page names it without a link.
-  const link = (
-    className: string,
-    linkTitle: string,
-    children: React.ReactNode
-  ) =>
-    training ? (
-      <span className={className} title={linkTitle}>
-        {children}
-      </span>
-    ) : (
-      <a
-        className={className}
-        href={source.url}
-        target="_blank"
-        rel="noopener noreferrer"
-        title={linkTitle}
-      >
-        {children}
-      </a>
-    );
+  const page = sourcePage(source);
+  const icon = (
+    <SiteIcon
+      url={source.url}
+      favicon={source.favicon}
+      origin={source.origin}
+      sourceRef={source.ref}
+    />
+  );
   const badge =
     cited === true ? (
       <span className={styles.citedBadge}>
@@ -121,43 +151,33 @@ export default function SourceRow({
     ) : null;
 
   if (variant === 'ledger') {
-    const line = [domain, date, meta].filter(Boolean).join(' · ');
+    const line = [showDomain && domain, date, meta].filter(Boolean).join(' · ');
     return (
       <li
         className={`${styles.source} ${styles.sourceLarge}`}
         data-testid={testId}
         data-cited={cited === null ? undefined : String(cited)}
       >
-        {cited === true &&
-          (training ? (
-            <span
-              className={styles.indexBadge}
-              aria-label={t('conversation.activity.evidence.citedBadge', {
-                index: source.index,
-              })}
-            >
-              [{source.index}]
-            </span>
-          ) : (
-            <a
-              className={styles.indexBadge}
-              href={source.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={t('conversation.activity.evidence.citedBadge', {
-                index: source.index,
-              })}
-            >
-              [{source.index}]
-            </a>
-          ))}
-        <SiteIcon
-          url={source.url}
-          favicon={source.favicon}
-          origin={source.origin}
-        />
+        {cited === true && (
+          <SourceLink
+            source={source}
+            className={styles.indexBadge}
+            aria-label={t('conversation.activity.evidence.citedBadge', {
+              index: source.index,
+            })}
+          >
+            [{source.index}]
+          </SourceLink>
+        )}
+        {icon}
         <span className={styles.sourceStack}>
-          {link(styles.sourceTitle, training ? title : source.url, title)}
+          <SourceLink
+            source={source}
+            className={styles.sourceTitle}
+            title={page ?? title}
+          >
+            {title}
+          </SourceLink>
           <span className={styles.sourceMeta}>{line}</span>
         </span>
       </li>
@@ -170,13 +190,15 @@ export default function SourceRow({
       data-testid={testId}
       data-cited={cited === null ? undefined : String(cited)}
     >
-      <SiteIcon
-        url={source.url}
-        favicon={source.favicon}
-        origin={source.origin}
-      />
-      <span className={styles.sourceDomain}>{domain}</span>
-      {link(styles.sourceTitle, date ? `${title} · ${date}` : title, title)}
+      {icon}
+      {showDomain && <span className={styles.sourceDomain}>{domain}</span>}
+      <SourceLink
+        source={source}
+        className={styles.sourceTitle}
+        title={date ? `${title} · ${date}` : title}
+      >
+        {title}
+      </SourceLink>
       {badge}
     </li>
   );

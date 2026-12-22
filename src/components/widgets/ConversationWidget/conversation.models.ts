@@ -3,27 +3,102 @@ import { AttachmentRef } from './attachment.models';
 import type { ActivityEvent } from '../ActivityPanel/activity.models';
 
 /**
- * A web-search source backing an inline [n] citation marker in the response
- * text. `index` matches the bracketed number the model emits.
+ * What a source without a page points at: a note, a conversation (at the
+ * reply the hit came from), an email or an attachment.
+ */
+export interface SourceRef {
+  type: 'conversation' | 'note' | 'email' | 'attachment';
+  key: string;
+  messageId?: string;
+  page?: number;
+}
+
+/**
+ * What was cited: a page ("web", the default), the customer's own note,
+ * conversation or email ("knowledge"), a file of the conversation
+ * ("attachment") or the model's own knowledge ("training").
+ */
+export type SourceOrigin = 'web' | 'knowledge' | 'attachment' | 'training';
+
+/**
+ * A source backing an inline [n] citation marker in the response text.
+ * `index` matches the bracketed number the model emits.
  */
 export interface WebSource {
   index: number;
   title: string;
+  /** The page; empty for a source without one (anything but "web"). */
   url: string;
   /** The site's icon URL, when the search provider returned one. */
   favicon?: string;
   /** Publish date as the provider sent it; a calendar date. */
   published_date?: string;
   /**
-   * "training": the model cited its own knowledge. Such a source has a
-   * reference for a title and no page (`url` is empty).
+   * Absent means "web". A "training" source has a reference for a title. A
+   * source shared with someone other than the reply's author can come
+   * without a title.
    */
-  origin?: 'training';
+  origin?: SourceOrigin;
+  /** What a source without a page opens instead. */
+  ref?: SourceRef | null;
 }
 
 /** A citation from the model's own knowledge, which has no page to open. */
 export const isTrainingSource = (source: Pick<WebSource, 'origin'>): boolean =>
   source.origin === 'training';
+
+/**
+ * What a source without a page is, named where a page shows its site; null
+ * for a page. The key of its label under conversation.activity.evidence and,
+ * capitalized after "from", under conversation.response.
+ */
+export type SourceKind =
+  'training' | 'knowledge' | 'note' | 'conversation' | 'email' | 'attachment';
+
+const REF_KINDS: ReadonlySet<string> = new Set([
+  'note',
+  'conversation',
+  'email',
+  'attachment',
+]);
+
+export function sourceKind(
+  source: Pick<WebSource, 'origin' | 'ref'>
+): SourceKind | null {
+  if (source.origin === 'training') return 'training';
+  if (source.origin !== 'knowledge' && source.origin !== 'attachment')
+    return null;
+  const type = source.ref?.type;
+  if (type && REF_KINDS.has(type)) return type;
+  return source.origin === 'attachment' ? 'attachment' : 'knowledge';
+}
+
+/**
+ * The page a source opens, or null when it has none: training knowledge, an
+ * item of the customer's own (`ref`), or a url that isn't a web page.
+ */
+export function sourcePage(
+  source: Pick<WebSource, 'origin' | 'ref' | 'url'>
+): string | null {
+  if (sourceKind(source) || source.ref?.key) return null;
+  const url = source.url?.trim();
+  return url && /^https?:\/\/[^/\s]/i.test(url) ? url : null;
+}
+
+/** The name a source shows: its title, else what it is (`kindLabel`), else its url. */
+export const sourceDisplayTitle = (
+  source: Pick<WebSource, 'title' | 'url'>,
+  kindLabel?: string | null
+): string =>
+  source.title?.trim() ? source.title : kindLabel || source.url || '';
+
+/** A source that opens a past conversation in the app, at the reply it cites. */
+export const opensConversation = (
+  source: Pick<WebSource, 'origin' | 'ref'>
+): boolean =>
+  source.origin !== 'training' &&
+  source.ref?.type === 'conversation' &&
+  !!source.ref.key;
 
 /**
  * One fact the async memory-extraction pipeline learned about the user from an

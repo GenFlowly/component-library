@@ -247,6 +247,11 @@
       "totalTokens": "Total Tokens",
       "sources": "Sources",
       "fromTraining": "(from training knowledge)",
+      "fromKnowledge": "(knowledge base)",
+      "fromNote": "(note)",
+      "fromConversation": "(past conversation)",
+      "fromEmail": "(email)",
+      "fromAttachment": "(attachment)",
       "conversationCostUsd": "Total {{vendor}} cost for this conversation so far (USD)",
       "regenerateHint": "Regenerate this response",
       "followUpHint": "Ask a follow-up from this response"
@@ -429,6 +434,11 @@
         "response": "Response",
         "step": "Step {{n}}",
         "training": "From training knowledge",
+        "knowledge": "Knowledge base",
+        "note": "Note",
+        "conversation": "Past conversation",
+        "email": "Email",
+        "attachment": "Attachment",
         "knowledge_one": "From training knowledge · {{count}}",
         "knowledge_other": "From training knowledge · {{count}}"
       },

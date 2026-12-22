@@ -1,5 +1,8 @@
 import type { Element, ElementContent, Root, Text } from 'hast';
-import type { WebSource } from '../../widgets/ConversationWidget/conversation.models';
+import {
+  WebSource,
+  sourcePage,
+} from '../../widgets/ConversationWidget/conversation.models';
 
 // A marker may come with its brackets escaped, \[6\] (markdown for a literal "[6]")
 const MARKER = /\\?\[(\d{1,3})\\?\](?!\()/g;
@@ -10,10 +13,11 @@ export const MAX_CHIPS_IN_RUN = 4;
 
 /**
  * Where a citation's link points: its source's page, or, for a source with no
- * page (cited from the model's own knowledge), a fragment naming it.
+ * page (the model's own knowledge, a note, a past conversation), a fragment
+ * naming it.
  */
 export const citationHref = (source: WebSource): string =>
-  source.url || `#cite-${source.index}`;
+  sourcePage(source) ?? `#cite-${source.index}`;
 
 /**
  * Turn bare [n] citation markers into markdown links to their web source, so

@@ -9,6 +9,7 @@ import {
   LearnedFact,
 } from './conversation.models';
 import type { RunAnswer, RunRequest } from './hitl/runRequest';
+import { OpenSource, SourceOpenerProvider } from './SourceLink';
 
 /**
  * Injection seam for the conversation widget.
@@ -50,6 +51,12 @@ export interface ConversationWidgetApi {
   getSelectedResponseForBlock: (blockId: string) => string | null;
   getVendorSelectionForBlock: (blockId: string) => string[];
   setVendorSelectionForBlock: (blockId: string, vendors: string[]) => void;
+  /**
+   * A reply to show instead of the latest when the conversation opens (a
+   * past reply a source cited): its turn lands at the top of the view.
+   * Unset, or not in the conversation → the latest reply.
+   */
+  revealMessageId?: string | null;
 }
 
 /** Fast-changing UI state surface (kept separate to limit re-renders). */
@@ -119,6 +126,12 @@ export interface ConversationWidgetServices {
     conversationId: string,
     messageId: string
   ) => Promise<StepTextsById | null>;
+  /**
+   * Opens a source that points somewhere in the app rather than at a page:
+   * a past conversation, at the reply the source came from. No service → such
+   * a source shows as text.
+   */
+  openSource?: OpenSource;
 }
 
 export interface ConversationWidgetLayout {
@@ -190,7 +203,9 @@ export function ConversationWidgetProvider({
 }): React.ReactElement {
   return (
     <ConversationWidgetContext.Provider value={value}>
-      {children}
+      <SourceOpenerProvider openSource={value.services?.openSource}>
+        {children}
+      </SourceOpenerProvider>
     </ConversationWidgetContext.Provider>
   );
 }

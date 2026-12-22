@@ -28,8 +28,11 @@ import {
   LearnedFact,
   Message,
   WebSource,
-  isTrainingSource,
+  opensConversation,
+  sourceDisplayTitle,
+  sourcePage,
 } from './conversation.models';
+import SourceLink, { useSourceKindText, useSourceOpener } from './SourceLink';
 import { AttachmentRef } from './attachment.models';
 import AttachmentCard from '../../common/AttachmentCard/AttachmentCard';
 import ActivityPanel from '../ActivityPanel/ActivityPanel';
@@ -157,40 +160,53 @@ function StopReasonNote({ reason }: { reason: string }) {
 /** Numbered link list rendered under the response text. */
 function SourcesSection({ sources }: { sources: WebSource[] }) {
   const { t } = useTranslation();
+  const open = useSourceOpener();
+  const kindText = useSourceKindText();
   return (
     <div className={styles.sourcesSection} data-testid="sources-section">
       <div className={styles.sourcesLabel}>
         {t('conversation.response.sources')}
       </div>
       <ul className={styles.sourcesList}>
-        {sources.map(source => (
-          <li key={source.index}>
-            <span className={styles.sourceIndex}>[{source.index}]</span>
-            {isTrainingSource(source) ? (
-              // No page to open, so the reference is the only place it can be
-              // read: it wraps whole instead of ending in an ellipsis.
-              <span
-                className={styles.sourceReference}
-                data-testid="sources-section-training"
-              >
-                {source.title}{' '}
-                <span className={styles.sourceOrigin}>
-                  {t('conversation.response.fromTraining')}
+        {sources.map(source => {
+          const kind = kindText(source);
+          const title = sourceDisplayTitle(source, kind?.label);
+          const page = sourcePage(source);
+          return (
+            <li key={source.index}>
+              <span className={styles.sourceIndex}>[{source.index}]</span>
+              {page || (open && opensConversation(source)) ? (
+                <SourceLink
+                  source={source}
+                  className={styles.sourceLink}
+                  title={page ?? title}
+                >
+                  {title}
+                </SourceLink>
+              ) : (
+                // Nowhere to open, so the reference is the only place it can
+                // be read: it wraps whole instead of ending in an ellipsis.
+                // An untitled one is named by what it is.
+                <span
+                  className={styles.sourceReference}
+                  data-testid={
+                    kind?.kind === 'training'
+                      ? 'sources-section-training'
+                      : 'sources-section-reference'
+                  }
+                >
+                  {title}
+                  {kind && source.title?.trim() && (
+                    <>
+                      {' '}
+                      <span className={styles.sourceOrigin}>{kind.note}</span>
+                    </>
+                  )}
                 </span>
-              </span>
-            ) : (
-              <a
-                className={styles.sourceLink}
-                href={source.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={source.url}
-              >
-                {source.title || source.url}
-              </a>
-            )}
-          </li>
-        ))}
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

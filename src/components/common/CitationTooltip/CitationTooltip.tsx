@@ -19,7 +19,7 @@ export interface CitationTooltipProps {
  * The library Tooltip, opened from a citation: each source as the thinking
  * panel lists it (site icon, title, then domain · date · how often it is
  * cited). Hover shows it; a click or tap keeps it open; its title opens the
- * page.
+ * page, or a past conversation through the host's opener.
  */
 export default function CitationTooltip({
   sources,

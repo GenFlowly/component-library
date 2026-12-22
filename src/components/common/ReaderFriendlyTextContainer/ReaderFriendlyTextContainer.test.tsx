@@ -2,6 +2,7 @@ import React from 'react';
 import { act, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import ReaderFriendlyTextContainer from './ReaderFriendlyTextContainer';
+import { SourceOpenerProvider } from '../../widgets/ConversationWidget/SourceLink';
 
 // The markdown pipeline is ESM-only; the mock renders each [label](url) link
 // in the content through the container's own `a` renderer, so the citation
@@ -92,6 +93,73 @@ describe('ReaderFriendlyTextContainer', () => {
     expect(row).toHaveTextContent('Madrian & Shea, QJE, 2001');
     expect(row).toHaveTextContent('From training knowledge');
     expect(row.querySelector('a')).toBeNull();
+  });
+
+  describe("a citation of the customer's own material", () => {
+    const own = [
+      {
+        index: 5,
+        title: 'Trip planning',
+        url: '',
+        origin: 'knowledge' as const,
+        ref: {
+          type: 'conversation' as const,
+          key: 'conv-7',
+          messageId: 'msg-3',
+        },
+      },
+      {
+        index: 6,
+        title: 'Salary notes',
+        url: '',
+        origin: 'knowledge' as const,
+        ref: { type: 'note' as const, key: 'note-9' },
+      },
+    ];
+
+    test('is a chip with no page, whose card opens a past conversation', async () => {
+      const openSource = jest.fn();
+      const { container } = render(
+        <SourceOpenerProvider openSource={openSource}>
+          <ReaderFriendlyTextContainer
+            content="The trip [5] and the raise [6]."
+            sources={own}
+          />
+        </SourceOpenerProvider>
+      );
+      const chips = await screen.findAllByTestId('citation-chip');
+      expect(chips).toHaveLength(2);
+      chips.forEach(chip => {
+        expect(chip).not.toHaveAttribute('href');
+        expect(chip).toHaveAttribute('role', 'button');
+      });
+      expect(chips[0]).toHaveAttribute('aria-label', 'Source 5: Trip planning');
+
+      click(chips[0]);
+      const row = await screen.findByTestId('citation-source');
+      expect(row).toHaveTextContent('Past conversation');
+      const title = screen.getByRole('link', { name: 'Trip planning' });
+      expect(title).not.toHaveAttribute('href');
+      click(title);
+      expect(openSource).toHaveBeenCalledWith(own[0]);
+      expect(container.querySelectorAll('a[href=""]')).toHaveLength(0);
+    });
+
+    test('a note in the card is named, not linked', async () => {
+      render(
+        <SourceOpenerProvider openSource={jest.fn()}>
+          <ReaderFriendlyTextContainer content="The raise [6]." sources={own} />
+        </SourceOpenerProvider>
+      );
+      click(await screen.findByTestId('citation-chip'));
+      const row = await screen.findByTestId('citation-source');
+      expect(row).toHaveTextContent('Salary notes');
+      expect(row).toHaveTextContent('Note');
+      expect(row.querySelector('a')).toBeNull();
+      expect(
+        row.querySelector('[data-testid="activity-kind-icon"]')
+      ).toHaveAttribute('data-kind', 'note');
+    });
   });
 
   test('turns citation markers with a source into chips', async () => {

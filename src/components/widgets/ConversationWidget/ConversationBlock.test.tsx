@@ -257,6 +257,95 @@ describe('ConversationBlock Component', () => {
     jest.useRealTimers();
   });
 
+  describe('a cited past reply the host asks to show', () => {
+    const blocks = [
+      {
+        conversationBlockId: 'block-1',
+        responseMessages: [{ messageId: 'msg-1', previousMessageId: 'u-1' }],
+        isLoading: false,
+        status: 'resolved',
+      },
+      {
+        conversationBlockId: 'block-2',
+        responseMessages: [{ messageId: 'msg-2', previousMessageId: 'u-2' }],
+        isLoading: false,
+        status: 'resolved',
+      },
+    ];
+    const open = (revealMessageId?: string) => {
+      mockUseConversation.mockReturnValue({
+        conversationBlockList: blocks,
+        addNewConversationBlockWithId: mockAddNewConversationBlockWithId,
+        setSelectedResponseForBlock: mockSetSelectedResponseForBlock,
+        revealMessageId,
+      });
+      const view = render(
+        <>
+          <ConversationBlock id="block-1" data-testid="turn-1" />
+          <ConversationBlock id="block-2" data-testid="turn-2" />
+        </>
+      );
+      act(() => {
+        jest.advanceTimersByTime(200);
+      });
+      return view;
+    };
+    const landedOn = () =>
+      mockScrollIntoView.mock.contexts.map(
+        (element: any) =>
+          element.closest('.conversation-block-item')?.dataset.blockId
+      );
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    test('its turn lands instead of the latest reply', () => {
+      open('msg-1');
+      expect(landedOn()).toEqual(['block-1']);
+      // The turn itself, prompt first, not just the response under it.
+      expect(mockScrollIntoView.mock.contexts[0]).toBe(
+        screen.getByTestId('turn-1')
+      );
+    });
+
+    test('found by its prompt as well', () => {
+      open('u-1');
+      expect(landedOn()).toEqual(['block-1']);
+    });
+
+    test("a reply that isn't here leaves the latest one to land", () => {
+      open('gone');
+      expect(landedOn()).toEqual(['block-2']);
+    });
+
+    test('asked for once the conversation is open, it lands then, once', () => {
+      const { rerender } = open();
+      expect(landedOn()).toEqual(['block-2']);
+      mockScrollIntoView.mockClear();
+      let renders = 0;
+      const ask = (revealMessageId: string) => {
+        mockUseConversation.mockReturnValue({
+          conversationBlockList: blocks,
+          addNewConversationBlockWithId: mockAddNewConversationBlockWithId,
+          setSelectedResponseForBlock: mockSetSelectedResponseForBlock,
+          revealMessageId,
+        });
+        renders += 1;
+        // A new prop gets the memoised blocks to read the context again
+        rerender(
+          <>
+            <ConversationBlock id="block-1" data-testid={`turn-1-${renders}`} />
+            <ConversationBlock id="block-2" data-testid={`turn-2-${renders}`} />
+          </>
+        );
+      };
+      ask('msg-1');
+      expect(landedOn()).toEqual(['block-1']);
+      ask('msg-1');
+      expect(landedOn()).toEqual(['block-1']);
+    });
+  });
+
   test('a streaming answer holds a follow-up being written at the top of the view', () => {
     jest.useFakeTimers();
     const composer = document.createElement('div');

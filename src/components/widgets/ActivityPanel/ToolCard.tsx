@@ -6,6 +6,10 @@ import { TodoItem } from './activity.models';
 import { formatDuration } from './activity.format';
 import { ThinkingCall } from './thinking';
 import { SiteIcon } from './SourceRow';
+import SourceLink, {
+  useSourceKindText,
+} from '../ConversationWidget/SourceLink';
+import { sourceDisplayTitle } from '../ConversationWidget/conversation.models';
 import PanelMarkdown from './PanelMarkdown';
 import styles from './ToolCard.module.scss';
 import thinking from './Thinking.module.scss';
@@ -145,36 +149,50 @@ function FileChip({ name, kind }: { name: string; kind: string }) {
 
 function Sources({ call }: { call: ThinkingCall }) {
   const { t } = useTranslation();
+  const kindText = useSourceKindText();
   if (!call.view.sources.length) return null;
   return (
     <ul className={styles.sources}>
-      {call.view.sources.map(source => (
-        <li
-          key={source.index}
-          data-testid="activity-source"
-          className={`${styles.source} ${source.cited === false ? styles.sourceNotCited : ''}`}
-          data-cited={source.cited === null ? undefined : String(source.cited)}
-        >
-          <SiteIcon url={source.url} favicon={source.favicon} />
-          <a
-            className={styles.sourceTitle}
-            href={source.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={source.title}
+      {call.view.sources.map(source => {
+        const kind = kindText(source);
+        return (
+          <li
+            key={source.index}
+            data-testid="activity-source"
+            className={`${styles.source} ${source.cited === false ? styles.sourceNotCited : ''}`}
+            data-cited={
+              source.cited === null ? undefined : String(source.cited)
+            }
           >
-            {source.title || source.url}
-          </a>
-          <span className={styles.sourceDomain}>{source.domain}</span>
-          {source.cited && (
-            <span className={styles.cited}>
-              {t('conversation.activity.evidence.citedBadge', {
-                index: source.index,
-              })}
-            </span>
-          )}
-        </li>
-      ))}
+            <SiteIcon
+              url={source.url}
+              favicon={source.favicon}
+              origin={source.origin}
+              sourceRef={source.ref}
+            />
+            <SourceLink
+              source={source}
+              className={styles.sourceTitle}
+              title={source.title}
+            >
+              {sourceDisplayTitle(source, kind?.label)}
+            </SourceLink>
+            {/* An untitled source is already named by what it is. */}
+            {(!kind || !!source.title?.trim()) && (
+              <span className={styles.sourceDomain}>
+                {kind?.label ?? source.domain}
+              </span>
+            )}
+            {source.cited && (
+              <span className={styles.cited}>
+                {t('conversation.activity.evidence.citedBadge', {
+                  index: source.index,
+                })}
+              </span>
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 }
