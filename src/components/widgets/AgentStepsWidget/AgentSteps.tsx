@@ -42,7 +42,12 @@ import {
   uniqueStepName,
 } from './stepChoices';
 import LlmStepSettings, { LlmStepLabels } from './LlmStepSettings';
-import { isAnsweringStep, isToolOn, STEP_TOOLS } from './stepTools';
+import {
+  isAnsweringStep,
+  isToolOn,
+  OwnToolOption,
+  STEP_TOOLS,
+} from './stepTools';
 import { isRuleOn, WORKING_RULES } from './workingRules';
 import { creativityOf, outputFieldsOf } from './outputContract';
 import {
@@ -448,6 +453,8 @@ export interface AgentStepsProps {
   readableKeys?: ReadableKeys;
   /** The account's helper library, for the cards under an LLM step's Helpers switch. */
   helperLibrary?: HelperLibrary;
+  /** The account's own tools, offered in an LLM step's Tools tab beside the built-in ones. */
+  ownTools?: OwnToolOption[];
   /**
    * A test run to show on the steps: the steps that ran light up with their
    * time, a For each lists its branches, a route marks the way taken, and the
@@ -852,6 +859,7 @@ export default function AgentSteps({
   approvalLabels,
   readableKeys: checkedKeys,
   helperLibrary,
+  ownTools,
   run,
   'data-testid': testId = 'agent-steps',
 }: AgentStepsProps): React.ReactElement {
@@ -1388,6 +1396,7 @@ export default function AgentSteps({
                 onRenamed={renamed}
                 inputName={graph.inputName}
                 helperLibrary={helperLibrary}
+                ownTools={ownTools}
                 stepName={stepName}
                 colorOfType={colorOfType}
                 labels={llmStepLabels}

@@ -29,21 +29,27 @@ import {
   harnessPromptOf,
   isAskedBefore,
   setAskBefore,
+  setAskBeforeNames,
   isAnsweringStep,
   isInFlow,
   isToolOn,
+  OwnToolOption,
+  ownToolGroups,
   searchesPerTurn,
   setHarnessPrompt,
   setSearchesPerTurn,
   setSimilarityThreshold,
   setStepTool,
+  setToolNames,
   similarityThreshold,
+  stepCanAsk,
   StepTool,
   stepToolNames,
   stepToolsSource,
   STEP_TOOLS,
   toolUnavailable,
   ToolUnavailable,
+  unavailableToolNames,
 } from './stepTools';
 import {
   dropRulesOf,
@@ -94,6 +100,11 @@ export interface LlmStepLabels extends HelperLabels {
   /** The switch under a tool that's on: its calls wait for the person's Approve. */
   askBefore: string;
   askBeforeOn: string;
+  /** The account's own HTTP tools; an MCP connector's tools go under its name. */
+  ownToolsTitle: string;
+  /** Names on the step's list that are neither built in nor one of the account's tools. */
+  unavailableTitle: string;
+  unavailableHint: string;
   creativity: string;
   creativityHint: string;
   creativityDefault: string;
@@ -184,6 +195,10 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
     'Steps inside a For each or Loop can’t ask the person: their reply would run every branch again.',
   askBefore: 'Ask before using',
   askBeforeOn: '· shows each call and waits for Approve',
+  ownToolsTitle: 'Your tools',
+  unavailableTitle: 'Not available',
+  unavailableHint:
+    'This step has these on, but they aren’t built in or among your tools any more. Turn them off, or connect them again.',
   creativity: 'Creativity',
   creativityHint: 'How much the wording may vary from run to run.',
   creativityDefault: 'Vendor default',
@@ -295,6 +310,8 @@ export interface LlmStepSettingsProps {
   inputName?: string;
   /** The account's helpers; without it the Helpers switch has no cards. */
   helperLibrary?: HelperLibrary;
+  /** The account's own tools (HTTP and MCP), switched on and off like the built-in ones. */
+  ownTools?: OwnToolOption[];
   stepName?: (stepId: string) => string;
   colorOfType?: (nodeType: string) => string | undefined;
   labels?: Partial<LlmStepLabels>;
@@ -326,6 +343,7 @@ export default function LlmStepSettings({
   onRenamed,
   inputName,
   helperLibrary,
+  ownTools = [],
   stepName = stepId => stepId,
   colorOfType = () => undefined,
   labels: labelsProp,
@@ -420,7 +438,14 @@ export default function LlmStepSettings({
     instructions.find(i => i.instructionId === instructionId)?.name ??
     instructionId;
 
-  const onCount = usable.filter(t => isToolOn(names, t)).length;
+  const ownOn = ownTools.filter(t => names.includes(t.name));
+  // A name the step has on that nobody offers stays listed, so it can be turned off.
+  const unavailableNames = unavailableToolNames(names, ownTools);
+  const onCount =
+    usable.filter(t => isToolOn(names, t)).length +
+    ownOn.length +
+    unavailableNames.length;
+  const toolTotal = usable.length + ownTools.length + unavailableNames.length;
   const blocked =
     source.kind === 'blocked'
       ? source.reason === 'routes'
@@ -428,7 +453,11 @@ export default function LlmStepSettings({
         : labels.toolsBlockedParallel
       : null;
   const rulesOnCount = WORKING_RULES.filter(r => isRuleOn(prompt, r.id)).length;
-  const toolsOn = STEP_TOOLS.filter(t => isToolOn(names, t)).map(t => t.name);
+  const toolsOn = [
+    ...STEP_TOOLS.filter(t => isToolOn(names, t)).map(t => t.name),
+    ...ownOn.map(t => t.label),
+    ...unavailableNames,
+  ];
 
   const digest = [
     instructionId
@@ -743,6 +772,72 @@ export default function LlmStepSettings({
     </>
   );
 
+  /** "Ask before using" under a tool that's on. */
+  const askRow = (
+    key: string,
+    label: string,
+    on: boolean,
+    onToggle: (on: boolean) => void
+  ) => (
+    <div className={styles.askBefore} data-testid={`${testId}-${key}-ask-row`}>
+      <Switch
+        checked={on}
+        onChange={onToggle}
+        label={`${labels.askBefore}: ${label}`}
+        data-testid={`${testId}-${key}-ask`}
+      />
+      <span>{labels.askBefore}</span>
+      {on && <span className={styles.hint}>{labels.askBeforeOn}</span>}
+    </div>
+  );
+
+  /** One of the account's own tools, switched like a built-in one. */
+  const ownToolRow = (tool: OwnToolOption) => {
+    const on = names.includes(tool.name);
+    const off = source.kind === 'blocked' && !on;
+    return (
+      <div
+        key={tool.name}
+        className={`${styles.toolRow} ${off ? styles.toolRowOff : ''}`}
+        data-testid={`${testId}-own-tool-row-${tool.name}`}
+      >
+        <div className={styles.toolLine}>
+          <span className={styles.toolText}>
+            <span className={styles.toolHead}>
+              <span className={styles.toolLabel}>
+                {tool.label}
+                {tool.description && (
+                  <InfoTip
+                    text={tool.description}
+                    data-testid={`${testId}-own-tool-${tool.name}-info`}
+                  />
+                )}
+              </span>
+              <code className={styles.toolCode}>{tool.name}</code>
+            </span>
+          </span>
+          <Switch
+            checked={on}
+            onChange={value =>
+              onChange(setToolNames(graph, id, [tool.name], value))
+            }
+            disabled={off}
+            label={tool.label}
+            data-testid={`${testId}-own-tool-${tool.name}`}
+          />
+        </div>
+        {on &&
+          stepCanAsk(graph, id) &&
+          askRow(
+            `own-tool-${tool.name}`,
+            tool.label,
+            asked.includes(tool.name),
+            value => onChange(setAskBeforeNames(graph, id, [tool.name], value))
+          )}
+      </div>
+    );
+  };
+
   const toolsPane = (
     <>
       <div className={styles.paneHead}>
@@ -755,7 +850,7 @@ export default function LlmStepSettings({
         <span className={styles.spacer} />
         {!blocked && (
           <span className={styles.aside} data-testid={`${testId}-tools-count`}>
-            {fill(labels.toolsCount, { on: onCount, total: usable.length })}
+            {fill(labels.toolsCount, { on: onCount, total: toolTotal })}
           </span>
         )}
       </div>
@@ -805,25 +900,14 @@ export default function LlmStepSettings({
                   data-testid={`${testId}-tool-${tool.id}`}
                 />
               </div>
-              {on && canAskBefore(graph, id, tool) && (
-                <div
-                  className={styles.askBefore}
-                  data-testid={`${testId}-tool-${tool.id}-ask-row`}
-                >
-                  <Switch
-                    checked={isAskedBefore(asked, tool)}
-                    onChange={value =>
-                      onChange(setAskBefore(graph, id, tool, value))
-                    }
-                    label={`${labels.askBefore}: ${tool.label}`}
-                    data-testid={`${testId}-tool-${tool.id}-ask`}
-                  />
-                  <span>{labels.askBefore}</span>
-                  {isAskedBefore(asked, tool) && (
-                    <span className={styles.hint}>{labels.askBeforeOn}</span>
-                  )}
-                </div>
-              )}
+              {on &&
+                canAskBefore(graph, id, tool) &&
+                askRow(
+                  `tool-${tool.id}`,
+                  tool.label,
+                  isAskedBefore(asked, tool),
+                  value => onChange(setAskBefore(graph, id, tool, value))
+                )}
               {reason && (
                 <span
                   className={`${styles.hint} ${styles.toolReason}`}
@@ -850,6 +934,55 @@ export default function LlmStepSettings({
           );
         })}
       </div>
+      {ownToolGroups(ownTools).map(group => (
+        <div
+          key={group.connector ?? ''}
+          className={styles.toolRows}
+          data-testid={`${testId}-own-tools${group.connector ? `-${group.connector}` : ''}`}
+        >
+          <div className={styles.groupTitle}>
+            {group.connector ?? labels.ownToolsTitle}
+          </div>
+          {group.tools.map(ownToolRow)}
+        </div>
+      ))}
+      {unavailableNames.length > 0 && (
+        <div
+          className={styles.toolRows}
+          data-testid={`${testId}-unavailable-tools`}
+        >
+          <div className={styles.groupTitle}>
+            {labels.unavailableTitle}
+            <InfoTip
+              text={labels.unavailableHint}
+              data-testid={`${testId}-unavailable-tools-info`}
+            />
+          </div>
+          {unavailableNames.map(name => (
+            <div
+              key={name}
+              className={styles.toolRow}
+              data-testid={`${testId}-unavailable-tool-row-${name}`}
+            >
+              <div className={styles.toolLine}>
+                <span className={styles.toolText}>
+                  <span className={styles.toolHead}>
+                    <code className={styles.toolCode}>{name}</code>
+                  </span>
+                </span>
+                <Switch
+                  checked
+                  onChange={value =>
+                    onChange(setToolNames(graph, id, [name], value))
+                  }
+                  label={name}
+                  data-testid={`${testId}-unavailable-tool-${name}`}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </>
   );
 

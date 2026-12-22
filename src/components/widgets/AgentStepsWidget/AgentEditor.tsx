@@ -57,6 +57,7 @@ import { insertApprovalStep } from './approvalModel';
 import type { LlmStepLabels } from './LlmStepSettings';
 import type { ReadableKeys } from './variables';
 import type { HelperLibrary } from './helperLibrary';
+import type { OwnToolOption } from './stepTools';
 import AgentCodeView, { AgentCodeLabels } from './AgentCodeView';
 import type { AgentSpecApi, SpecIssue } from './agentSpec';
 
@@ -234,6 +235,12 @@ export interface AgentEditorProps {
   readableKeys?: ReadableKeys;
   /** The account's helper library, for the cards under an LLM step's Helpers switch. */
   helperLibrary?: HelperLibrary;
+  /**
+   * The account's own tools (HTTP tools and MCP connectors' tools), offered in
+   * an LLM step's Tools tab beside the built-in ones. A name on a step's list
+   * that is neither built in nor here shows as not available.
+   */
+  ownTools?: OwnToolOption[];
   graphLabels?: Partial<GraphEditorLabels>;
   /** The Try it pane, at the top of the Steps view's right dock. */
   tryIt?: ReactNode;
@@ -347,6 +354,7 @@ export default function AgentEditor({
   llmStepLabels,
   readableKeys,
   helperLibrary,
+  ownTools,
   graphLabels,
   'data-testid': testId = 'agent-editor',
 }: AgentEditorProps): React.ReactElement {
@@ -1110,6 +1118,7 @@ export default function AgentEditor({
                 llmStepLabels={llmStepLabels}
                 readableKeys={readableKeys}
                 helperLibrary={helperLibrary}
+                ownTools={ownTools}
                 run={run}
                 data-testid={`${testId}-steps`}
               />

@@ -261,7 +261,10 @@ export type {
   ReadableKeys,
   TemplatePart,
 } from './components/widgets/AgentStepsWidget/variables';
-export { STEP_TOOLS } from './components/widgets/AgentStepsWidget/stepTools';
+export {
+  BUILT_IN_TOOL_NAMES,
+  STEP_TOOLS,
+} from './components/widgets/AgentStepsWidget/stepTools';
 export {
   default as AgentCodeView,
   DEFAULT_AGENT_CODE_LABELS,
@@ -322,7 +325,10 @@ export type {
   HelperUsage,
   LibraryHelper,
 } from './components/widgets/AgentStepsWidget/helperLibrary';
-export type { StepTool } from './components/widgets/AgentStepsWidget/stepTools';
+export type {
+  OwnToolOption,
+  StepTool,
+} from './components/widgets/AgentStepsWidget/stepTools';
 export {
   buildSteps,
   canonicalGraph,

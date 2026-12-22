@@ -4,6 +4,29 @@ import { fn } from '@storybook/test';
 import AgentEditor from './AgentEditor';
 import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
 import { HARNESS_OPENING, WORKING_RULES } from './workingRules';
+import type { OwnToolOption } from './stepTools';
+
+/** The account's own tools: an HTTP tool, and an MCP connector's tools. */
+const ownTools: OwnToolOption[] = [
+  {
+    name: 'create_ticket',
+    label: 'Create ticket',
+    description: 'Opens a ticket in the helpdesk.',
+    source: { kind: 'http', name: 'Helpdesk' },
+  },
+  {
+    name: 'linear_create_issue',
+    label: 'Create issue',
+    description: 'Files an issue in Linear.',
+    source: { kind: 'mcp', name: 'Linear' },
+  },
+  {
+    name: 'linear_search_issues',
+    label: 'Search issues',
+    description: 'Finds Linear issues by text.',
+    source: { kind: 'mcp', name: 'Linear' },
+  },
+];
 
 const simpleAgent: AgentGraph = {
   graphId: 'g1',
@@ -56,7 +79,9 @@ const simpleAgent: AgentGraph = {
           'fs_write',
           'fs_read',
           'fs_list',
+          'linear_create_issue',
         ],
+        ask_before: ['linear_create_issue'],
       }),
     },
   ],
@@ -130,6 +155,7 @@ const meta: Meta<typeof AgentEditor> = {
       { label: 'Conversation', onClick: fn() },
     ],
     category: 'CONVERSATION',
+    ownTools,
     categoryOptions: [
       { value: 'CONVERSATION', label: 'Conversation' },
       { value: 'TITLE_CREATOR', label: 'Title creator' },
@@ -170,6 +196,26 @@ export const RoutedAgent: Story = { args: { graph: routedAgent } };
 export const NewAgent: Story = { args: { graph: null } };
 
 export const ReadOnly: Story = { args: { graph: simpleAgent, readOnly: true } };
+
+/** A tool the account no longer has stays on the list, as not available, until it is turned off. */
+export const UnavailableTool: Story = {
+  args: {
+    graph: {
+      ...simpleAgent,
+      nodes: simpleAgent.nodes.map(n =>
+        n.nodeId === 'tools'
+          ? {
+              ...n,
+              config: JSON.stringify({
+                tools: ['web_search', 'create_ticket', 'retired_lookup'],
+              }),
+            }
+          : n
+      ),
+    },
+    initialStepId: 'agent',
+  },
+};
 
 export const GraphView: Story = {
   args: { graph: simpleAgent, defaultView: 'graph' },

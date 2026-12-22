@@ -110,6 +110,46 @@ export const STEP_TOOLS: StepTool[] = [
   },
 ];
 
+/** A tool of the account's own, listed in a step's Tools tab after the built-in ones. */
+export interface OwnToolOption {
+  /** The runtime name written to `tools`: an HTTP tool's row name, or `<connector>_<tool>` for MCP. */
+  name: string;
+  /** The name shown. */
+  label: string;
+  description?: string;
+  /** Where it comes from; MCP tools group under their connector. */
+  source?: { kind: 'http' | 'mcp'; name: string };
+}
+
+/** Every runtime name a built-in switch turns on. */
+export const BUILT_IN_TOOL_NAMES: string[] = STEP_TOOLS.flatMap(t => t.names);
+
+/** Own tools as the Tools tab groups them: HTTP tools first, then each MCP connector's. */
+export function ownToolGroups(
+  ownTools: OwnToolOption[]
+): { connector?: string; tools: OwnToolOption[] }[] {
+  const groups: { connector?: string; tools: OwnToolOption[] }[] = [];
+  const http = ownTools.filter(t => t.source?.kind !== 'mcp');
+  if (http.length > 0) groups.push({ tools: http });
+  ownTools.forEach(t => {
+    if (t.source?.kind !== 'mcp') return;
+    const group = groups.find(g => g.connector === t.source?.name);
+    if (group) group.tools.push(t);
+    else groups.push({ connector: t.source.name, tools: [t] });
+  });
+  return groups;
+}
+
+/** The names on the list that are neither built in nor one of the account's own tools. */
+export function unavailableToolNames(
+  names: string[],
+  ownTools: OwnToolOption[]
+): string[] {
+  return names.filter(
+    n => !BUILT_IN_TOOL_NAMES.includes(n) && !ownTools.some(t => t.name === n)
+  );
+}
+
 /**
  * What a Tools step with no `tools` list runs: the built-ins the runtime
  * enables by default (the others must be named).
@@ -390,11 +430,12 @@ export function canAskBefore(
   id: string,
   tool: StepTool
 ): boolean {
-  return (
-    tool.id !== 'askUser' &&
-    !ownerOf(graph, id) &&
-    stepToolsSource(graph, id).kind !== 'blocked'
-  );
+  return tool.id !== 'askUser' && stepCanAsk(graph, id);
+}
+
+/** Whether the step's tool calls can wait for the person's approval at all (own tools ask here). */
+export function stepCanAsk(graph: AgentGraph, id: string): boolean {
+  return !ownerOf(graph, id) && stepToolsSource(graph, id).kind !== 'blocked';
 }
 
 export function isAskedBefore(names: string[], tool: StepTool): boolean {
@@ -408,10 +449,20 @@ export function setAskBefore(
   tool: StepTool,
   on: boolean
 ): AgentGraph {
+  return setAskBeforeNames(graph, id, tool.names, on);
+}
+
+/** Turns "Ask before using" on or off for these runtime names together. */
+export function setAskBeforeNames(
+  graph: AgentGraph,
+  id: string,
+  toolNames: string[],
+  on: boolean
+): AgentGraph {
   const source = stepToolsSource(graph, id);
   if (source.kind === 'blocked') return graph;
-  const kept = askBeforeNames(graph, id).filter(n => !tool.names.includes(n));
-  const names = on ? [...kept, ...tool.names] : kept;
+  const kept = askBeforeNames(graph, id).filter(n => !toolNames.includes(n));
+  const names = on ? [...kept, ...toolNames] : kept;
   const askBefore = names.length > 0 ? names : undefined;
   if (source.kind === 'loop') {
     return source.toolsSteps.reduce(
@@ -429,8 +480,18 @@ export function setStepTool(
   tool: StepTool,
   on: boolean
 ): AgentGraph {
-  const names = stepToolNames(graph, id).filter(n => !tool.names.includes(n));
-  return setStepToolNames(graph, id, on ? [...names, ...tool.names] : names);
+  return setToolNames(graph, id, tool.names, on);
+}
+
+/** Turns these runtime names on or off together, keeping every other name in the list. */
+export function setToolNames(
+  graph: AgentGraph,
+  id: string,
+  toolNames: string[],
+  on: boolean
+): AgentGraph {
+  const names = stepToolNames(graph, id).filter(n => !toolNames.includes(n));
+  return setStepToolNames(graph, id, on ? [...names, ...toolNames] : names);
 }
 
 /** Web searches per turn (per branch inside a For each): the step's own budget, or its loop's. */
