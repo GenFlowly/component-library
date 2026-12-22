@@ -5,8 +5,9 @@ interface NumberInputProps {
   value: number | undefined;
   /** Called with each number in range as it is typed, and undefined when the field is cleared. */
   onChange: (value: number | undefined) => void;
-  min: number;
-  max: number;
+  /** The range; without one a side is open. */
+  min?: number;
+  max?: number;
   /** Whole numbers only. */
   integer?: boolean;
   step?: number | 'any';
@@ -26,8 +27,8 @@ interface NumberInputProps {
 export default function NumberInput({
   value,
   onChange,
-  min,
-  max,
+  min = -Infinity,
+  max = Infinity,
   integer = false,
   step,
   placeholder,
@@ -57,8 +58,8 @@ export default function NumberInput({
       className={className}
       type="number"
       inputMode={integer ? 'numeric' : 'decimal'}
-      min={min}
-      max={max}
+      min={Number.isFinite(min) ? min : undefined}
+      max={Number.isFinite(max) ? max : undefined}
       step={step ?? (integer ? 1 : 'any')}
       value={text}
       placeholder={placeholder}

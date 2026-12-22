@@ -106,8 +106,11 @@ export interface NodeConfigField {
   /** A select's choices, each with a line saying what it means. */
   options?: { value: string; label: string; hint?: string }[];
   placeholder?: string;
+  /** A number field's range: a typed number outside it is brought into it. */
   min?: number;
   max?: number;
+  /** A number field that takes whole numbers only. */
+  integer?: boolean;
   /** Optional hint rendered under the input. */
   hint?: string;
   /** A line always shown under a select or text input, such as why a choice isn't offered. */

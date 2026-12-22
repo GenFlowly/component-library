@@ -241,8 +241,8 @@ describe('flow blocks in the Steps view', () => {
     );
     const reopened = screen.getAllByTestId(`agent-steps-toggle-${id}`);
     fireEvent.click(reopened[reopened.length - 1]);
-    const lines = screen.getAllByTestId(`agent-steps-loop-${id}`);
-    expect(lines[lines.length - 1]).toHaveTextContent('is empty');
+    const types = screen.getAllByTestId(`agent-steps-loop-type-${id}`);
+    expect(types[types.length - 1]).toHaveValue('list_empty');
     expect(screen.getAllByTestId(`agent-steps-loop-value-${id}`)).toHaveLength(
       1
     );

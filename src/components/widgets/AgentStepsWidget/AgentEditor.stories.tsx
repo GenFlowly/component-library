@@ -176,7 +176,10 @@ const meta: Meta<typeof AgentEditor> = {
     category: 'CONVERSATION',
     ownTools,
     helperLibrary,
-    vendors: [{ id: 'OPENAI', label: 'OpenAI' }],
+    vendors: [
+      { id: 'OPENAI', label: 'OpenAI' },
+      { id: 'XAI', label: 'xAI' },
+    ],
     getModelsForVendor: () => Promise.resolve(['gpt-5.4-nano', 'gpt-5.4']),
     categoryOptions: [
       { value: 'CONVERSATION', label: 'Conversation' },
@@ -218,6 +221,89 @@ export const RoutedAgent: Story = { args: { graph: routedAgent } };
 export const NewAgent: Story = { args: { graph: null } };
 
 export const ReadOnly: Story = { args: { graph: simpleAgent, readOnly: true } };
+
+/**
+ * Memory with its recall settings, a For each over two vendors with its branch
+ * name and limits (click an item to edit it), and a Loop that ends when a
+ * value is true.
+ */
+export const FlowSteps: Story = {
+  args: {
+    graph: {
+      graphId: 'g3',
+      name: 'Second opinions',
+      entryPoint: 'mem',
+      maxIterations: 20,
+      edges: JSON.stringify({
+        edges: [
+          { from: 'mem', to: 'each' },
+          { from: 'each', to: 'loop' },
+          { from: 'loop', to: 'report' },
+          { from: 'report', to: END_NODE_ID },
+        ],
+        conditional_edges: [],
+      }),
+      nodes: [
+        {
+          nodeId: 'mem',
+          nodeType: 'MEMORY',
+          name: 'Memory',
+          config: JSON.stringify({
+            recall_recency_weight: 0.5,
+            recall_half_life_days: 14,
+          }),
+        },
+        {
+          nodeId: 'each',
+          nodeType: 'FOR_EACH',
+          name: 'Ask each vendor',
+          config: JSON.stringify({
+            items: [
+              { vendor: 'OPENAI', model: 'gpt-5.4-nano' },
+              { vendor: 'XAI', model: 'grok-4.3' },
+            ],
+            steps: ['answer'],
+            saves: 'answers',
+            label: '{item.vendor} · {item.model}',
+            maxParallel: 2,
+            maxItems: 10,
+            minKeyedVendors: 1,
+          }),
+        },
+        {
+          nodeId: 'answer',
+          nodeType: 'GENERATION',
+          name: 'Answer',
+          config: '{"input_template":"{original_query}","output_key":"answer"}',
+        },
+        {
+          nodeId: 'loop',
+          nodeType: 'LOOP',
+          name: 'Check until done',
+          config: JSON.stringify({
+            steps: ['check'],
+            exit: { key: 'done', type: 'bool' },
+            maxPasses: 3,
+          }),
+        },
+        {
+          nodeId: 'check',
+          nodeType: 'GENERATION',
+          name: 'Check',
+          config: '{"input_template":"{answers}","output_key":"done"}',
+        },
+        {
+          nodeId: 'report',
+          nodeType: 'GENERATION',
+          name: 'Report',
+          config:
+            '{"input_template":"{answers}","output_key":"generated_response"}',
+        },
+      ],
+    },
+    initialStepId: 'each',
+  },
+};
 
 /**
  * The answering step open, with its round cap, budgets, exact temperature and

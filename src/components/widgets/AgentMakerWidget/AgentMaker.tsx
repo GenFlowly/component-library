@@ -16,6 +16,7 @@ import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelec
 import TextEditor from '../TextEditorWidget/TextEditor';
 import { parseNodeConfig } from '../GraphEditorWidget/serialization';
 import { configFieldFor } from '../GraphEditorWidget/nodeSettings';
+import NumberInput from '../AgentStepsWidget/NumberInput';
 import {
   savedInstructionText,
   SavedInstructionTexts,
@@ -1187,14 +1188,7 @@ function NodeFlavor({
             </label>
           );
         }
-        const value =
-          field.type === 'number'
-            ? typeof raw === 'number'
-              ? raw
-              : ''
-            : typeof raw === 'string'
-              ? raw
-              : '';
+        const value = typeof raw === 'string' ? raw : '';
         return (
           <label key={field.key} className={styles.fieldLabel}>
             <span>
@@ -1206,29 +1200,29 @@ function NodeFlavor({
                 />
               )}
             </span>
-            <input
-              className={styles.plainInput}
-              type={field.type}
-              value={value}
-              min={field.min}
-              max={field.max}
-              step={field.type === 'number' ? 'any' : undefined}
-              placeholder={field.placeholder}
-              onChange={e => {
-                if (field.type === 'number') {
-                  const parsedNumber = Number(e.target.value);
-                  updateConfig({
-                    [field.key]:
-                      e.target.value === '' || Number.isNaN(parsedNumber)
-                        ? undefined
-                        : parsedNumber,
-                  });
-                } else {
-                  updateConfig({ [field.key]: e.target.value || undefined });
+            {field.type === 'number' ? (
+              <NumberInput
+                className={styles.plainInput}
+                value={typeof raw === 'number' ? raw : undefined}
+                min={field.min}
+                max={field.max}
+                integer={field.integer}
+                placeholder={field.placeholder}
+                onChange={next => updateConfig({ [field.key]: next })}
+                data-testid={`${testId}-field-${field.key}`}
+              />
+            ) : (
+              <input
+                className={styles.plainInput}
+                type={field.type}
+                value={value}
+                placeholder={field.placeholder}
+                onChange={e =>
+                  updateConfig({ [field.key]: e.target.value || undefined })
                 }
-              }}
-              data-testid={`${testId}-field-${field.key}`}
-            />
+                data-testid={`${testId}-field-${field.key}`}
+              />
+            )}
             {note}
           </label>
         );
