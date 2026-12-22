@@ -94,13 +94,14 @@ function Harness({
 }: {
   initial: AgentGraph;
   latest: { graph?: AgentGraph };
-  ownTools?: OwnToolOption[];
+  /** null: the host hasn't said which tools the account has. */
+  ownTools?: OwnToolOption[] | null;
 }) {
   const [graph, setGraph] = useState(initial);
   return (
     <AgentSteps
       graph={graph}
-      ownTools={ownTools}
+      ownTools={ownTools ?? undefined}
       onChange={next => {
         latest.graph = next;
         setGraph(next);
@@ -288,6 +289,30 @@ describe('own tools in a step’s Tools tab', () => {
     expect(
       screen.getByTestId('agent-steps-llm-agent-unavailable-tool-weather')
     ).toBeInTheDocument();
+  });
+
+  test('while the host hasn’t said which tools the account has, a name that isn’t built in is listed, not flagged', () => {
+    const latest: { graph?: AgentGraph } = {};
+    render(
+      <Harness
+        initial={agent(['web_search', 'weather'])}
+        latest={latest}
+        ownTools={null}
+      />
+    );
+    openTools('agent');
+    const listed = screen.getByTestId(
+      'agent-steps-llm-agent-unavailable-tools'
+    );
+    expect(listed).toHaveTextContent('Your tools');
+    expect(listed).not.toHaveTextContent('Not available');
+    expect(
+      screen.queryByTestId('agent-steps-llm-agent-unavailable-tools-info')
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByTestId('agent-steps-llm-agent-unavailable-tool-weather')
+    );
+    expect(configOf(latest.graph, 'tools').tools).toEqual(['web_search']);
   });
 
   test("a non-answering step's own tool goes on its own list and gives it a tool loop", () => {

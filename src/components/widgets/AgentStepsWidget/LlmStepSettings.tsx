@@ -413,7 +413,7 @@ export default function LlmStepSettings({
   onRenamed,
   inputName,
   helperLibrary,
-  ownTools = [],
+  ownTools,
   getModelsForVendor,
   stepName = stepId => stepId,
   colorOfType = () => undefined,
@@ -533,14 +533,17 @@ export default function LlmStepSettings({
     instructions.find(i => i.instructionId === instructionId)?.name ??
     instructionId;
 
-  const ownOn = ownTools.filter(t => names.includes(t.name));
+  // Until the host says which tools the account has, a name that isn't built in is just listed.
+  const ownKnown = ownTools !== undefined;
+  const offeredOwn = ownTools ?? [];
+  const ownOn = offeredOwn.filter(t => names.includes(t.name));
   // A name the step has on that nobody offers stays listed, so it can be turned off.
-  const unavailableNames = unavailableToolNames(names, ownTools);
+  const unavailableNames = unavailableToolNames(names, offeredOwn);
   const onCount =
     usable.filter(t => isToolOn(names, t)).length +
     ownOn.length +
     unavailableNames.length;
-  const toolTotal = usable.length + ownTools.length + unavailableNames.length;
+  const toolTotal = usable.length + offeredOwn.length + unavailableNames.length;
   const blocked =
     source.kind === 'blocked'
       ? source.reason === 'routes'
@@ -1108,7 +1111,7 @@ export default function LlmStepSettings({
           );
         })}
       </div>
-      {ownToolGroups(ownTools).map(group => (
+      {ownToolGroups(offeredOwn).map(group => (
         <div
           key={group.connector ?? ''}
           className={styles.toolRows}
@@ -1126,11 +1129,13 @@ export default function LlmStepSettings({
           data-testid={`${testId}-unavailable-tools`}
         >
           <div className={styles.groupTitle}>
-            {labels.unavailableTitle}
-            <InfoTip
-              text={labels.unavailableHint}
-              data-testid={`${testId}-unavailable-tools-info`}
-            />
+            {ownKnown ? labels.unavailableTitle : labels.ownToolsTitle}
+            {ownKnown && (
+              <InfoTip
+                text={labels.unavailableHint}
+                data-testid={`${testId}-unavailable-tools-info`}
+              />
+            )}
           </div>
           {unavailableNames.map(name => (
             <div
