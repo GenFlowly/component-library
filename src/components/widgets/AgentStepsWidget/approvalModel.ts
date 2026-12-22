@@ -110,7 +110,17 @@ export function approvalChoices(
   };
 }
 
-/** Writes the step's settings, and its Ask for changes route to its Send back step (none without one). */
+/** An Approval step's decisions: Approved and Not approved go on where the step went. */
+const APPROVAL_ROUTES = {
+  key: '',
+  type: 'approval' as const,
+  routes: ['approved', 'not_approved'],
+};
+
+/**
+ * Writes the step's settings, and its Ask for changes route to its Send back
+ * step (none without one). A step without its decisions' edge gets one.
+ */
 export function setApproval(
   graph: AgentGraph,
   id: string,
@@ -126,7 +136,10 @@ export function setApproval(
   put('question', value.question);
   put('send_back', value.sendBack);
   put('max_rounds', value.rounds);
-  const next = setStepConfig(graph, id, JSON.stringify(config));
+  let next = setStepConfig(graph, id, JSON.stringify(config));
+  if (!edgesOf(next).conditional_edges.some(c => c.from === id)) {
+    next = applyConditional(next, id, APPROVAL_ROUTES);
+  }
   const edges = edgesOf(next);
   const cond = edges.conditional_edges.find(c => c.from === id);
   if (!cond) return next;
@@ -155,11 +168,11 @@ export function insertApprovalStep(
       max_rounds: DEFAULT_APPROVAL_ROUNDS,
     })
   );
-  let next = applyConditional(insertStep(graph, node, position), node.nodeId, {
-    key: '',
-    type: 'approval',
-    routes: ['approved', 'not_approved'],
-  });
+  let next = applyConditional(
+    insertStep(graph, node, position),
+    node.nodeId,
+    APPROVAL_ROUTES
+  );
   const shown = approvalChoices(next, node.nodeId, kindOf, '').show.pop();
   const show = shown?.nodeId ?? '';
   next = setApproval(next, node.nodeId, {

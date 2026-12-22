@@ -11,6 +11,7 @@ import {
   mergeNodeTypeInfos,
 } from '../GraphEditorWidget/nodeTypeInfo';
 import { validateAgentGraph } from '../GraphEditorWidget/validation';
+import { APPROVAL_NODE_TYPE } from '../GraphEditorWidget/types';
 import type {
   AgentGraph,
   ConditionOption,
@@ -52,6 +53,7 @@ import AgentRunCompare, {
 } from './AgentRunCompare';
 import { flowsAround, newFlow } from './flowModel';
 import { insertRouteStep, ROUTE_NODE_TYPE, withRouteSteps } from './routeModel';
+import { insertApprovalStep } from './approvalModel';
 import type { LlmStepLabels } from './LlmStepSettings';
 import type { ReadableKeys } from './variables';
 import type { HelperLibrary } from './helperLibrary';
@@ -479,14 +481,25 @@ export default function AgentEditor({
       name,
       draft.nodes.map(n => n.name)
     );
-    if (nodeType === ROUTE_NODE_TYPE) {
-      const routed = insertRouteStep(draft, stepName, position);
-      const next = canonicalGraph(routed.graph);
+    // A Route or Approval step comes with its routes, as "Add a step" adds it.
+    const routing =
+      nodeType === ROUTE_NODE_TYPE
+        ? insertRouteStep(draft, stepName, position)
+        : nodeType === APPROVAL_NODE_TYPE
+          ? insertApprovalStep(
+              draft,
+              stepName,
+              position,
+              type => infoOf(type)?.kind
+            )
+          : null;
+    if (routing) {
+      const next = canonicalGraph(routing.graph);
       setDraft(next);
       if (view === 'graph') setCanvasGraph(next);
       setExpandedIds(ids => [
-        ...ids.filter(id => id !== routed.node.nodeId),
-        routed.node.nodeId,
+        ...ids.filter(id => id !== routing.node.nodeId),
+        routing.node.nodeId,
       ]);
       return;
     }

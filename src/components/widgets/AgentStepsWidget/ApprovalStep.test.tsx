@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import AgentSteps from './AgentSteps';
+import AgentEditor from './AgentEditor';
 import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
 import { parseEdgesJson } from '../GraphEditorWidget/serialization';
 import { validateAgentGraph } from '../GraphEditorWidget/validation';
@@ -174,6 +175,60 @@ describe('the Approval model', () => {
     expect(edgeOf(back, id)?.routes.changes).toBe('draft');
   });
 
+  test('a step without its decisions gets them back from its settings', () => {
+    // An Approval step saved with a plain edge only, as the side panel used to add it.
+    const bare: AgentGraph = {
+      ...emailAgent(),
+      edges: JSON.stringify({
+        edges: [
+          { from: 'draft', to: 'ok' },
+          { from: 'ok', to: 'send' },
+          { from: 'send', to: END_NODE_ID },
+        ],
+        conditional_edges: [],
+      }),
+      nodes: [
+        ...emailAgent().nodes,
+        {
+          nodeId: 'ok',
+          nodeType: 'APPROVAL',
+          name: 'Approval',
+          config: '{"question":"Approve this?","max_rounds":3}',
+        },
+      ],
+    };
+    const ok = bare.nodes.find(n => n.nodeId === 'ok');
+    const back = setApproval(bare, 'ok', {
+      ...approvalOf(ok),
+      show: 'draft',
+      sendBack: 'draft',
+    });
+    expect(edgeOf(back, 'ok')).toEqual({
+      from: 'ok',
+      condition_key: '',
+      condition_type: 'approval',
+      routes: { approved: 'send', not_approved: 'send', changes: 'draft' },
+    });
+    expect(parseEdgesJson(back.edges).edges).not.toContainEqual({
+      from: 'ok',
+      to: 'send',
+    });
+    expect(validateAgentGraph(back)).toEqual([]);
+
+    const nowhere = setApproval(bare, 'ok', {
+      ...approvalOf(ok),
+      show: 'draft',
+    });
+    expect(edgeOf(nowhere, 'ok')?.routes).toEqual({
+      approved: 'send',
+      not_approved: 'send',
+    });
+    // A step that has its decisions keeps where they go.
+    expect(
+      edgeOf(setApproval(back, 'ok', approvalOf(ok)), 'ok')?.routes
+    ).toEqual({ approved: 'send', not_approved: 'send' });
+  });
+
   test('removing the step it shows clears its settings and its way back', () => {
     const { graph, node } = withApproval();
     const next = removeStep(graph, 'draft');
@@ -245,6 +300,34 @@ describe('an Approval step in the Steps view', () => {
     ).toHaveTextContent(
       'If Not approved· rejected, no reply, or out of rounds'
     );
+  });
+
+  test('added from the side panel, it gets its decisions and Send back to wires its way back', () => {
+    const onSave = jest.fn();
+    render(<AgentEditor graph={emailAgent()} onSave={onSave} />);
+    fireEvent.click(screen.getByTestId('agent-editor-palette-APPROVAL'));
+    const settings = 'agent-editor-steps-approval-settings-new-1';
+    // At the end, after Send, it shows Send and sends back to it.
+    expect(screen.getByTestId(`${settings}-show`)).toHaveValue('send');
+    expect(screen.getByTestId(`${settings}-send-back`)).toHaveValue('send');
+    fireEvent.change(screen.getByTestId(`${settings}-send-back`), {
+      target: { value: 'draft' },
+    });
+    fireEvent.click(screen.getByTestId('agent-editor-save'));
+    const saved: AgentGraph = onSave.mock.calls[0][0];
+    expect(edgeOf(saved, 'new-1')).toEqual({
+      from: 'new-1',
+      condition_key: '',
+      condition_type: 'approval',
+      routes: {
+        approved: END_NODE_ID,
+        not_approved: END_NODE_ID,
+        changes: 'draft',
+      },
+    });
+    expect(
+      screen.getByTestId('agent-editor-steps-lane-new-1-changes')
+    ).toHaveTextContent('Back to Draft · while rounds are left');
   });
 
   test('its settings write the config and the way back', () => {
