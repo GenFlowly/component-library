@@ -168,6 +168,7 @@ const meta: Meta<typeof AgentEditor> = {
   args: {
     onSave: fn(),
     onDirtyChange: fn(),
+    onDraftChange: fn(),
     onCategoryChange: fn(),
     breadcrumbs: [
       { label: 'Agents' },

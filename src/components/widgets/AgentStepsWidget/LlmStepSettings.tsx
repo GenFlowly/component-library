@@ -320,7 +320,7 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
     'Once the tool rounds pass this many tokens, the older ones are summarized to make room. Empty: {count}.',
   compactModel: 'Summarize with',
   compactModelHint:
-    'The model that writes the summary, one of the step’s vendor. Empty: the model the chat runs on.',
+    'The model that writes the summary, a model of the step’s vendor. Empty: the model the chat runs on.',
   compactModelDefault: 'The chat’s model',
   rulesTextTitle: 'Working rules · text',
   rulesTextSubtitle: 'Sent before the persona.',
