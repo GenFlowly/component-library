@@ -456,7 +456,8 @@
         "fileWrite": "file write",
         "fileList": "file list",
         "pdf": "PDF creation",
-        "askUser": "the ask-the-person tool"
+        "askUser": "the ask-the-person tool",
+        "readTurn": "the earlier-turn reader"
       },
       "round": {
         "label": "Round {{round}} of {{max}}",
@@ -566,6 +567,7 @@
         "documents": "Documents",
         "todos": "To-dos",
         "similarity": "Similarity",
+        "turns": "Earlier turns",
         "human": "Asked you",
         "other": "Other tool",
         "failed": "Failed",

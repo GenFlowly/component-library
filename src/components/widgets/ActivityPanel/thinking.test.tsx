@@ -13,6 +13,9 @@ import {
   thinkingRun,
 } from './thinking';
 import ActivityPanel from './ActivityPanel';
+import { laneLabel } from './ActivityTimeline';
+import { toolLabel } from './activity.format';
+import i18n from 'i18next';
 import StepFields from './StepFields';
 import claim from './fixtures/thinking/claim_comparison.json';
 import delegate from './fixtures/thinking/ask_delegate.json';
@@ -134,6 +137,22 @@ describe('thinkingRun', () => {
     expect(laneOfTool('web_search')).toBe('search');
     expect(laneOfTool('spawn_agent')).toBe('subagent');
     expect(laneOfTool('generate_pdf')).toBe('documents');
+    expect(laneOfTool('read_conversation_turn')).toBe('turns');
+  });
+
+  test('reading an earlier turn has its own lane, colour and name', () => {
+    const themes = fs.readFileSync(
+      path.join(__dirname, '../../../styles/themes.scss'),
+      'utf8'
+    );
+    expect(themes.match(/--color-accent-gold: #[0-9a-f]{6};/g)).toHaveLength(2);
+    expect(
+      fs.readFileSync(path.join(__dirname, 'Thinking.module.scss'), 'utf8')
+    ).toMatch(/\.lane-turns \{\s+--lane: #\{\$color-accent-gold\};/);
+    expect(toolLabel(i18n.t, 'read_conversation_turn')).toBe(
+      'the earlier-turn reader'
+    );
+    expect(laneLabel(i18n.t, 'turns')).toBe('Earlier turns');
   });
 
   test('a live run lists the planned steps still to come', () => {

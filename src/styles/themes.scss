@@ -49,12 +49,14 @@
   --color-accent-teal: #1a7fa8;
   // The current find match: white text on it reads at 4.76:1
   --color-find-match: #a86209;
-  // Thinking-panel tool lanes (subagent, files, documents, to-dos, similarity)
+  // Thinking-panel tool lanes (subagent, files, documents, to-dos, similarity,
+  // earlier turns)
   --color-accent-rose: #c2185b;
   --color-accent-indigo: #3f51b5;
   --color-accent-orange: #d9480f;
   --color-accent-lime: #5c8d1b;
   --color-accent-cyan: #0e7c86;
+  --color-accent-gold: #8a7400;
   // A coding agent's work (the Coding agent step and its lane)
   --color-accent-fuchsia: #c2189f;
 
@@ -175,6 +177,7 @@
   --color-accent-orange: #ff8a3d;
   --color-accent-lime: #a3d65c;
   --color-accent-cyan: #3ec9d6;
+  --color-accent-gold: #e3c41f;
   --color-accent-fuchsia: #ff6fdc;
 
   // Shadow (darker shadows for dark mode)
@@ -228,6 +231,7 @@ $color-accent-indigo: var(--color-accent-indigo);
 $color-accent-orange: var(--color-accent-orange);
 $color-accent-lime: var(--color-accent-lime);
 $color-accent-cyan: var(--color-accent-cyan);
+$color-accent-gold: var(--color-accent-gold);
 $color-accent-fuchsia: var(--color-accent-fuchsia);
 
 $shadow-sm: var(--shadow-sm);

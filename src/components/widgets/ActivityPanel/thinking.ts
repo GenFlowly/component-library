@@ -42,6 +42,7 @@ export type ThinkingLane =
   | 'documents'
   | 'todos'
   | 'similarity'
+  | 'turns'
   | 'human'
   | 'coding'
   | 'other'
@@ -59,6 +60,7 @@ export const TOOL_LANES: Record<string, ThinkingLane> = {
   document: 'documents',
   write_todos: 'todos',
   similarity: 'similarity',
+  read_conversation_turn: 'turns',
   ask_user: 'human',
   search_memories: 'memory',
 };

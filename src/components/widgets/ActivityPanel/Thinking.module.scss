@@ -827,6 +827,9 @@ $mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 .lane-similarity {
   --lane: #{$color-accent-cyan};
 }
+.lane-turns {
+  --lane: #{$color-accent-gold};
+}
 .lane-coding {
   --lane: #{$color-accent-fuchsia};
 }
