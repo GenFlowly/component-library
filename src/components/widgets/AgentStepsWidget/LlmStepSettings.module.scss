@@ -215,6 +215,20 @@
   box-sizing: border-box;
 }
 
+// Room for a token count or a model name.
+.wideInput {
+  width: 9rem;
+  max-width: 100%;
+}
+
+// The Creativity presets with the exact temperature under them.
+.creativity {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 .ruleGroups {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -286,6 +300,7 @@
 
 .loopLine {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   font-size: 0.78rem;
@@ -303,6 +318,14 @@
   font-size: 0.72rem;
   line-height: 1.45;
   color: $color-text-muted;
+}
+
+// The answering step's budgets, under the loop line.
+.loopSettings {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  padding-left: 21px;
 }
 
 .textPanel {

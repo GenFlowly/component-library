@@ -559,6 +559,79 @@ export function setSimilarityThreshold(
   return setConfig(graph, id, { similarityThreshold: threshold });
 }
 
+/**
+ * A limit on the step's tool calls: kept on its loop's Tools step for the
+ * answering step without a list (`loop`), else on the step (`own`), as the
+ * searches per turn are.
+ */
+export type ToolLimit = 'searchCap' | 'resultChars';
+
+export const TOOL_LIMITS: Record<
+  ToolLimit,
+  { loop: string; own: string; min: number; max: number; fallback: number }
+> = {
+  /** The most web searches a turn may run, the extra ones later rounds get included. */
+  searchCap: {
+    loop: 'max_web_searches_hard',
+    own: 'maxWebSearchesHard',
+    min: 1,
+    max: 20,
+    fallback: 5,
+  },
+  /** The longest tool result the model reads whole; a longer one is kept as a file. */
+  resultChars: {
+    loop: 'max_tool_result_chars',
+    own: 'maxToolResultChars',
+    min: 500,
+    max: 200000,
+    fallback: 8000,
+  },
+};
+
+/** The step's own value for the limit, or undefined when it sets none (the runtime's applies). */
+export function toolLimit(
+  graph: AgentGraph,
+  id: string,
+  limit: ToolLimit
+): number | undefined {
+  const source = stepToolsSource(graph, id);
+  if (source.kind === 'blocked') return undefined;
+  const holder =
+    source.kind === 'loop'
+      ? graph.nodes.find(n => n.nodeId === source.toolsSteps[0])
+      : graph.nodes.find(n => n.nodeId === id);
+  const { loop, own } = TOOL_LIMITS[limit];
+  const value = parseConfig(holder)[source.kind === 'loop' ? loop : own];
+  return typeof value === 'number' && Number.isFinite(value)
+    ? value
+    : undefined;
+}
+
+/** Sets the limit where the step's tool list lives; undefined removes it. */
+export function setToolLimit(
+  graph: AgentGraph,
+  id: string,
+  limit: ToolLimit,
+  value: number | undefined
+): AgentGraph {
+  const source = stepToolsSource(graph, id);
+  if (source.kind === 'blocked') return graph;
+  const { loop, own, min, max } = TOOL_LIMITS[limit];
+  if (
+    value !== undefined &&
+    (!Number.isInteger(value) || value < min || value > max)
+  ) {
+    return graph;
+  }
+  if (source.kind === 'loop') {
+    return source.toolsSteps.reduce(
+      (g, t) => setConfig(g, t, { [loop]: value }),
+      graph
+    );
+  }
+  return setConfig(graph, id, { [own]: value });
+}
+
 /** The step runs inside a For each or Loop step: budgets are per branch. */
 export function isInFlow(graph: AgentGraph, id: string): boolean {
   return Boolean(ownerOf(graph, id));

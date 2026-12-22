@@ -506,11 +506,12 @@ export function renameBlind(
 }
 
 /** Points every step that reads `from` at `to`: its placeholders ({from}, {from.field}) and
- *  the config values that name it (an itemsFrom, an exit key). */
+ *  the config values that name it (an itemsFrom, an exit key). `only` limits it to some steps. */
 export function renameKeyReferences(
   graph: AgentGraph,
   from: string,
-  to: string
+  to: string,
+  only: (nodeId: string) => boolean = () => true
 ): AgentGraph {
   if (from === to) return graph;
   const placeholder = new RegExp(
@@ -530,6 +531,7 @@ export function renameKeyReferences(
   return {
     ...graph,
     nodes: graph.nodes.map(n => {
+      if (!only(n.nodeId)) return n;
       const config = parseConfig(n);
       const next = JSON.stringify(rewrite(config));
       return next === JSON.stringify(config) ? n : { ...n, config: next };

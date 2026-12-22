@@ -159,8 +159,15 @@ describe('LLM step settings', () => {
       screen.getByTestId('agent-steps-llm-agent-panel-prompt')
     ).toHaveAttribute('aria-labelledby', 'agent-steps-llm-agent-tab-prompt');
     expect(screen.getByTestId('agent-steps-llm-agent-loop')).toHaveTextContent(
-      'Calls tools while the model asks for them, then answers · up to 40 rounds'
+      'Calls tools while the model asks for them, then answers · up to rounds'
     );
+    // The step sets no cap of its own: the agent's Max rounds shows in its field.
+    expect(screen.getByTestId('agent-steps-llm-agent-max-rounds')).toHaveValue(
+      null
+    );
+    expect(
+      screen.getByTestId('agent-steps-llm-agent-max-rounds')
+    ).toHaveAttribute('placeholder', '40');
     expect(
       screen.getByTestId('agent-steps-llm-agent-digest')
     ).toHaveTextContent(
@@ -489,13 +496,14 @@ describe('the editor', () => {
     render(<AgentEditor graph={agent()} onSave={jest.fn()} />);
     fireEvent.click(screen.getByTestId('agent-editor-steps-toggle-agent'));
     const loop = screen.getByTestId('agent-editor-steps-llm-agent-loop');
-    expect(loop).toHaveTextContent('up to 40 rounds');
+    const cap = screen.getByTestId('agent-editor-steps-llm-agent-max-rounds');
+    expect(cap).toHaveAttribute('placeholder', '40');
     expect(loop).toHaveTextContent('round n of 40');
 
     fireEvent.change(screen.getByTestId('agent-editor-max-rounds'), {
       target: { value: '12' },
     });
-    expect(loop).toHaveTextContent('up to 12 rounds');
+    expect(cap).toHaveAttribute('placeholder', '12');
     expect(loop).toHaveTextContent('round n of 12');
 
     const dock = screen.getByTestId('agent-editor-dock');

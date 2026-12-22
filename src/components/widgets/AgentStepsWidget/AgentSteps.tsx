@@ -1397,6 +1397,7 @@ export default function AgentSteps({
                 inputName={graph.inputName}
                 helperLibrary={helperLibrary}
                 ownTools={ownTools}
+                getModelsForVendor={getModelsForVendor}
                 stepName={stepName}
                 colorOfType={colorOfType}
                 labels={llmStepLabels}

@@ -10,6 +10,7 @@ import styles from './LlmStepSettings.module.scss';
 import { Icon } from '../../common/Icon/Icon';
 import InfoTip from '../../common/InfoTip/InfoTip';
 import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelectWithHint';
+import { Grid, GridCol } from '../../common/Grid/Grid';
 import PillButton from '../../common/PillButton/PillButton';
 import Switch from '../../common/Switch/Switch';
 import { ICONS } from '../../../constants/icons';
@@ -40,6 +41,7 @@ import {
   setSearchesPerTurn,
   setSimilarityThreshold,
   setStepTool,
+  setToolLimit,
   setToolNames,
   similarityThreshold,
   stepCanAsk,
@@ -47,10 +49,13 @@ import {
   stepToolNames,
   stepToolsSource,
   STEP_TOOLS,
+  toolLimit,
+  TOOL_LIMITS,
   toolUnavailable,
   ToolUnavailable,
   unavailableToolNames,
 } from './stepTools';
+import { canAnswer, makeAnsweringStep } from './answeringStep';
 import {
   dropRulesOf,
   HARNESS_OPENING,
@@ -67,6 +72,7 @@ import { EditorDockContext } from './editorDock';
 import { includesHistory, previewOf } from './promptPreview';
 import OutputFieldsEditor, { FieldRename } from './OutputFieldsEditor';
 import NameInput from './NameInput';
+import NumberInput from './NumberInput';
 import HelperCards, {
   DEFAULT_HELPER_LABELS,
   HelperLabels,
@@ -109,6 +115,17 @@ export interface LlmStepLabels extends HelperLabels {
   creativityHint: string;
   creativityDefault: string;
   creativityCustom: string;
+  /** The exact temperature beside the Creativity presets. */
+  temperature: string;
+  temperatureHint: string;
+  /** The saved helper the step runs as (its instruction, model and round cap). */
+  runsAsHelper: string;
+  runsAsHelperHint: string;
+  noHelper: string;
+  helperUnavailable: string;
+  /** The Response tab's switch that makes the step the one that answers. */
+  answers: string;
+  answersHint: string;
   itemModel: string;
   givesBack: string;
   answerHasNoFields: string;
@@ -138,6 +155,13 @@ export interface LlmStepLabels extends HelperLabels {
   searchesPerTurnHint: string;
   searchesPerBranch: string;
   searchesPerBranchHint: string;
+  /** The most web searches a turn (or a branch) may run, the extra ones included. */
+  searchCapPerTurn: string;
+  searchCapPerBranch: string;
+  searchCapHint: string;
+  /** The longest tool result the model reads whole. */
+  resultChars: string;
+  resultCharsHint: string;
   similarityThreshold: string;
   similarityThresholdHint: string;
   howItWorks: string;
@@ -154,6 +178,17 @@ export interface LlmStepLabels extends HelperLabels {
   rulesCount: string;
   loopLine: string;
   loopExplain: string;
+  /** The round cap's field in the loop line, and its tip. */
+  maxRounds: string;
+  maxRoundsHint: string;
+  /** The answering step's budgets, under the loop line. */
+  turnTokens: string;
+  turnTokensHint: string;
+  compactAfter: string;
+  compactAfterHint: string;
+  compactModel: string;
+  compactModelHint: string;
+  compactModelDefault: string;
   rulesTextTitle: string;
   rulesTextSubtitle: string;
   runtimeLine: string;
@@ -170,6 +205,7 @@ export interface LlmStepLabels extends HelperLabels {
   digestGivesBack: string;
   digestSavedAs: string;
   digestAnswers: string;
+  digestHelper: string;
 }
 
 export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
@@ -203,6 +239,17 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   creativityHint: 'How much the wording may vary from run to run.',
   creativityDefault: 'Vendor default',
   creativityCustom: 'Custom ({value})',
+  temperature: 'Temperature',
+  temperatureHint:
+    'The exact value, from 0 to 2. The Creativity presets set it too. Empty: the vendor’s default.',
+  runsAsHelper: 'Runs as a helper',
+  runsAsHelperHint:
+    'The step uses the helper’s instruction, model and round cap wherever it doesn’t set its own.',
+  noHelper: 'No helper',
+  helperUnavailable: 'Not available ({id})',
+  answers: 'Answers the person',
+  answersHint:
+    'Its response is the answer the person sees. One step answers: the step that answered before keeps its response under a name of its own, and the steps that read it follow.',
   itemModel: 'Each item’s vendor and model',
   givesBack: 'Response',
   answerHasNoFields: 'No fields: the reply is the answer the person sees.',
@@ -236,6 +283,13 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
     'After that, each later round gets one more search, up to {cap}.',
   searchesPerBranch: 'Searches per branch',
   searchesPerBranchHint: 'Each branch has its own budget.',
+  searchCapPerTurn: 'Search cap per turn',
+  searchCapPerBranch: 'Search cap per branch',
+  searchCapHint:
+    'The most searches it may run, the extra ones included. Empty: {cap}. A limit set in Settings → Tools → Web Search wins.',
+  resultChars: 'Longest tool result (characters)',
+  resultCharsHint:
+    'A longer result is kept as a file, and the model reads its start and end. Empty: {count}.',
   similarityThreshold: 'Similarity threshold',
   similarityThresholdHint:
     'Two texts count as the same when the cosine similarity of their embeddings is at least this, from 0 to 1. Raise it to split loose groups; lower it to join near matches.',
@@ -256,6 +310,18 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
     'Calls tools while the model asks for them, then answers · up to {count} rounds',
   loopExplain:
     'Each round the model sees “round n of {count}”. Three rounds before the cap it is told to wrap up. The last round runs without tools and answers with what it has.',
+  maxRounds: 'Rounds for this step',
+  maxRoundsHint: 'From 1 to 100. Empty: the agent’s Max rounds ({count}).',
+  turnTokens: 'Token budget per turn',
+  turnTokensHint:
+    'After this many tokens in one turn, the step stops calling tools and answers with what it has. Empty or 0: no budget.',
+  compactAfter: 'Summarize after (tokens)',
+  compactAfterHint:
+    'Once the tool rounds pass this many tokens, the older ones are summarized to make room. Empty: {count}.',
+  compactModel: 'Summarize with',
+  compactModelHint:
+    'The model that writes the summary, one of the step’s vendor. Empty: the model the chat runs on.',
+  compactModelDefault: 'The chat’s model',
   rulesTextTitle: 'Working rules · text',
   rulesTextSubtitle: 'Sent before the persona.',
   runtimeLine:
@@ -274,11 +340,13 @@ export const DEFAULT_LLM_STEP_LABELS: LlmStepLabels = {
   digestGivesBack: 'gives back {fields}',
   digestSavedAs: 'saved as {name}',
   digestAnswers: 'answers the person',
+  digestHelper: 'runs as {name}',
 };
 
-/** The web search cap the runtime holds every turn to (Settings → Tools). */
-const SEARCH_HARD_CAP = 5;
 const SEARCHES_MAX = 20;
+const MAX_ROUNDS = 100;
+/** The runtime's summarizing point for the answering step's tool rounds. */
+const COMPACT_AFTER_DEFAULT = 40000;
 
 function fill(
   template: string,
@@ -312,6 +380,8 @@ export interface LlmStepSettingsProps {
   helperLibrary?: HelperLibrary;
   /** The account's own tools (HTTP and MCP), switched on and off like the built-in ones. */
   ownTools?: OwnToolOption[];
+  /** The models of a vendor, for the answering step's summarizing model. */
+  getModelsForVendor?: (vendor: string) => Promise<string[]>;
   stepName?: (stepId: string) => string;
   colorOfType?: (nodeType: string) => string | undefined;
   labels?: Partial<LlmStepLabels>;
@@ -344,6 +414,7 @@ export default function LlmStepSettings({
   inputName,
   helperLibrary,
   ownTools = [],
+  getModelsForVendor,
   stepName = stepId => stepId,
   colorOfType = () => undefined,
   labels: labelsProp,
@@ -367,6 +438,30 @@ export default function LlmStepSettings({
   const inFlow = isInFlow(graph, id);
   const loops = callsTools(graph, id);
   const rounds = Number(config.max_rounds) || graph.maxIterations;
+  const compactModel =
+    typeof config.compaction_model === 'string' ? config.compaction_model : '';
+  // The round cap's field sits where the loop line says the count.
+  const [roundsBefore, roundsAfter = ''] = labels.loopLine.split('{count}');
+  const numberOf = (key: string) =>
+    typeof config[key] === 'number' ? (config[key] as number) : undefined;
+  const helperId = typeof config.helper === 'string' ? config.helper : '';
+  const helper = helperLibrary?.helpers.find(h => h.id === helperId);
+  const vendor =
+    config.model_preference && typeof config.model_preference === 'object'
+      ? (config.model_preference as { vendor?: unknown }).vendor
+      : undefined;
+  const stepVendor = typeof vendor === 'string' ? vendor : '';
+  const [vendorModels, setVendorModels] = useState<string[]>([]);
+  useEffect(() => {
+    if (!answering || !stepVendor || !getModelsForVendor) return undefined;
+    let current = true;
+    getModelsForVendor(stepVendor)
+      .then(models => current && setVendorModels(models))
+      .catch(() => current && setVendorModels([]));
+    return () => {
+      current = false;
+    };
+  }, [answering, stepVendor, getModelsForVendor]);
   const prompt = harnessPromptOf(graph, id);
   const toolOn = (tool: ToolId) =>
     isToolOn(names, STEP_TOOLS.find(t => t.id === tool) as StepTool);
@@ -466,6 +561,9 @@ export default function LlmStepSettings({
         ? labels.inlineInstruction
         : labels.noInstruction,
     model,
+    helperId
+      ? fill(labels.digestHelper, { name: helper?.name ?? helperId })
+      : null,
     includesHistory(config) ? labels.digestHistory : null,
     blocked
       ? null
@@ -540,35 +638,58 @@ export default function LlmStepSettings({
   };
 
   const creativityField = (
-    <InputSelectWithHint
-      layout="stacked"
-      hint={labels.creativity}
-      info={labels.creativityHint}
-      placeholder={labels.creativityDefault}
-      value={creativity}
-      onChange={value => {
-        const preset = CREATIVITY_PRESETS.find(p => p.id === value);
-        if (preset) setConfig({ temperature: preset.value });
-        else if (value === 'default') setConfig({ temperature: undefined });
-      }}
-      options={[
-        { label: labels.creativityDefault, value: 'default' },
-        ...CREATIVITY_PRESETS.map(p => ({ label: p.label, value: p.id })),
-        ...(creativity === 'custom'
-          ? [
-              {
-                label: fill(labels.creativityCustom, {
-                  value: String(config.temperature),
-                }),
-                value: 'custom',
-              },
-            ]
-          : []),
-      ]}
-      data-testid={`${testId}-creativity`}
-    />
+    <div className={styles.creativity}>
+      <InputSelectWithHint
+        layout="stacked"
+        hint={labels.creativity}
+        info={labels.creativityHint}
+        placeholder={labels.creativityDefault}
+        value={creativity}
+        onChange={value => {
+          const preset = CREATIVITY_PRESETS.find(p => p.id === value);
+          if (preset) setConfig({ temperature: preset.value });
+          else if (value === 'default') setConfig({ temperature: undefined });
+        }}
+        options={[
+          { label: labels.creativityDefault, value: 'default' },
+          ...CREATIVITY_PRESETS.map(p => ({ label: p.label, value: p.id })),
+          ...(creativity === 'custom'
+            ? [
+                {
+                  label: fill(labels.creativityCustom, {
+                    value: String(config.temperature),
+                  }),
+                  value: 'custom',
+                },
+              ]
+            : []),
+        ]}
+        data-testid={`${testId}-creativity`}
+      />
+      <span className={styles.toolSetting}>
+        <span className={styles.toolSettingLabel}>
+          {labels.temperature}
+          <InfoTip
+            text={labels.temperatureHint}
+            data-testid={`${testId}-temperature-info`}
+          />
+        </span>
+        <NumberInput
+          className={styles.toolSettingInput}
+          value={numberOf('temperature')}
+          onChange={value => setConfig({ temperature: value })}
+          min={0}
+          max={2}
+          step={0.1}
+          aria-label={labels.temperature}
+          data-testid={`${testId}-temperature`}
+        />
+      </span>
+    </div>
   );
 
+  const searchCap =
+    toolLimit(graph, id, 'searchCap') ?? TOOL_LIMITS.searchCap.fallback;
   const searchesRow = (
     <div className={styles.toolSetting}>
       <span className={styles.toolSettingLabel}>
@@ -577,7 +698,7 @@ export default function LlmStepSettings({
           text={
             inFlow
               ? labels.searchesPerBranchHint
-              : fill(labels.searchesPerTurnHint, { cap: SEARCH_HARD_CAP })
+              : fill(labels.searchesPerTurnHint, { cap: searchCap })
           }
           data-testid={`${testId}-searches-info`}
         />
@@ -596,6 +717,30 @@ export default function LlmStepSettings({
           }
         }}
         data-testid={`${testId}-searches`}
+      />
+      <span className={styles.toolSettingLabel}>
+        {inFlow ? labels.searchCapPerBranch : labels.searchCapPerTurn}
+        <InfoTip
+          text={fill(labels.searchCapHint, {
+            cap: TOOL_LIMITS.searchCap.fallback,
+          })}
+          data-testid={`${testId}-search-cap-info`}
+        />
+      </span>
+      <NumberInput
+        className={styles.toolSettingInput}
+        value={toolLimit(graph, id, 'searchCap')}
+        onChange={value =>
+          onChange(setToolLimit(graph, id, 'searchCap', value))
+        }
+        min={TOOL_LIMITS.searchCap.min}
+        max={TOOL_LIMITS.searchCap.max}
+        integer
+        placeholder={String(TOOL_LIMITS.searchCap.fallback)}
+        aria-label={
+          inFlow ? labels.searchCapPerBranch : labels.searchCapPerTurn
+        }
+        data-testid={`${testId}-search-cap`}
       />
     </div>
   );
@@ -717,9 +862,38 @@ export default function LlmStepSettings({
     </div>
   );
 
+  const helperField = helperLibrary && (
+    <Grid gap="sm">
+      <GridCol span={12} md={6}>
+        <InputSelectWithHint
+          layout="stacked"
+          hint={labels.runsAsHelper}
+          info={labels.runsAsHelperHint}
+          placeholder={labels.noHelper}
+          value={helperId}
+          onChange={value => setConfig({ helper: value || undefined })}
+          options={[
+            { label: labels.noHelper, value: '' },
+            ...helperLibrary.helpers.map(h => ({ label: h.name, value: h.id })),
+            ...(helperId && !helper
+              ? [
+                  {
+                    label: fill(labels.helperUnavailable, { id: helperId }),
+                    value: helperId,
+                  },
+                ]
+              : []),
+          ]}
+          data-testid={`${testId}-helper`}
+        />
+      </GridCol>
+    </Grid>
+  );
+
   const instructionPane = (
     <>
       {answering && <span className={styles.hint}>{labels.personaNote}</span>}
+      {helperField}
       {settings(creativityField)}
     </>
   );
@@ -983,11 +1157,65 @@ export default function LlmStepSettings({
           ))}
         </div>
       )}
+      {!blocked && names.length > 0 && (
+        <div className={styles.toolSetting}>
+          <span className={styles.toolSettingLabel}>
+            {labels.resultChars}
+            <InfoTip
+              text={fill(labels.resultCharsHint, {
+                count: TOOL_LIMITS.resultChars.fallback.toLocaleString('en-US'),
+              })}
+              data-testid={`${testId}-result-chars-info`}
+            />
+          </span>
+          <NumberInput
+            className={`${styles.toolSettingInput} ${styles.wideInput}`}
+            value={toolLimit(graph, id, 'resultChars')}
+            onChange={value =>
+              onChange(setToolLimit(graph, id, 'resultChars', value))
+            }
+            min={TOOL_LIMITS.resultChars.min}
+            max={TOOL_LIMITS.resultChars.max}
+            integer
+            placeholder={String(TOOL_LIMITS.resultChars.fallback)}
+            aria-label={labels.resultChars}
+            data-testid={`${testId}-result-chars`}
+          />
+        </div>
+      )}
     </>
   );
 
+  const makeAnswering = () => {
+    const made = makeAnsweringStep(graph, id);
+    onChange(made.graph);
+    made.renames.forEach(r =>
+      onRenamed?.(r.from, r.to, variableLabel(r.to, []))
+    );
+  };
+
   const responsePane = (
     <>
+      {canAnswer(graph, id) && (
+        <div className={styles.row}>
+          <Switch
+            checked={answering}
+            disabled={answering}
+            onChange={on => {
+              if (on) makeAnswering();
+            }}
+            label={labels.answers}
+            data-testid={`${testId}-answers`}
+          />
+          <span className={styles.fieldLabel}>
+            {labels.answers}
+            <InfoTip
+              text={labels.answersHint}
+              data-testid={`${testId}-answers-info`}
+            />
+          </span>
+        </div>
+      )}
       {answering && outputFields.length === 0 && (
         <span className={styles.hint} data-testid={`${testId}-answer-note`}>
           {labels.answerHasNoFields}
@@ -1172,11 +1400,124 @@ export default function LlmStepSettings({
               size={13}
               className={styles.loopIcon}
             />
-            {fill(labels.loopLine, { count: rounds })}
+            {roundsBefore && <span>{roundsBefore}</span>}
+            <NumberInput
+              className={styles.toolSettingInput}
+              value={numberOf('max_rounds')}
+              onChange={value => setConfig({ max_rounds: value })}
+              min={1}
+              max={MAX_ROUNDS}
+              integer
+              placeholder={String(graph.maxIterations)}
+              aria-label={labels.maxRounds}
+              data-testid={`${testId}-max-rounds`}
+            />
+            {roundsAfter && <span>{roundsAfter}</span>}
+            <InfoTip
+              text={fill(labels.maxRoundsHint, { count: graph.maxIterations })}
+              data-testid={`${testId}-max-rounds-info`}
+            />
           </span>
           <span className={styles.loopExplain}>
             {fill(labels.loopExplain, { count: rounds })}
           </span>
+          {answering && (
+            <div
+              className={styles.loopSettings}
+              data-testid={`${testId}-budgets`}
+            >
+              <span className={styles.toolSetting}>
+                <span className={styles.toolSettingLabel}>
+                  {labels.turnTokens}
+                  <InfoTip
+                    text={labels.turnTokensHint}
+                    data-testid={`${testId}-turn-tokens-info`}
+                  />
+                </span>
+                <NumberInput
+                  className={`${styles.toolSettingInput} ${styles.wideInput}`}
+                  value={numberOf('max_turn_tokens')}
+                  onChange={value => setConfig({ max_turn_tokens: value })}
+                  min={0}
+                  max={2000000}
+                  integer
+                  aria-label={labels.turnTokens}
+                  data-testid={`${testId}-turn-tokens`}
+                />
+              </span>
+              <span className={styles.toolSetting}>
+                <span className={styles.toolSettingLabel}>
+                  {labels.compactAfter}
+                  <InfoTip
+                    text={fill(labels.compactAfterHint, {
+                      count: COMPACT_AFTER_DEFAULT.toLocaleString('en-US'),
+                    })}
+                    data-testid={`${testId}-compact-after-info`}
+                  />
+                </span>
+                <NumberInput
+                  className={`${styles.toolSettingInput} ${styles.wideInput}`}
+                  value={numberOf('compaction_threshold_tokens')}
+                  onChange={value =>
+                    setConfig({ compaction_threshold_tokens: value })
+                  }
+                  min={1000}
+                  max={1000000}
+                  integer
+                  placeholder={String(COMPACT_AFTER_DEFAULT)}
+                  aria-label={labels.compactAfter}
+                  data-testid={`${testId}-compact-after`}
+                />
+              </span>
+              <span className={styles.toolSetting}>
+                <span className={styles.toolSettingLabel}>
+                  {labels.compactModel}
+                  <InfoTip
+                    text={labels.compactModelHint}
+                    data-testid={`${testId}-compact-model-info`}
+                  />
+                </span>
+                {stepVendor && vendorModels.length > 0 ? (
+                  <select
+                    className={`${styles.toolSettingInput} ${styles.wideInput}`}
+                    value={compactModel}
+                    aria-label={labels.compactModel}
+                    onChange={e =>
+                      setConfig({
+                        compaction_model: e.target.value || undefined,
+                      })
+                    }
+                    data-testid={`${testId}-compact-model`}
+                  >
+                    <option value="">{labels.compactModelDefault}</option>
+                    {[
+                      ...(compactModel && !vendorModels.includes(compactModel)
+                        ? [compactModel]
+                        : []),
+                      ...vendorModels,
+                    ].map(m => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    className={`${styles.toolSettingInput} ${styles.wideInput}`}
+                    value={compactModel}
+                    placeholder={labels.compactModelDefault}
+                    aria-label={labels.compactModel}
+                    onChange={e =>
+                      setConfig({
+                        compaction_model: e.target.value.trim() || undefined,
+                      })
+                    }
+                    data-testid={`${testId}-compact-model`}
+                  />
+                )}
+              </span>
+            </div>
+          )}
         </div>
       )}
 

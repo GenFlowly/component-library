@@ -5,6 +5,7 @@ import AgentEditor from './AgentEditor';
 import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
 import { HARNESS_OPENING, WORKING_RULES } from './workingRules';
 import type { OwnToolOption } from './stepTools';
+import type { HelperLibrary } from './helperLibrary';
 
 /** The account's own tools: an HTTP tool, and an MCP connector's tools. */
 const ownTools: OwnToolOption[] = [
@@ -27,6 +28,24 @@ const ownTools: OwnToolOption[] = [
     source: { kind: 'mcp', name: 'Linear' },
   },
 ];
+
+/** The account's helper library, for Runs as a helper and the Helpers cards. */
+const helperLibrary: HelperLibrary = {
+  helpers: [
+    {
+      id: 'h-research',
+      name: 'Researcher',
+      description: 'Looks a question up on the web and reports what it found.',
+      tools: ['web_search'],
+      builtIn: false,
+      usedBy: [],
+    },
+  ],
+  vendors: [{ id: 'OPENAI', label: 'OpenAI', hasKey: true }],
+  getModelsForVendor: () => Promise.resolve(['gpt-5.4-nano', 'gpt-5.4']),
+  onSave: () => Promise.reject(new Error('Not in the story')),
+  onDelete: () => Promise.resolve({ deleted: true }),
+};
 
 const simpleAgent: AgentGraph = {
   graphId: 'g1',
@@ -156,6 +175,9 @@ const meta: Meta<typeof AgentEditor> = {
     ],
     category: 'CONVERSATION',
     ownTools,
+    helperLibrary,
+    vendors: [{ id: 'OPENAI', label: 'OpenAI' }],
+    getModelsForVendor: () => Promise.resolve(['gpt-5.4-nano', 'gpt-5.4']),
     categoryOptions: [
       { value: 'CONVERSATION', label: 'Conversation' },
       { value: 'TITLE_CREATOR', label: 'Title creator' },
@@ -196,6 +218,47 @@ export const RoutedAgent: Story = { args: { graph: routedAgent } };
 export const NewAgent: Story = { args: { graph: null } };
 
 export const ReadOnly: Story = { args: { graph: simpleAgent, readOnly: true } };
+
+/**
+ * The answering step open, with its round cap, budgets, exact temperature and
+ * tool limits set.
+ */
+export const StepSettings: Story = {
+  args: {
+    graph: {
+      ...simpleAgent,
+      nodes: simpleAgent.nodes.map(n => {
+        if (n.nodeId === 'agent') {
+          return {
+            ...n,
+            config: JSON.stringify({
+              ...JSON.parse(n.config),
+              model_preference: { vendor: 'OPENAI', model: 'gpt-5.4-nano' },
+              model_override: 'gpt-5.4-nano',
+              temperature: 0.4,
+              max_rounds: 12,
+              max_turn_tokens: 120000,
+              compaction_threshold_tokens: 40000,
+              compaction_model: 'gpt-5.4-nano',
+            }),
+          };
+        }
+        if (n.nodeId === 'tools') {
+          return {
+            ...n,
+            config: JSON.stringify({
+              ...JSON.parse(n.config),
+              max_web_searches_hard: 6,
+              max_tool_result_chars: 12000,
+            }),
+          };
+        }
+        return n;
+      }),
+    },
+    initialStepId: 'agent',
+  },
+};
 
 /** A tool the account no longer has stays on the list, as not available, until it is turned off. */
 export const UnavailableTool: Story = {
