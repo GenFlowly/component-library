@@ -82,6 +82,63 @@
   color: $color-text-primary;
 }
 
+.header {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: $color-text-muted;
+}
+
+// The question's options, one per line on a phone, in a row when they fit.
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.option {
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid $color-border;
+  border-radius: 10px;
+  background-color: $color-surface-inset;
+  color: $color-text-primary;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-accent-teal);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
+.optionPicked {
+  border-color: var(--color-accent-teal);
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--color-accent-teal) 30%, transparent);
+}
+
+.optionLabel {
+  font-size: 0.875rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.optionDetail {
+  font-size: 0.8125rem;
+  color: $color-text-muted;
+  overflow-wrap: anywhere;
+}
+
 .meta {
   margin-left: auto;
   flex: none;

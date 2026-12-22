@@ -470,6 +470,7 @@ export type {
   ApprovalRequest,
   ToolApprovalRequest,
   ReplyRequest,
+  ReplyOption,
 } from './components/widgets/ConversationWidget/hitl/runRequest';
 export type {
   Message,

@@ -18,20 +18,22 @@ Every request carries `request_id`, the id an answer must name, and `run_id`, ad
 | `request_tool_approval_call1_of2.json` | A Web search call flagged "Ask before using", the first of two in its round. `args` are the model's, exactly; the apps label each field. |
 | `request_ask_user.json`                | The model's `ask_user` question. Answered with a typed `reply`.                                                                          |
 | `request_human_input.json`             | An old Human check step. Answered with a typed `reply`.                                                                                  |
+| `request_coding_question.json`         | A coding agent's question from the Mac (AskUserQuestion), with its options. Answered with a picked option or typed text.                 |
 
 ## Answers
 
 `hitl_cases.json` lists, for each Approval and tool answer, the request it's sent to and the decision it must come to. Anything that isn't a valid answer to the open request counts as `reject`.
 
-| file                                                          | comes to                                      |
-| ------------------------------------------------------------- | --------------------------------------------- |
-| `answer_approve.json`, `answer_tool_approve.json`             | approve                                       |
-| `answer_changes.json`, `answer_tool_changes.json`             | changes, with the note                        |
-| `answer_reject.json`, `answer_tool_reject.json`               | reject                                        |
-| `answer_changes_without_note.json`                            | reject: Ask for changes needs a note          |
-| `answer_changes_not_offered.json`                             | reject: the last round offers no changes      |
-| `answer_unknown_decision.json`                                | reject                                        |
-| `answer_stale_request_id.json`                                | reject: round 1's id sent to round 2          |
-| `answer_note_too_long.json`                                   | reject: the note is over 2,000 characters     |
-| `answer_tool_other_call.json`                                 | reject: it names another call                 |
-| `answer_ask_user_reply.json`, `answer_human_input_reply.json` | the typed reply (`hitl_cases.json` `replies`) |
+| file                                                          | comes to                                                                                          |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `answer_approve.json`, `answer_tool_approve.json`             | approve                                                                                           |
+| `answer_changes.json`, `answer_tool_changes.json`             | changes, with the note                                                                            |
+| `answer_reject.json`, `answer_tool_reject.json`               | reject                                                                                            |
+| `answer_changes_without_note.json`                            | reject: Ask for changes needs a note                                                              |
+| `answer_changes_not_offered.json`                             | reject: the last round offers no changes                                                          |
+| `answer_unknown_decision.json`                                | reject                                                                                            |
+| `answer_stale_request_id.json`                                | reject: round 1's id sent to round 2                                                              |
+| `answer_note_too_long.json`                                   | reject: the note is over 2,000 characters                                                         |
+| `answer_tool_other_call.json`                                 | reject: it names another call                                                                     |
+| `answer_ask_user_reply.json`, `answer_human_input_reply.json` | the typed reply (`hitl_cases.json` `replies`)                                                     |
+| `answer_coding_question.json`                                 | the picked option: `reply` is its label, `selections` lists it (several when the question allows) |

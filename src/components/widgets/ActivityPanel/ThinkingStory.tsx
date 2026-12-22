@@ -263,9 +263,19 @@ function fileName(path?: string): string {
 export function codingSummary(t: TFunction, coding: ThinkingCoding): string {
   switch (coding.ending) {
     case 'running': {
+      if (coding.asking)
+        return t('conversation.activity.coding.asking', {
+          question: coding.asking,
+        });
+      if (coding.phase === 'queued')
+        return t('conversation.activity.coding.waitingForMac');
+      if (coding.phase === 'claimed')
+        return t('conversation.activity.coding.waitingForApproval');
       const last = [...coding.events]
         .reverse()
-        .find(e => e.type !== 'usage' && e.type !== 'final');
+        .find(
+          e => e.type !== 'usage' && e.type !== 'final' && e.type !== 'phase'
+        );
       if (last?.type === 'command' && last.status === 'started')
         return t('conversation.activity.coding.running', {
           command: last.command,
@@ -429,6 +439,27 @@ function CodingEventLine({ event }: { event: ActivityCodingEvent }) {
         </li>
       );
     }
+    case 'question':
+      return event.text ? (
+        <li className={styles.codingLine} data-testid="coding-question">
+          <div className={styles.codingHead}>
+            <span className={styles.codingVerb}>
+              {t('conversation.activity.coding.asked', {
+                question: event.text,
+              })}
+            </span>
+          </div>
+          {event.status === 'answered' && event.answer?.trim() && (
+            <div className={styles.codingHead}>
+              <span className={styles.codingPath}>
+                {t('conversation.activity.coding.answered', {
+                  answer: event.answer,
+                })}
+              </span>
+            </div>
+          )}
+        </li>
+      ) : null;
     case 'error':
       return event.text ? (
         <li className={styles.error} data-testid="coding-error-event">

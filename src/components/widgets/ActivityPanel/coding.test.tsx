@@ -277,6 +277,94 @@ describe('a coding step in the thinking panel', () => {
       );
     });
 
+    it('before any Mac takes the job: waiting for your Mac', () => {
+      const row = openPanel(log(batch([])), { isLive: true });
+      expect(within(row).getByTestId('thinking-step-toggle')).toHaveTextContent(
+        'waiting for your Mac'
+      );
+      expect(
+        within(row).getByTestId('thinking-step-toggle')
+      ).not.toHaveTextContent('working');
+    });
+
+    it('claimed by the Mac, before the person approves the run there', () => {
+      const row = openPanel(
+        log(batch([{ seq: -1, type: 'phase', phase: 'claimed' }])),
+        { isLive: true }
+      );
+      expect(within(row).getByTestId('thinking-step-toggle')).toHaveTextContent(
+        'waiting for your approval in Unbiase Code'
+      );
+    });
+
+    it('started after approval, with nothing done yet: working', () => {
+      const row = openPanel(
+        log(
+          batch([
+            { seq: -1, type: 'phase', phase: 'claimed' },
+            { seq: 0, type: 'phase', phase: 'started' },
+          ])
+        ),
+        { isLive: true }
+      );
+      expect(within(row).getByTestId('thinking-step-toggle')).toHaveTextContent(
+        'working'
+      );
+      expect(
+        within(openRow(row)).queryByTestId('coding-command')
+      ).not.toBeInTheDocument();
+    });
+
+    it('asking the person a question, until it is answered', () => {
+      const asked = {
+        seq: 2,
+        type: 'question',
+        status: 'asked',
+        text: 'Which package manager does this project use?',
+      };
+      const row = openPanel(
+        log(
+          batch([{ seq: 1, type: 'file_read', path: 'package.json' }, asked])
+        ),
+        { isLive: true }
+      );
+      expect(within(row).getByTestId('thinking-step-toggle')).toHaveTextContent(
+        'asking: Which package manager does this project use?'
+      );
+      expect(
+        within(openRow(row)).getByTestId('coding-question')
+      ).toHaveTextContent(
+        'Asked: Which package manager does this project use?'
+      );
+    });
+
+    it('a question answered: the line shows the answer, and the row moves on', () => {
+      const asked = {
+        seq: 2,
+        type: 'question',
+        status: 'asked',
+        text: 'Which package manager does this project use?',
+      };
+      const answered = openPanel(
+        log(
+          batch([
+            { seq: 1, type: 'file_read', path: 'package.json' },
+            asked,
+            { ...asked, seq: 3, status: 'answered', answer: 'npm' },
+            { seq: 4, type: 'file_edit', path: 'package.json' },
+          ])
+        ),
+        { isLive: true }
+      );
+      expect(
+        within(answered).getByTestId('thinking-step-toggle')
+      ).toHaveTextContent('editing package.json');
+      const questions = within(openRow(answered)).getAllByTestId(
+        'coding-question'
+      );
+      expect(questions[1]).toHaveTextContent('Answered: npm');
+    });
+
     it('finished with no change', () => {
       const row = openPanel(
         log(batch([]), end({ exit_status: 0, files_changed: [] }), {

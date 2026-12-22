@@ -21,6 +21,8 @@ import toolApprove from './fixtures/answer_tool_approve.json';
 import toolChanges from './fixtures/answer_tool_changes.json';
 import askUserReply from './fixtures/answer_ask_user_reply.json';
 import humanInputReply from './fixtures/answer_human_input_reply.json';
+import codingQuestion from './fixtures/request_coding_question.json';
+import codingAnswer from './fixtures/answer_coding_question.json';
 
 const dock = (
   request: unknown,
@@ -236,4 +238,97 @@ describe('a question for the person', () => {
       expect(onAnswer).toHaveBeenCalledWith(answer);
     }
   );
+});
+
+describe('a coding agent’s question, with options', () => {
+  test('shows the header, the question and each option; a click sends that option', async () => {
+    const { onAnswer } = dock(codingQuestion);
+    expect(screen.getByTestId('run-request-header')).toHaveTextContent(
+      'Package manager'
+    );
+    expect(screen.getByTestId('run-request-reply')).toHaveTextContent(
+      'Which package manager does this project use?'
+    );
+    const options = screen.getAllByTestId('run-request-option');
+    expect(options.map(o => o.textContent)).toEqual([
+      'npmpackage-lock.json is in the folder',
+      'pnpmpnpm-lock.yaml is in the folder',
+      'yarnyarn.lock is in the folder',
+    ]);
+    expect(
+      screen.queryByTestId('run-request-send-picked')
+    ).not.toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(options[0]);
+    });
+    expect(onAnswer).toHaveBeenCalledWith(codingAnswer);
+  });
+
+  test('a multi-select question collects the picks, in the question’s order, and Send lists them', async () => {
+    const { onAnswer } = dock({ ...codingQuestion, multiSelect: true });
+    const options = screen.getAllByTestId('run-request-option');
+    expect(screen.getByTestId('run-request-send-picked')).toBeDisabled();
+    fireEvent.click(options[2]);
+    fireEvent.click(options[0]);
+    fireEvent.click(options[1]);
+    fireEvent.click(options[1]);
+    expect(options[0]).toHaveAttribute('aria-checked', 'true');
+    expect(options[1]).toHaveAttribute('aria-checked', 'false');
+    expect(onAnswer).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('run-request-send-picked'));
+    });
+    expect(onAnswer).toHaveBeenCalledWith({
+      request_id: codingQuestion.request_id,
+      reply: 'npm, yarn',
+      selections: ['npm', 'yarn'],
+    });
+  });
+
+  test('typing an answer of your own still works next to the options', async () => {
+    const { onAnswer } = dock(codingQuestion);
+    expect(screen.getByTestId('run-request-reply')).toHaveTextContent(
+      'Or type an answer'
+    );
+    type('bun');
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId('run-request-text'), {
+        key: 'Enter',
+      });
+    });
+    expect(onAnswer).toHaveBeenCalledWith({
+      request_id: codingQuestion.request_id,
+      reply: 'bun',
+    });
+  });
+
+  test('a question with no options is a plain reply, and odd options are dropped', () => {
+    const request = runRequestOf({
+      ...codingQuestion,
+      options: [
+        { label: 'npm' },
+        { nope: 1 },
+        'yarn',
+        { label: 'pnpm', description: '' },
+      ],
+    });
+    expect(request).toMatchObject({
+      type: 'coding_question',
+      header: 'Package manager',
+      options: [{ label: 'npm' }, { label: 'pnpm' }],
+    });
+    expect(runRequestOf({ ...codingQuestion, options: [] })).not.toHaveProperty(
+      'options'
+    );
+    dock({ ...codingQuestion, options: undefined, header: undefined });
+    expect(screen.queryByTestId('run-request-options')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('run-request-header')).not.toBeInTheDocument();
+  });
+
+  test('a viewer reads who it waits for', () => {
+    dock(codingQuestion, { canAnswer: false, answererName: 'Steven' });
+    expect(screen.getByTestId('run-request-viewer')).toHaveTextContent(
+      'Waiting for Steven to answer Which package manager does this project use?'
+    );
+  });
 });

@@ -11,6 +11,7 @@ import {
   NOTE_MAX_CHARS,
   replyAnswer,
   requestMeta,
+  requestOptions,
   requestQuestion,
   RunAnswer,
   RunRequest,
@@ -38,8 +39,9 @@ export interface RunRequestDockProps {
 
 /**
  * What a paused run asks, in the composer's place: Approve, Ask for changes
- * (a note) or Reject for an approval, a typed reply for a question. Stop
- * ends the run instead.
+ * (a note) or Reject for an approval, a typed reply for a question, or one of
+ * the options a coding agent's question offers (several when it allows that),
+ * with typing still open. Stop ends the run instead.
  */
 export default function RunRequestDock({
   request,
@@ -55,9 +57,13 @@ export default function RunRequestDock({
   const decides = isDecisionRequest(request);
   const [writing, setWriting] = useState(!decides);
   const [text, setText] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
   const question = requestQuestion(t, request);
   const meta = [source, requestMeta(t, request)].filter(Boolean).join(' · ');
+  const options = requestOptions(request);
+  const multi = !decides && request.multiSelect === true;
+  const header = decides ? undefined : request.header;
 
   if (!canAnswer) {
     return (
@@ -95,6 +101,20 @@ export default function RunRequestDock({
         : replyAnswer(request, value)
     );
   };
+  const pick = (label: string) => {
+    if (!multi) {
+      void send(replyAnswer(request, label, [label]));
+      return;
+    }
+    setPicked(p =>
+      p.includes(label) ? p.filter(l => l !== label) : [...p, label]
+    );
+  };
+  const sendPicked = () => {
+    const labels = options.map(o => o.label).filter(l => picked.includes(l));
+    if (labels.length)
+      void send(replyAnswer(request, labels.join(', '), labels));
+  };
   const stop = onStop && (
     <PillButton
       label={t('conversation.approval.stop')}
@@ -119,7 +139,17 @@ export default function RunRequestDock({
           ) : (
             <>
               <span className={styles.waitDot} />
-              <span className={styles.question}>{question}</span>
+              <span className={styles.question}>
+                {header && (
+                  <span
+                    className={styles.header}
+                    data-testid={`${testId}-header`}
+                  >
+                    {header}
+                  </span>
+                )}
+                {question}
+              </span>
             </>
           )}
           {decides ? (
@@ -130,12 +160,53 @@ export default function RunRequestDock({
             meta && <span className={styles.meta}>{meta}</span>
           )}
         </div>
+        {options.length > 0 && (
+          <div
+            className={styles.options}
+            role={multi ? 'group' : undefined}
+            data-testid={`${testId}-options`}
+          >
+            {options.map(option => (
+              <button
+                key={option.label}
+                type="button"
+                className={`${styles.option} ${picked.includes(option.label) ? styles.optionPicked : ''}`}
+                role={multi ? 'checkbox' : undefined}
+                aria-checked={multi ? picked.includes(option.label) : undefined}
+                onClick={() => pick(option.label)}
+                disabled={sending}
+                data-testid={`${testId}-option`}
+              >
+                <span className={styles.optionLabel}>{option.label}</span>
+                {option.description && (
+                  <span className={styles.optionDetail}>
+                    {option.description}
+                  </span>
+                )}
+              </button>
+            ))}
+            {multi && (
+              <PillButton
+                label={t('conversation.approval.send')}
+                variant="primary"
+                onClick={sendPicked}
+                disabled={sending || !picked.length}
+                data-testid={`${testId}-send-picked`}
+              />
+            )}
+          </div>
+        )}
+        {options.length > 0 && (
+          <span className={styles.label}>
+            {t('conversation.approval.orType')}
+          </span>
+        )}
         <textarea
           className={styles.input}
           value={text}
           rows={2}
           maxLength={NOTE_MAX_CHARS}
-          autoFocus
+          autoFocus={!options.length}
           disabled={sending}
           placeholder={
             decides

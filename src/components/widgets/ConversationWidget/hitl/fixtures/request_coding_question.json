@@ -1,0 +1,16 @@
+{
+  "type": "coding_question",
+  "node": "NODCODER001",
+  "job": "job_9a1f2c3d4e5f60718293a4b5c6d7e8f9",
+  "prompt": "Which package manager does this project use?",
+  "header": "Package manager",
+  "options": [
+    { "label": "npm", "description": "package-lock.json is in the folder" },
+    { "label": "pnpm", "description": "pnpm-lock.yaml is in the folder" },
+    { "label": "yarn", "description": "yarn.lock is in the folder" }
+  ],
+  "multiSelect": false,
+  "tool": "AskUserQuestion",
+  "request_id": "toolu_01AMJMQphCxQpG9iTHYoiCTV:0",
+  "run_id": "run_4950cc7eaa0d4db4ab1e89d0b6a05056"
+}

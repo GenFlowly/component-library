@@ -163,6 +163,7 @@ export interface StepStartEvent
  * its usage, or its final answer.
  */
 export interface ActivityCodingEvent {
+  /** The runner numbers its events from 1; the server's own (a phase) sit at 0 and below. */
   seq: number;
   at?: string;
   type:
@@ -171,6 +172,8 @@ export interface ActivityCodingEvent {
     | 'file_read'
     | 'file_edit'
     | 'tool'
+    | 'question'
+    | 'phase'
     | 'error'
     | 'usage'
     | 'final'
@@ -181,7 +184,12 @@ export interface ActivityCodingEvent {
   durationMs?: number;
   path?: string;
   tool?: string;
+  /** A command's or tool's outcome; a question's "asked" or "answered". */
   status?: string;
+  /** A question's answer, once it has one. */
+  answer?: string;
+  /** Where the job is before the CLI runs: claimed by the Mac, or started after approval. */
+  phase?: 'claimed' | 'started' | string;
 }
 
 /** A batch of a running coding step's events, in sequence order. */

@@ -125,6 +125,9 @@ const CODING_ENDINGS: Record<string, ThinkingCodingEnding> = {
   CODING_AGENT_TIME_LIMIT: 'time_limit',
 };
 
+/** Where a coding step's job is before its CLI runs: waiting for a Mac, for the person's approval there, or running. */
+export type ThinkingCodingPhase = 'queued' | 'claimed' | 'started';
+
 /** What a coding agent did in its step: its events in order, and how it ended. */
 export interface ThinkingCoding {
   agent?: string;
@@ -132,6 +135,9 @@ export interface ThinkingCoding {
   model?: string;
   events: ActivityCodingEvent[];
   ending: ThinkingCodingEnding;
+  phase: ThinkingCodingPhase;
+  /** The question the agent is asking the person now. */
+  asking?: string;
   /** The final answer, or its start (with its whole length in answerChars). */
   answer?: string;
   answerChars?: number;
@@ -663,6 +669,16 @@ function codingOf(step: StepFacts, status: ActivityStepStatus): ThinkingCoding {
   const end = step.end;
   const events = Array.from(step.coding.values()).sort((a, b) => a.seq - b.seq);
   const final = [...events].reverse().find(e => e.type === 'final');
+  const phase: ThinkingCodingPhase = events.some(
+    e => e.seq >= 1 || (e.type === 'phase' && e.phase === 'started')
+  )
+    ? 'started'
+    : events.some(e => e.type === 'phase' && e.phase === 'claimed')
+      ? 'claimed'
+      : 'queued';
+  const lastQuestion = [...events].reverse().find(e => e.type === 'question');
+  const asking =
+    lastQuestion?.status === 'asked' ? lastQuestion.text : undefined;
   const ending: ThinkingCodingEnding = end?.error
     ? (CODING_ENDINGS[end.error_code ?? ''] ?? 'failed')
     : end
@@ -678,6 +694,8 @@ function codingOf(step: StepFacts, status: ActivityStepStatus): ThinkingCoding {
     model: start?.model,
     events,
     ending,
+    phase,
+    ...(asking && { asking }),
     answer: end?.response ?? final?.text,
     answerChars: end?.response_chars,
     filesChanged: end?.files_changed ?? [],
