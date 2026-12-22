@@ -116,7 +116,7 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
         key: 'max_tokens',
         label: 'Max output tokens',
         type: 'number',
-        min: 1,
+        min: 16,
         max: 200000,
         integer: true,
         placeholder: '4096',

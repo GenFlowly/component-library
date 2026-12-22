@@ -864,6 +864,24 @@ describe('UA-56: the step types the backend runs', () => {
     ).not.toBeInTheDocument();
   });
 
+  test('Max output tokens takes 16 to 200000, the least the vendors accept', () => {
+    render(
+      <GraphEditor
+        {...defaultProps}
+        nodeCatalog={[]}
+        graph={singleNode('GENERATION')}
+      />
+    );
+    fireEvent.click(screen.getByTestId('graph-editor-node-n1'));
+    const field = screen
+      .getByTestId('graph-editor-config-panel')
+      .querySelector('[data-testid="graph-editor-config-field-max_tokens"]');
+    const input =
+      field?.tagName === 'INPUT' ? field : field?.querySelector('input');
+    expect(input).toHaveAttribute('min', '16');
+    expect(input).toHaveAttribute('max', '200000');
+  });
+
   test.each([
     ['GENERATION', true, ['max_tokens']],
     ['QUERY_ANALYZER', true, []],
