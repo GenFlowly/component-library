@@ -83,6 +83,14 @@ export const STEP_TOOLS: StepTool[] = [
       'Looks up what it has learned about the person. Only when they allow memory.',
   },
   {
+    id: 'turns',
+    label: 'Earlier turns',
+    chip: 'Earlier turns',
+    name: 'Earlier turns',
+    names: ['read_conversation_turn'],
+    meaning: 'Reads an earlier message of a long conversation word for word.',
+  },
+  {
     id: 'similarity',
     label: 'Similarity',
     chip: 'Similarity',

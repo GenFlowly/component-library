@@ -174,7 +174,7 @@ describe('LLM step settings', () => {
     expect(screen.getByText('Tools it may call')).toBeInTheDocument();
     expect(
       screen.getByTestId('agent-steps-llm-agent-tools-count')
-    ).toHaveTextContent('4 of 9 on');
+    ).toHaveTextContent('4 of 10 on');
     // The answering step lists every tool, Similarity too.
     expect(
       screen.getByTestId('agent-steps-llm-agent-tool-similarity')
@@ -425,7 +425,7 @@ describe('LLM step settings', () => {
           .getAttribute('data-testid')
           ?.startsWith('agent-steps-llm-classify-tool-')
       );
-    expect(switches).toHaveLength(9);
+    expect(switches).toHaveLength(10);
     switches.forEach(s => expect(s).toBeDisabled());
   });
 
@@ -460,7 +460,7 @@ describe('LLM step settings', () => {
 
     expect(
       screen.getByTestId('agent-steps-llm-check-tools-count')
-    ).toHaveTextContent('1 of 7 on');
+    ).toHaveTextContent('1 of 8 on');
     expect(
       screen.getByTestId('agent-steps-llm-check-tool-helpers')
     ).toBeDisabled();

@@ -16,6 +16,7 @@ export type ToolId =
   | 'files'
   | 'helpers'
   | 'memories'
+  | 'turns'
   | 'similarity'
   | 'askUser';
 

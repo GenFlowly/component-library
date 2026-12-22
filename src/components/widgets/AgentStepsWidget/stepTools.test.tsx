@@ -155,6 +155,25 @@ describe('step tools', () => {
     ]);
   });
 
+  test('Earlier turns names read_conversation_turn and keeps the rest of the list', () => {
+    const graph = systemAgent();
+    expect(isToolOn(stepToolNames(graph, 'agent'), tool('turns'))).toBe(false);
+
+    const on = setStepTool(graph, 'agent', tool('turns'), true);
+    expect(configOf(on, 'tools').tools).toEqual([
+      'search_knowledge_base',
+      'web_search',
+      'fs_write',
+      'fs_read',
+      'fs_list',
+      'read_conversation_turn',
+    ]);
+    const off = setStepTool(on, 'agent', tool('turns'), false);
+    expect(configOf(off, 'tools').tools).toEqual(
+      configOf(graph, 'tools').tools
+    );
+  });
+
   test('a Tools step with no list runs the default built-ins until a switch names them', () => {
     const graph = systemAgent({});
     expect(stepToolNames(graph, 'agent')).toEqual([
