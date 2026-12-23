@@ -1,11 +1,17 @@
 import React, { Suspense, lazy } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { Extension } from '@codemirror/state';
+import type { TextEditorSelectionChange } from './TextEditorCore';
 import styles from './TextEditor.module.scss';
 
 // Lazy load the heavy Markdown editor component
 const TextEditorCore = lazy(() => import('./TextEditorCore'));
 
-export type { TextEditorHandle } from './TextEditorCore';
+export type {
+  TextEditorHandle,
+  TextEditorSelectionChange,
+  TextEditorSelectionRange,
+} from './TextEditorCore';
 
 interface TextEditorProps {
   id: string;
@@ -18,7 +24,9 @@ interface TextEditorProps {
   readOnly?: boolean;
   maxLength?: number;
   // 'composer': a bare text area for a host that draws its own box
-  variant?: 'default' | 'seamless' | 'composer';
+  // 'document': plain prose on the host's sheet, in the reading typeface (no
+  // toolbar, preview, gutters or code styling)
+  variant?: 'default' | 'seamless' | 'composer' | 'document';
   // Fill the parent's width instead of the page-centered 75rem column
   fullWidth?: boolean;
   // Force the mobile/narrow layout regardless of @container match — for
@@ -27,6 +35,10 @@ interface TextEditorProps {
   compact?: boolean;
   // Shown while the editor is empty
   placeholder?: string;
+  /** Extra CodeMirror extensions; keep the array's identity stable. */
+  extensions?: Extension[];
+  /** The editor's own selection: see TextEditorSelectionChange. */
+  onSelectionChange?: TextEditorSelectionChange;
 }
 
 const TextEditor = React.forwardRef<
@@ -47,6 +59,8 @@ const TextEditor = React.forwardRef<
     fullWidth = false,
     compact = false,
     placeholder,
+    extensions,
+    onSelectionChange,
   }: TextEditorProps,
   ref
 ): React.ReactElement {
@@ -99,6 +113,8 @@ const TextEditor = React.forwardRef<
         fullWidth={fullWidth}
         compact={compact}
         placeholder={placeholder}
+        extensions={extensions}
+        onSelectionChange={onSelectionChange}
       />
     </Suspense>
   );

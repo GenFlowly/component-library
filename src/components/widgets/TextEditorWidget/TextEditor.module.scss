@@ -397,6 +397,70 @@ $editor-width: 75rem;
   line-height: 2.1rem;
 }
 
+// Document variant: plain prose on a sheet the host draws (the instruction
+// sheet), in the reading typeface. It grows with its text; the page scrolls.
+.container.document {
+  padding: 0 !important;
+  align-items: stretch;
+
+  .innerContainer,
+  .mdxEditorRoot {
+    max-width: none;
+  }
+
+  .innerContainer {
+    gap: 0;
+  }
+
+  .spacer,
+  .controlsRow {
+    display: none;
+  }
+
+  .mdxEditorRoot {
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background-color: transparent;
+    overflow: visible;
+
+    &:focus-within {
+      border-color: transparent;
+    }
+
+    :global(.cm-editor) {
+      background-color: transparent;
+      color: $color-text-primary;
+    }
+
+    :global(.cm-editor.cm-focused) {
+      outline: none;
+    }
+
+    :global(.cm-scroller) {
+      overflow: visible;
+      font-family: $font-family-reading;
+      line-height: 1.7;
+    }
+
+    :global(.cm-content) {
+      padding: 0;
+      font-family: $font-family-reading;
+      font-size: 1.0625rem;
+      line-height: 1.7;
+      font-optical-sizing: auto;
+    }
+
+    :global(.cm-line) {
+      padding: 0;
+    }
+
+    :global(.cm-placeholder) {
+      color: $color-text-muted;
+    }
+  }
+}
+
 /* Disable line numbers and enforce word wrap in CodeMirror editor */
 :global(.cm-gutters) {
   display: none !important;
