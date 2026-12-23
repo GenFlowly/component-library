@@ -147,6 +147,28 @@ export const Narrowest: Story = {
   },
 };
 
+const menuActions = [
+  { label: 'Discard draft', onClick: () => {} },
+  { label: 'Delete', onClick: () => {} },
+  { label: 'Report', onClick: () => {} },
+  { label: 'Block', onClick: () => {} },
+];
+
+/** The host's own menu items: the menu shows at every width; wide, it holds only these. */
+export const WithMenuActions: Story = {
+  args: {
+    changed: true,
+    draftStatus: 'saved',
+    secondaryActions: [{ label: 'Import', onClick: () => {} }],
+    menuActions,
+  },
+};
+
+/** Narrow, History and Import join the menu actions in the one menu. */
+export const NarrowWithMenuActions: Story = {
+  args: { ...WithMenuActions.args, width: 560 },
+};
+
 /** Without versions: a primary action in place of Commit. */
 export const SaveInstead: Story = {
   args: {
@@ -179,6 +201,7 @@ export const InSubBar: Story = {
                 {...shared}
                 draftStatus="saved"
                 onShowHistory={() => {}}
+                menuActions={menuActions}
               />
             }
           />

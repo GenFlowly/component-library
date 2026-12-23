@@ -373,6 +373,138 @@ describe('VersionCommitBar', () => {
     });
   });
 
+  describe('menu actions', () => {
+    const secondary = () => [
+      {
+        label: 'Import',
+        onClick: jest.fn(),
+        testId: 'item-import',
+        menuTestId: 'item-more-import',
+      },
+      {
+        label: 'Export',
+        onClick: jest.fn(),
+        disabled: true,
+        testId: 'item-export',
+      },
+    ];
+    const menuOnly = (discard = jest.fn(), remove = jest.fn()) => [
+      { label: 'Discard draft', onClick: discard, testId: 'item-discard' },
+      {
+        label: 'Delete',
+        onClick: remove,
+        testId: 'item-delete',
+        menuTestId: 'item-more-delete',
+      },
+      { label: 'Report', onClick: jest.fn(), disabled: true },
+    ];
+    const openMenu = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    const shown = () =>
+      within(screen.getByTestId('item-more-menu'))
+        .getAllByRole('menuitem')
+        .map(item => item.textContent);
+    /** What the bar's container query does under 640 px. */
+    const narrowBar = () => {
+      const style = document.createElement('style');
+      style.textContent = '.wideOnly { display: none; }';
+      document.head.appendChild(style);
+      return () => style.remove();
+    };
+
+    test('wide: the menu shows, History stays a button, and the menu holds only the menu actions', () => {
+      const discard = jest.fn();
+      const remove = jest.fn();
+      renderBar({
+        secondaryActions: secondary(),
+        menuActions: menuOnly(discard, remove),
+      });
+      expect(screen.getByTestId('item-more').closest('.more')).toHaveClass(
+        'always'
+      );
+      expect(screen.getByTestId('item-history')).toBeInTheDocument();
+      expect(screen.getByTestId('item-import')).toBeInTheDocument();
+      openMenu();
+      expect(shown()).toEqual(['Discard draft', 'Delete']);
+      fireEvent.click(screen.getByTestId('item-discard'));
+      expect(discard).toHaveBeenCalledTimes(1);
+      openMenu();
+      fireEvent.click(screen.getByTestId('item-more-delete'));
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(screen.queryByTestId('item-delete')).not.toBeInTheDocument();
+    });
+
+    test('narrow: History and the enabled secondary actions come first, then the menu actions', () => {
+      const restore = narrowBar();
+      try {
+        const { onShowHistory } = renderBar({
+          secondaryActions: secondary(),
+          menuActions: menuOnly(),
+        });
+        openMenu();
+        expect(shown()).toEqual([
+          'History',
+          'Import',
+          'Discard draft',
+          'Delete',
+        ]);
+        fireEvent.click(screen.getByTestId('item-more-history'));
+        expect(onShowHistory).toHaveBeenCalledTimes(1);
+      } finally {
+        restore();
+      }
+    });
+
+    test('the menu follows the bar’s width each time it opens', () => {
+      renderBar({ secondaryActions: secondary(), menuActions: menuOnly() });
+      openMenu();
+      expect(shown()).toEqual(['Discard draft', 'Delete']);
+      openMenu();
+      const restore = narrowBar();
+      try {
+        openMenu();
+        expect(shown()).toEqual([
+          'History',
+          'Import',
+          'Discard draft',
+          'Delete',
+        ]);
+      } finally {
+        restore();
+      }
+    });
+
+    test('without menu actions the menu stays hidden while wide', () => {
+      renderBar({ secondaryActions: secondary() });
+      expect(screen.getByTestId('item-more').closest('.more')).not.toHaveClass(
+        'always'
+      );
+      renderBar({
+        secondaryActions: secondary(),
+        menuActions: [{ label: 'Report', onClick: jest.fn(), disabled: true }],
+      });
+      expect(
+        screen.getAllByTestId('item-more').map(el => el.closest('.more'))[1]
+      ).not.toHaveClass('always');
+    });
+
+    test('menu actions alone still make a menu', () => {
+      renderBar({ onShowHistory: undefined, menuActions: menuOnly() });
+      expect(screen.queryByTestId('item-history')).not.toBeInTheDocument();
+      openMenu();
+      expect(shown()).toEqual(['Discard draft', 'Delete']);
+    });
+
+    test('the stylesheet shows a menu with menu actions at every width', () => {
+      const scss = fs.readFileSync(
+        path.join(__dirname, 'VersionCommitBar.module.scss'),
+        'utf8'
+      );
+      const topLevel = scss.slice(0, scss.indexOf('@container'));
+      expect(topLevel).toMatch(/\n\.more\.always \{\n {2}display: flex;\n\}/);
+    });
+  });
+
   test('the host’s extra actions sit after the menu and before the divider and Commit', () => {
     renderBar({
       changed: true,

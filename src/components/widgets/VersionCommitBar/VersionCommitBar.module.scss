@@ -41,6 +41,11 @@
   display: none;
 }
 
+// The host's menu actions live there at every width.
+.more.always {
+  display: flex;
+}
+
 @container (max-width: 639.98px) {
   .actions .wideOnly {
     display: none;

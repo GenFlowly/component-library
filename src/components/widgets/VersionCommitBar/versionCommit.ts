@@ -20,7 +20,7 @@ export interface VersionCommitLabels {
   draftSaved: string;
   draftFailed: string;
   history: string;
-  /** The menu that holds History and the secondary actions when the bar is narrow. */
+  /** The menu: the menu actions, and History and the secondary actions when the bar is narrow. */
   moreActions: string;
 }
 
@@ -44,10 +44,10 @@ export const DEFAULT_VERSION_COMMIT_LABELS: VersionCommitLabels = {
 export interface VersionCommitAction {
   label: string;
   onClick: () => void;
-  /** Shown greyed out in the bar, and left out of the narrow bar's menu. */
+  /** Shown greyed out in the bar, and left out of the menu. */
   disabled?: boolean;
   testId?: string;
-  /** The test id of its item in the narrow bar's menu. */
+  /** The test id of its item in the menu; a menu action falls back to `testId`. */
   menuTestId?: string;
 }
 
