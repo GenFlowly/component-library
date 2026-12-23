@@ -1,0 +1,121 @@
+@import '../../../styles/themes.scss';
+@import '../../../styles/dropdown-menu.scss';
+
+.picker {
+  @include dropdown-menu-surface;
+  box-sizing: border-box;
+  width: 20rem;
+  max-width: calc(100vw - 16px);
+  max-height: min(28rem, calc(100vh - 16px));
+  overflow: hidden;
+}
+
+.search {
+  flex: none;
+  padding: 4px 4px 6px;
+}
+
+.listbox {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+// Browse and New part stay in view however long the list is
+.footer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.groupTitle {
+  padding: 8px 8px 4px;
+  color: $color-text-muted;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.line {
+  padding: 4px 8px 6px;
+  color: $color-text-muted;
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  color: $color-text-primary;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.active {
+  background-color: $color-overlay-hover;
+}
+
+.optionIcon {
+  flex: none;
+  color: $color-text-muted;
+}
+
+.optionText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.optionName {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.optionMeta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: $color-text-muted;
+  font-size: 0.72rem;
+}
+
+.browse {
+  // Lines up with the names beside the icons above
+  padding-left: 22px;
+  color: $color-text-muted;
+  font-weight: 400;
+}
+
+.separator {
+  flex: none;
+  height: 1px;
+  margin: 4px 0;
+  background-color: $color-border-subtle;
+}

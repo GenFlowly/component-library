@@ -11,10 +11,7 @@ import { Icon } from '../Icon/Icon';
 import Tooltip from '../Tooltip/Tooltip';
 import { ICONS } from '../../../constants/icons';
 import styles from './ActionMenu.module.scss';
-
-/** Space kept between the menu and the window's edges, and below its button. */
-const EDGE_MARGIN = 8;
-const BUTTON_GAP = 4;
+import { placeMenu } from './menuPlacement';
 
 let nextMenuId = 0;
 
@@ -76,20 +73,14 @@ export default function ActionMenu({
     const trigger = triggerRef.current?.getBoundingClientRect();
     const menu = menuRef.current?.getBoundingClientRect();
     if (!trigger || !menu) return;
-    const left = Math.max(
-      EDGE_MARGIN,
-      Math.min(
-        trigger.right - menu.width,
-        window.innerWidth - menu.width - EDGE_MARGIN
+    setPosition(
+      placeMenu(
+        trigger,
+        menu,
+        { width: window.innerWidth, height: window.innerHeight },
+        'end'
       )
     );
-    const below = trigger.bottom + BUTTON_GAP;
-    const above = trigger.top - BUTTON_GAP - menu.height;
-    const fitsBelow = below + menu.height <= window.innerHeight - EDGE_MARGIN;
-    setPosition({
-      top: fitsBelow || above < EDGE_MARGIN ? below : above,
-      left,
-    });
   }, [isOpen]);
 
   // Only a placed menu is visible, and a hidden item can't take focus.

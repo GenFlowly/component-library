@@ -25,6 +25,8 @@ import infoIcon from '../assets/icons/info.svg';
 import trashIcon from '../assets/icons/trash.svg';
 import chatBubbleIcon from '../assets/icons/chat-bubble.svg';
 import documentTextIcon from '../assets/icons/document-text.svg';
+import linkIcon from '../assets/icons/link.svg';
+import addIcon from '../assets/icons/add-icon.svg';
 
 export const ICONS = {
   USER_CIRCLE: userCircle,
@@ -51,4 +53,6 @@ export const ICONS = {
   TRASH: trashIcon,
   CHAT_BUBBLE: chatBubbleIcon,
   DOCUMENT_TEXT: documentTextIcon,
+  LINK: linkIcon,
+  PLUS: addIcon,
 };

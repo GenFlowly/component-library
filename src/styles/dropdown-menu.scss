@@ -1,0 +1,16 @@
+// Uses the colour aliases of themes.scss, which the importing module brings
+// in; this file adds no CSS of its own.
+
+// A dropdown menu's floating surface (ActionMenu, PartPicker): portaled and
+// fixed, above sidebars and the mobile menu, under tooltips
+@mixin dropdown-menu-surface {
+  position: fixed;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid $color-border;
+  border-radius: 8px;
+  background-color: $color-surface;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+}

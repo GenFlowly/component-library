@@ -15,6 +15,13 @@ export interface MenuSearchFieldProps {
    * field under a desktop sidebar's New Chat button. @default 'menu'
    */
   variant?: 'menu' | 'sidebar';
+  /** The input element, e.g. to focus it once a popover is placed. */
+  inputRef?: React.Ref<HTMLInputElement>;
+  /**
+   * A field that filters a list it drives (a combobox): the list's id and the
+   * id of the option the keyboard is on.
+   */
+  listbox?: { id: string; activeOptionId?: string };
   'data-testid'?: string;
 }
 
@@ -29,6 +36,8 @@ export default function MenuSearchField({
   placeholder,
   clearLabel,
   variant = 'menu',
+  inputRef,
+  listbox,
   'data-testid': testId,
 }: MenuSearchFieldProps): React.ReactElement {
   return (
@@ -41,6 +50,7 @@ export default function MenuSearchField({
         className={styles.searchIcon}
       />
       <input
+        ref={inputRef}
         type="search"
         className={styles.input}
         value={value}
@@ -49,6 +59,13 @@ export default function MenuSearchField({
         autoComplete="off"
         autoCorrect="off"
         enterKeyHint="search"
+        {...(listbox && {
+          role: 'combobox',
+          'aria-expanded': true,
+          'aria-autocomplete': 'list' as const,
+          'aria-controls': listbox.id,
+          'aria-activedescendant': listbox.activeOptionId,
+        })}
         onChange={e => onChange(e.target.value)}
         onKeyDown={e => {
           if (e.key === 'Enter') e.currentTarget.blur();

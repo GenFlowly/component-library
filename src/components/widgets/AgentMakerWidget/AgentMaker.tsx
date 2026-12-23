@@ -20,10 +20,11 @@ import {
   splitFieldSuffix,
 } from '../GraphEditorWidget/nodeSettings';
 import NumberInput from '../AgentStepsWidget/NumberInput';
+import VersionModeRadios from '../../common/VersionModeRadios/VersionModeRadios';
 import {
-  savedInstructionText,
-  SavedInstructionTexts,
-} from './savedInstructionText';
+  savedVersionText,
+  SavedVersionTexts,
+} from '../../common/VersionModeRadios/savedVersionText';
 import {
   ConditionOption,
   ConditionType,
@@ -68,7 +69,7 @@ export const emptyAgentMakerValues = (): AgentMakerValues => ({
   inputTemplate: '',
 });
 
-export interface AgentMakerInstructionOption extends SavedInstructionTexts {
+export interface AgentMakerInstructionOption extends SavedVersionTexts {
   id: string;
   name: string;
   version: number;
@@ -708,7 +709,7 @@ function NodeFlavor({
     typeof parsed.output_key === 'string' ? parsed.output_key : '';
 
   const selectedInstruction = instructions.find(i => i.id === instructionId);
-  const savedText = savedInstructionText(
+  const savedText = savedVersionText(
     selectedInstruction,
     selectedInstruction?.version,
     instructionVersion
@@ -954,49 +955,19 @@ function NodeFlavor({
           )}
 
           {instructionId && (
-            <div className={styles.versionMode}>
-              <label className={styles.radioLabel}>
-                <input
-                  type="radio"
-                  name={`${testId}-instruction-version-${node.id}`}
-                  checked={instructionVersion === null}
-                  onChange={() => updateConfig({ instruction_version: null })}
-                  data-testid={`${testId}-follow-latest`}
-                />
-                {strings.followLatest}
-              </label>
-              <label className={styles.radioLabel}>
-                <input
-                  type="radio"
-                  name={`${testId}-instruction-version-${node.id}`}
-                  checked={instructionVersion !== null}
-                  onChange={() =>
-                    updateConfig({
-                      instruction_version: selectedInstruction?.version ?? 1,
-                    })
-                  }
-                  data-testid={`${testId}-pin-version`}
-                />
-                {strings.pinToVersion}
-                {instructionVersion !== null && (
-                  <input
-                    className={styles.versionInput}
-                    type="number"
-                    min={1}
-                    value={instructionVersion}
-                    onChange={e =>
-                      updateConfig({
-                        instruction_version: Math.max(
-                          1,
-                          Number(e.target.value) || 1
-                        ),
-                      })
-                    }
-                    data-testid={`${testId}-version-input`}
-                  />
-                )}
-              </label>
-            </div>
+            <VersionModeRadios
+              version={instructionVersion}
+              latestVersion={selectedInstruction?.version}
+              onChange={version =>
+                updateConfig({ instruction_version: version })
+              }
+              name={`${testId}-instruction-version-${node.id}`}
+              labels={{
+                followLatest: strings.followLatest,
+                pinToVersion: strings.pinToVersion,
+              }}
+              data-testid={testId}
+            />
           )}
 
           {selectedInstruction &&

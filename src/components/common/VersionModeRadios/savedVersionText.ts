@@ -1,5 +1,5 @@
-/** What the editor knows of a saved instruction's text. */
-export interface SavedInstructionTexts {
+/** What a view knows of a saved, versioned item's text. */
+export interface SavedVersionTexts {
   /** The latest version's full text. */
   text?: string;
   /** The start of the latest version's text, when the full text isn't known. */
@@ -9,12 +9,13 @@ export interface SavedInstructionTexts {
 }
 
 /**
- * The text a step with this saved instruction runs on: the pinned version's,
- * or the latest one's. Undefined when that version's text isn't known.
+ * The text of the version a reference runs on: the pinned version's, or the
+ * latest one's when it follows the latest (or pins the latest). Undefined
+ * when that version's text isn't known.
  */
-export function savedInstructionText(
-  saved: SavedInstructionTexts | undefined,
-  latestVersion: number | undefined,
+export function savedVersionText(
+  saved: SavedVersionTexts | undefined,
+  latestVersion: number | null | undefined,
   pinned: number | null
 ): string | undefined {
   if (!saved) return undefined;

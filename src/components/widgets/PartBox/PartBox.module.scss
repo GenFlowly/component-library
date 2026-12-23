@@ -1,0 +1,227 @@
+@import '../../../styles/mixins.scss';
+
+// The reading face the response uses (TextContainer declares it too; a
+// second declaration of the same face is harmless).
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('../../../assets/fonts/SourceSerif4/SourceSerif4-Variable.woff2')
+    format('woff2');
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Source Serif 4';
+  src: url('../../../assets/fonts/SourceSerif4/SourceSerif4-Italic-Variable.woff2')
+    format('woff2');
+  font-weight: 200 900;
+  font-style: italic;
+  font-display: swap;
+}
+
+$narrow: 44rem;
+
+.box {
+  container: part-box / inline-size;
+  box-sizing: border-box;
+  width: 100%;
+  border: 1px solid $color-border;
+  border-radius: $radius-lg;
+  background-color: $color-surface;
+  overflow: hidden;
+}
+
+// Fades back to the box's own border, whatever its focus state then is
+.highlight {
+  animation: placed 1.6s ease-out;
+}
+
+@keyframes placed {
+  0%,
+  40% {
+    border-color: $color-primary;
+    box-shadow: $shadow-focus;
+  }
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 0.75rem;
+  border-bottom: 1px solid $color-border-subtle;
+}
+
+// The agent editor's instruction select: a labelled prefix, then the value
+.picker {
+  @include input-with-hint-container;
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 26rem;
+}
+
+.prefix {
+  @include input-with-hint-prefix;
+  padding: 0 0.75rem;
+}
+
+.prefixIcon {
+  color: $color-primary;
+}
+
+.value {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 100%;
+  padding: 0 0.75rem;
+}
+
+.name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1rem;
+  color: $color-text-primary;
+}
+
+.nameLink {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    color: $color-primary;
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+.nameInput {
+  @include input-with-hint-element;
+  padding: 0;
+  font: inherit;
+  font-size: 1rem;
+}
+
+.owner {
+  flex: 0 3 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.8125rem;
+  color: $color-text-muted;
+  white-space: nowrap;
+}
+
+.name + .owner::before {
+  content: '· ';
+}
+
+.radios {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.menu {
+  flex: none;
+  margin-left: auto;
+}
+
+// Picker and ⋯ on the first line, the radios under them
+@container part-box (max-width: #{$narrow}) {
+  .picker {
+    flex: 1 1 0;
+    max-width: none;
+  }
+
+  .menu {
+    order: 1;
+  }
+
+  .radios {
+    order: 2;
+    flex-basis: 100%;
+  }
+}
+
+.note {
+  margin: 0;
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid $color-border-subtle;
+  font-size: 0.8125rem;
+  color: $color-text-muted;
+}
+
+.noteAction {
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: $color-primary;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+// The saved text: read-only, in the reading face, on the page's ground
+.text {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0.75rem 0.875rem 0.875rem;
+  background-color: $color-background;
+  color: color-mix(in srgb, #{$color-text-primary} 85%, transparent);
+  font-family: $font-family-reading;
+  font-size: 1rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.textInput {
+  min-height: 6rem;
+  border: none;
+  border-radius: 0;
+  outline: none;
+  resize: vertical;
+  color: $color-text-primary;
+  field-sizing: content;
+
+  &::placeholder {
+    color: $color-text-muted;
+  }
+}
+
+.draft:focus-within {
+  border-color: $color-primary;
+}
+
+.unavailable .name {
+  color: $color-text-muted;
+}

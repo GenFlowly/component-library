@@ -370,6 +370,52 @@ export type {
   AgentMakerStrings,
 } from './components/widgets/AgentMakerWidget/AgentMaker';
 
+// Versions and parts
+export {
+  default as VersionModeRadios,
+  DEFAULT_VERSION_MODE_LABELS,
+} from './components/common/VersionModeRadios/VersionModeRadios';
+export type {
+  VersionModeRadiosProps,
+  VersionModeRadiosLabels,
+} from './components/common/VersionModeRadios/VersionModeRadios';
+export { savedVersionText } from './components/common/VersionModeRadios/savedVersionText';
+export type { SavedVersionTexts } from './components/common/VersionModeRadios/savedVersionText';
+export {
+  default as PartBox,
+  DEFAULT_PART_BOX_LABELS,
+} from './components/widgets/PartBox/PartBox';
+export type {
+  PartBoxProps,
+  PartBoxPart,
+  PartBoxMode,
+  PartBoxNaming,
+  PartBoxNewPart,
+  PartBoxLabels,
+} from './components/widgets/PartBox/PartBox';
+export {
+  DEFAULT_PART_OWNER_LABELS,
+  partOwnerText,
+} from './components/widgets/PartBox/parts';
+export type {
+  PartVisibility,
+  PartSummary,
+  PartOwnerLabels,
+} from './components/widgets/PartBox/parts';
+export {
+  default as PartPicker,
+  DEFAULT_PART_PICKER_LABELS,
+  PART_SEARCH_DEBOUNCE_MS,
+} from './components/widgets/PartPicker/PartPicker';
+export type {
+  PartPickerProps,
+  PartPickerItem,
+  PartPickerGroup,
+  PartPickerGroupKey,
+  PartPickerLabels,
+} from './components/widgets/PartPicker/PartPicker';
+export type { MenuAnchorRect } from './components/common/ActionMenu/menuPlacement';
+
 // Settings
 export {
   CredentialCard,
