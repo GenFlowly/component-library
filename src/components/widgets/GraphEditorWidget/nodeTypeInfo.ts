@@ -1,5 +1,5 @@
 import { APPROVAL_NODE_TYPE } from './types';
-import type { NodeTypeInfo } from './types';
+import type { NodeConfigFieldOption, NodeTypeInfo } from './types';
 
 /**
  * CSS custom property carrying a node type's accent color. Set as an inline
@@ -18,41 +18,74 @@ export const CODING_AGENTS = [
   { value: 'opencode', label: 'OpenCode' },
 ];
 
-/**
- * The models each coding CLI takes, as the Mac app passes them on its command
- * line. Checked 2026-12-22: Claude Code's aliases from
- * code.claude.com/docs/en/model-config (they follow its latest models), the
- * GPT-6 family from Codex's own models_cache.json and
- * learn.chatgpt.com/docs/models (the GPT-5.6 models left its picker on
- * 2026-12-02), and OpenCode's free models from opencode.ai/docs/zen. A saved
- * model outside these lists still shows, and runs, as it is.
- */
-export const CLAUDE_CODE_MODELS = [
-  { value: 'opus', label: 'Opus' },
-  { value: 'sonnet', label: 'Sonnet' },
-  { value: 'haiku', label: 'Haiku' },
-  { value: 'fable', label: 'Fable' },
+/** A family's "Latest": the CLI's own name for its newest model in it. */
+export const latestOf = (
+  alias: string,
+  family: string,
+  now?: string
+): NodeConfigFieldOption => ({
+  value: alias,
+  label: 'Latest',
+  family,
+  hint: now
+    ? `Claude Code's newest ${family}, whichever that is when the step runs. Now ${now}.`
+    : `Claude Code's newest ${family}, whichever that is when the step runs.`,
+});
+
+/** Claude Code's choices beside its families. */
+export const CLAUDE_CODE_MODES: NodeConfigFieldOption[] = [
   {
     value: 'opusplan',
     label: 'Opus to plan, Sonnet to do',
     hint: 'Opus while it plans, then Sonnet for the work.',
   },
-  { value: 'opus[1m]', label: 'Opus, 1M context' },
-  { value: 'sonnet[1m]', label: 'Sonnet, 1M context' },
 ];
 
-export const CODEX_MODELS = [
-  { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
-  { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
-  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
-  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
-  { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
-  { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
-  { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
+/**
+ * The models each coding CLI takes, as the Mac app passes them on its command
+ * line. In the Mac app they come from each CLI's own list on the Mac
+ * ({@link codingAgentNodeTypes}); these are for everywhere else, checked
+ * 2026-12-23 against Claude Code's model catalog, Codex's models_cache.json
+ * and `opencode models`. A saved model outside the list still shows, and
+ * runs, as it is.
+ */
+export const CLAUDE_CODE_MODELS: NodeConfigFieldOption[] = [
+  latestOf('opus', 'Opus'),
+  { value: 'claude-opus-5-6', label: 'Opus 5.6', family: 'Opus' },
+  { value: 'claude-opus-5-5', label: 'Opus 5.5', family: 'Opus' },
+  { value: 'claude-opus-5', label: 'Opus 5', family: 'Opus' },
+  { value: 'claude-opus-4-8', label: 'Opus 4.8', family: 'Opus' },
+  { value: 'claude-opus-4-7', label: 'Opus 4.7', family: 'Opus' },
+  { value: 'claude-opus-4-6', label: 'Opus 4.6', family: 'Opus' },
+  latestOf('sonnet', 'Sonnet'),
+  { value: 'claude-sonnet-5-6', label: 'Sonnet 5.6', family: 'Sonnet' },
+  { value: 'claude-sonnet-5-5', label: 'Sonnet 5.5', family: 'Sonnet' },
+  { value: 'claude-sonnet-5', label: 'Sonnet 5', family: 'Sonnet' },
+  latestOf('haiku', 'Haiku'),
+  { value: 'claude-haiku-5-5', label: 'Haiku 5.5', family: 'Haiku' },
+  { value: 'claude-haiku-4-5-20251001', label: 'Haiku 4.5', family: 'Haiku' },
+  latestOf('fable', 'Fable'),
+  { value: 'claude-fable-5-2', label: 'Fable 5.2', family: 'Fable' },
+  { value: 'claude-fable-5-1', label: 'Fable 5.1', family: 'Fable' },
+  { value: 'claude-fable-5', label: 'Fable 5', family: 'Fable' },
+  ...CLAUDE_CODE_MODES,
+];
+
+const CODEX_UP_TO_MAX = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+export const CODEX_MODELS: NodeConfigFieldOption[] = [
+  { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra', family: 'Astra' },
+  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', family: 'Astra' },
+  { value: 'gpt-6-astra', label: 'GPT-6 Astra', family: 'Astra' },
+  { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', family: 'Sol' },
+  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol', family: 'Sol' },
+  { value: 'gpt-6-sol', label: 'GPT-6 Sol', family: 'Sol' },
+  { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra', family: 'Terra' },
   {
     value: 'gpt-6-luna',
     label: 'GPT-6 Luna',
-    hint: 'Its efforts go up to Max, not Ultra.',
+    family: 'Luna',
+    suffixes: CODEX_UP_TO_MAX,
   },
 ];
 
@@ -111,7 +144,6 @@ export const OPENCODE_MODELS = [
     label: 'Nemotron 3.5 Super VL',
   },
   { value: 'opencode/subq-savant-1.4-free', label: 'SubQ Savant 1.4' },
-  { value: 'opencode/tidepool-alpha-free', label: 'Tidepool Alpha' },
 ];
 
 /**
@@ -388,23 +420,24 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
         type: 'select',
         placeholder: "The coding agent's default",
         options: CLAUDE_CODE_MODELS,
+        family: { label: 'Model family' },
         hint: 'The models the coding agent offers. Leave it on the default to run on what the coding agent is set to.',
         variants: {
           key: 'agent',
           byValue: {
             'claude-code': {
               placeholder: "Claude Code's default",
-              hint: "Claude Code's own names, which follow its latest models. Leave it on the default to run on what Claude Code is set to.",
+              hint: 'The models Claude Code offers, by family. Latest follows the newest model in the family. Leave it on the default to run on what Claude Code is set to.',
             },
             codex: {
               placeholder: "Codex's default",
               options: CODEX_MODELS,
-              hint: 'The models Codex offers. Pick one to choose its effort too. Leave it on the default to run on what Codex is set to.',
+              hint: 'The models Codex offers, by family. Pick one to choose its effort too. Leave it on the default to run on what Codex is set to.',
               suffix: {
                 label: 'Effort',
                 placeholder: "Codex's default",
                 options: CODEX_EFFORTS,
-                hint: 'How hard Codex thinks on each turn. Not every model goes up to Ultra.',
+                hint: 'How hard Codex thinks on each turn. Each model lists the efforts it has.',
               },
             },
             opencode: {

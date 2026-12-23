@@ -6,6 +6,10 @@ import AgentEditor from './AgentEditor';
 import GraphEditor from '../GraphEditorWidget/GraphEditor';
 import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
 import { OPENCODE_MODELS } from '../GraphEditorWidget/nodeTypeInfo';
+import {
+  CodingAgentModels,
+  codingAgentNodeTypes,
+} from '../GraphEditorWidget/codingModels';
 import { ReadableKeys } from './variables';
 
 jest.mock('../TextEditorWidget/TextEditor', () => ({
@@ -85,15 +89,18 @@ const readableKeys: ReadableKeys = {
 function Harness({
   initial,
   latest,
+  models,
 }: {
   initial: AgentGraph;
   latest: { graph?: AgentGraph };
+  models?: CodingAgentModels;
 }) {
   const [graph, setGraph] = useState(initial);
   return (
     <AgentSteps
       graph={graph}
       readableKeys={readableKeys}
+      nodeTypes={codingAgentNodeTypes(models)}
       onChange={next => {
         latest.graph = next;
         setGraph(next);
@@ -203,15 +210,20 @@ describe('the Coding agent step', () => {
       });
       expect(configOf(latest.graph, 'code').agent).toBe('codex');
 
-      fireEvent.change(screen.getByTestId('agent-steps-settings-field-model'), {
-        target: { value: 'gpt-6.2-sol' },
-      });
+      fireEvent.change(
+        screen.getByTestId('agent-steps-settings-field-model-family'),
+        { target: { value: 'gpt-6.2-sol' } }
+      );
       expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol');
+      fireEvent.change(screen.getByTestId('agent-steps-settings-field-model'), {
+        target: { value: 'gpt-6.1-sol' },
+      });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.1-sol');
       fireEvent.change(
         screen.getByTestId('agent-steps-settings-field-model-suffix'),
         { target: { value: 'low' } }
       );
-      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol low');
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.1-sol low');
 
       fireEvent.change(
         screen.getByTestId('agent-steps-settings-field-workspace'),
@@ -395,74 +407,124 @@ describe('the Coding agent step', () => {
       screen
         .getByTestId('agent-steps-settings-field-model-info-icon')
         .getAttribute('aria-label');
-    /** The Model picker's choices, the default first, as value and wording. */
-    const modelChoices = () =>
-      Array.from(field('model').querySelectorAll('option')).map(option => [
+    /** A picker's choices, as value and wording. */
+    const choices = (select: HTMLElement) =>
+      Array.from(select.querySelectorAll('option')).map(option => [
         option.value,
         option.textContent,
       ]);
+    /** The Model picker's choices (the family's models, or OpenCode's one list). */
+    const modelChoices = () => choices(field('model'));
+    const familyChoices = () => choices(field('model-family'));
+    const explainedModel = () =>
+      screen.queryByTestId('agent-steps-settings-field-model-explained');
+    const effort = () =>
+      screen.queryByTestId('agent-steps-settings-field-model-suffix');
 
-    it('Claude Code: its three levels, worded as before, and its model hint', () => {
-      open({ agent: 'claude-code' });
+    it('Claude Code: its three levels, worded as before, and its families, each with Latest and its versions', () => {
+      const latest = open({ agent: 'claude-code' });
       expect(levelsWithHints()).toEqual(CLAUDE_HINTS);
       expect(note()).not.toBeInTheDocument();
-      expect(modelChoices()).toEqual([
+      expect(familyChoices()).toEqual([
         ['', "Claude Code's default"],
         ['opus', 'Opus'],
         ['sonnet', 'Sonnet'],
         ['haiku', 'Haiku'],
         ['fable', 'Fable'],
         ['opusplan', 'Opus to plan, Sonnet to do'],
-        ['opus[1m]', 'Opus, 1M context'],
-        ['sonnet[1m]', 'Sonnet, 1M context'],
       ]);
       expect(modelHint()).toBe(
-        "Claude Code's own names, which follow its latest models. Leave it on the default to run on what Claude Code is set to."
+        'The models Claude Code offers, by family. Latest follows the newest model in the family. Leave it on the default to run on what Claude Code is set to.'
       );
       expect(
-        screen.queryByTestId('agent-steps-settings-field-model-suffix')
+        screen.queryByTestId('agent-steps-settings-field-model')
       ).not.toBeInTheDocument();
+      expect(effort()).not.toBeInTheDocument();
+
+      fireEvent.change(field('model-family'), { target: { value: 'fable' } });
+      expect(configOf(latest.graph, 'code').model).toBe('fable');
+      expect(modelChoices()).toEqual([
+        ['fable', 'Latest'],
+        ['claude-fable-5-2', 'Fable 5.2'],
+        ['claude-fable-5-1', 'Fable 5.1'],
+        ['claude-fable-5', 'Fable 5'],
+      ]);
+      expect(field('model')).toHaveValue('fable');
+      expect(explainedModel()).toHaveTextContent(
+        "Claude Code's newest Fable, whichever that is when the step runs."
+      );
+
+      fireEvent.change(field('model'), {
+        target: { value: 'claude-fable-5-1' },
+      });
+      expect(configOf(latest.graph, 'code').model).toBe('claude-fable-5-1');
+      expect(field('model-family')).toHaveValue('fable');
+      expect(explainedModel()).not.toBeInTheDocument();
+
+      fireEvent.change(field('model-family'), { target: { value: 'haiku' } });
+      expect(configOf(latest.graph, 'code').model).toBe('haiku');
+      expect(modelChoices().map(([value]) => value)).toEqual([
+        'haiku',
+        'claude-haiku-5-5',
+        'claude-haiku-4-5-20251001',
+      ]);
+
+      fireEvent.change(field('model-family'), {
+        target: { value: 'opusplan' },
+      });
+      expect(configOf(latest.graph, 'code').model).toBe('opusplan');
+      expect(
+        screen.queryByTestId('agent-steps-settings-field-model')
+      ).not.toBeInTheDocument();
+      expect(explainedModel()).toHaveTextContent(
+        'Opus while it plans, then Sonnet for the work.'
+      );
+
+      fireEvent.change(field('model-family'), { target: { value: '' } });
+      expect(configOf(latest.graph, 'code').model).toBeUndefined();
     });
 
-    it("Codex: its three levels in Codex's own words, and a model with an effort", () => {
+    it('Claude Code: a saved version opens on its family', () => {
+      open({ agent: 'claude-code', model: 'claude-haiku-5-5' });
+      expect(field('model-family')).toHaveValue('haiku');
+      expect(field('model')).toHaveValue('claude-haiku-5-5');
+    });
+
+    it("Codex: its three levels in Codex's own words, and its families", () => {
       open({ agent: 'codex' });
       expect(levelsWithHints()).toEqual(CODEX_HINTS);
       expect(note()).not.toBeInTheDocument();
-      expect(modelChoices()).toEqual([
+      expect(familyChoices()).toEqual([
         ['', "Codex's default"],
-        ['gpt-6.3-astra', 'GPT-6.3 Astra'],
-        ['gpt-6.2-sol', 'GPT-6.2 Sol'],
-        ['gpt-6.2-astra', 'GPT-6.2 Astra'],
-        ['gpt-6.1-sol', 'GPT-6.1 Sol'],
-        ['gpt-6.1-terra', 'GPT-6.1 Terra'],
-        ['gpt-6-sol', 'GPT-6 Sol'],
-        ['gpt-6-astra', 'GPT-6 Astra'],
-        ['gpt-6-luna', 'GPT-6 Luna'],
+        ['gpt-6.3-astra', 'Astra'],
+        ['gpt-6.2-sol', 'Sol'],
+        ['gpt-6.1-terra', 'Terra'],
+        ['gpt-6-luna', 'Luna'],
       ]);
       expect(modelHint()).toBe(
-        'The models Codex offers. Pick one to choose its effort too. Leave it on the default to run on what Codex is set to.'
+        'The models Codex offers, by family. Pick one to choose its effort too. Leave it on the default to run on what Codex is set to.'
       );
       expect(modelHint()).not.toContain('haiku');
+      fireEvent.change(field('model-family'), {
+        target: { value: 'gpt-6.3-astra' },
+      });
+      expect(modelChoices()).toEqual([
+        ['gpt-6.3-astra', 'GPT-6.3 Astra'],
+        ['gpt-6.2-astra', 'GPT-6.2 Astra'],
+        ['gpt-6-astra', 'GPT-6 Astra'],
+      ]);
     });
 
-    it('Codex: the effort is offered once a model is chosen, saved after it the way Codex reads it, and dropped with the model', () => {
+    it('Codex: the effort is offered once a model is chosen, only the ones the model has, saved after it the way Codex reads it, and dropped with the model', () => {
       const latest = open({ agent: 'codex' });
-      const effort = () =>
-        screen.queryByTestId('agent-steps-settings-field-model-suffix');
       expect(effort()).not.toBeInTheDocument();
 
-      fireEvent.change(field('model'), { target: { value: 'gpt-6-luna' } });
-      expect(configOf(latest.graph, 'code').model).toBe('gpt-6-luna');
-      expect(
-        screen.getByTestId('agent-steps-settings-field-model-explained')
-      ).toHaveTextContent('Its efforts go up to Max, not Ultra.');
+      fireEvent.change(field('model-family'), {
+        target: { value: 'gpt-6.2-sol' },
+      });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol');
       expect(effort()).toHaveValue('');
-      expect(
-        Array.from(effort()!.querySelectorAll('option')).map(option => [
-          option.value,
-          option.textContent,
-        ])
-      ).toEqual([
+      expect(choices(effort()!)).toEqual([
         ['', "Codex's default"],
         ['low', 'Low'],
         ['medium', 'Medium'],
@@ -476,8 +538,27 @@ describe('the Coding agent step', () => {
           .getByTestId('agent-steps-settings-field-model-suffix-info-icon')
           .getAttribute('aria-label')
       ).toBe(
-        'How hard Codex thinks on each turn. Not every model goes up to Ultra.'
+        'How hard Codex thinks on each turn. Each model lists the efforts it has.'
       );
+
+      fireEvent.change(effort()!, { target: { value: 'ultra' } });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol ultra');
+
+      fireEvent.change(field('model'), { target: { value: 'gpt-6-sol' } });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6-sol ultra');
+
+      fireEvent.change(field('model-family'), {
+        target: { value: 'gpt-6-luna' },
+      });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6-luna');
+      expect(choices(effort()!).map(([value]) => value)).toEqual([
+        '',
+        'low',
+        'medium',
+        'high',
+        'xhigh',
+        'max',
+      ]);
 
       fireEvent.change(effort()!, { target: { value: 'high' } });
       expect(configOf(latest.graph, 'code').model).toBe('gpt-6-luna high');
@@ -485,46 +566,48 @@ describe('the Coding agent step', () => {
         screen.getByTestId('agent-steps-settings-field-model-suffix-explained')
       ).toHaveTextContent('Greater reasoning depth for complex problems.');
 
-      fireEvent.change(field('model'), { target: { value: 'gpt-6.2-sol' } });
+      fireEvent.change(field('model-family'), {
+        target: { value: 'gpt-6.2-sol' },
+      });
       expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol high');
 
       fireEvent.change(effort()!, { target: { value: '' } });
       expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol');
 
-      fireEvent.change(field('model'), { target: { value: '' } });
+      fireEvent.change(field('model-family'), { target: { value: '' } });
       expect(configOf(latest.graph, 'code').model).toBeUndefined();
       expect(effort()).not.toBeInTheDocument();
     });
 
-    it('a saved model the list no longer offers shows as itself, its effort read off the end, and stays until changed', () => {
+    it('a saved model the list no longer offers shows as itself among the families, its effort read off the end, and stays until changed', () => {
       const latest = open({ agent: 'codex', model: 'gpt-5.6-sol low' });
-      expect(field('model')).toHaveValue('gpt-5.6-sol');
-      expect(modelChoices()[1]).toEqual(['gpt-5.6-sol', 'gpt-5.6-sol']);
+      expect(field('model-family')).toHaveValue('gpt-5.6-sol');
+      expect(familyChoices()[1]).toEqual(['gpt-5.6-sol', 'gpt-5.6-sol']);
       expect(
-        screen.getByTestId('agent-steps-settings-field-model-suffix')
-      ).toHaveValue('low');
-      expect(
-        screen.queryByTestId('agent-steps-settings-field-model-explained')
+        screen.queryByTestId('agent-steps-settings-field-model')
       ).not.toBeInTheDocument();
+      expect(effort()).toHaveValue('low');
+      expect(explainedModel()).not.toBeInTheDocument();
 
-      fireEvent.change(
-        screen.getByTestId('agent-steps-settings-field-model-suffix'),
-        { target: { value: 'medium' } }
-      );
+      fireEvent.change(effort()!, { target: { value: 'medium' } });
       expect(configOf(latest.graph, 'code').model).toBe('gpt-5.6-sol medium');
 
       fireEvent.change(field('agent'), { target: { value: 'claude-code' } });
       expect(configOf(latest.graph, 'code').model).toBe('gpt-5.6-sol medium');
-      expect(field('model')).toHaveValue('gpt-5.6-sol medium');
-      expect(
-        screen.queryByTestId('agent-steps-settings-field-model-suffix')
-      ).not.toBeInTheDocument();
+      expect(field('model-family')).toHaveValue('gpt-5.6-sol medium');
+      expect(effort()).not.toBeInTheDocument();
 
-      fireEvent.change(field('model'), { target: { value: 'haiku' } });
+      fireEvent.change(field('model-family'), { target: { value: 'haiku' } });
       expect(configOf(latest.graph, 'code').model).toBe('haiku');
-      expect(modelChoices().map(([value]) => value)).not.toContain(
+      expect(familyChoices().map(([value]) => value)).not.toContain(
         'gpt-5.6-sol medium'
       );
+    });
+
+    it("Claude Code's old 1M-context names still show, and run, as they are", () => {
+      open({ agent: 'claude-code', model: 'opus[1m]' });
+      expect(field('model-family')).toHaveValue('opus[1m]');
+      expect(familyChoices()[1]).toEqual(['opus[1m]', 'opus[1m]']);
     });
 
     it("OpenCode: its three levels in OpenCode's own words, and its free default model", () => {
@@ -543,7 +626,6 @@ describe('the Coding agent step', () => {
         ['opencode/nemotron-3.5-lightning-free', 'Nemotron 3.5 Lightning'],
         ['opencode/nemotron-3.5-super-vl-free', 'Nemotron 3.5 Super VL'],
         ['opencode/subq-savant-1.4-free', 'SubQ Savant 1.4'],
-        ['opencode/tidepool-alpha-free', 'Tidepool Alpha'],
       ]);
       expect(modelHint()).toBe(
         "OpenCode's own free models, which need no sign-in. Providers you connected in OpenCode aren't used."
@@ -567,6 +649,151 @@ describe('the Coding agent step', () => {
       fireEvent.change(field('agent'), { target: { value: 'codex' } });
       expect(field('max_level')).toHaveValue('edit_and_run');
       expect(explained()).toHaveTextContent(CODEX_HINTS[2][1]);
+    });
+  });
+
+  describe('with the lists the CLIs on the Mac keep', () => {
+    beforeEach(() => useAgent(MAC_APP));
+
+    const MODELS: CodingAgentModels = {
+      'claude-code': {
+        models: [
+          { id: 'claude-opus-5-6', name: 'Opus 5.6', family: 'Opus' },
+          { id: 'claude-fable-5-3', name: 'Fable 5.3', family: 'Fable' },
+          { id: 'claude-fable-5-2', name: 'Fable 5.2', family: 'Fable' },
+          { id: 'claude-sonnet-5-6', name: 'Sonnet 5.6', family: 'Sonnet' },
+        ],
+        latest: [
+          { family: 'Opus', alias: 'opus', model: 'claude-opus-5-6' },
+          { family: 'Fable', alias: 'fable', model: 'claude-fable-5-3' },
+        ],
+      },
+      codex: {
+        models: [
+          {
+            id: 'gpt-6.4-nova',
+            name: 'GPT-6.4 Nova',
+            family: 'Nova',
+            efforts: ['low', 'medium', 'minimal'],
+          },
+          {
+            id: 'gpt-6.3-astra',
+            name: 'GPT-6.3 Astra',
+            family: 'Astra',
+            efforts: ['low', 'high'],
+          },
+        ],
+      },
+      opencode: {
+        models: [
+          { id: 'opencode/big-pickle', name: 'Big Pickle' },
+          { id: 'opencode/new-one-free', name: 'New One' },
+        ],
+      },
+    };
+    const open = (config: Record<string, unknown>) => {
+      const latest: { graph?: AgentGraph } = {};
+      render(
+        <Harness initial={withCoding(config)} latest={latest} models={MODELS} />
+      );
+      fireEvent.click(screen.getByTestId('agent-steps-toggle-code'));
+      return latest;
+    };
+    const field = (key: string) =>
+      screen.getByTestId(`agent-steps-settings-field-${key}`);
+    const values = (select: HTMLElement) =>
+      Array.from(select.querySelectorAll('option')).map(option => [
+        option.value,
+        option.textContent,
+      ]);
+
+    it("Claude Code: its families in the CLI's order, Latest where the CLI has a name for it, saying which model it means now", () => {
+      const latest = open({ agent: 'claude-code' });
+      expect(values(field('model-family'))).toEqual([
+        ['', "Claude Code's default"],
+        ['opus', 'Opus'],
+        ['fable', 'Fable'],
+        ['claude-sonnet-5-6', 'Sonnet'],
+        ['opusplan', 'Opus to plan, Sonnet to do'],
+      ]);
+      fireEvent.change(field('model-family'), { target: { value: 'fable' } });
+      expect(configOf(latest.graph, 'code').model).toBe('fable');
+      expect(values(field('model'))).toEqual([
+        ['fable', 'Latest'],
+        ['claude-fable-5-3', 'Fable 5.3'],
+        ['claude-fable-5-2', 'Fable 5.2'],
+      ]);
+      expect(
+        screen.getByTestId('agent-steps-settings-field-model-explained')
+      ).toHaveTextContent(
+        "Claude Code's newest Fable, whichever that is when the step runs. Now Fable 5.3."
+      );
+      fireEvent.change(field('model-family'), {
+        target: { value: 'claude-sonnet-5-6' },
+      });
+      expect(configOf(latest.graph, 'code').model).toBe('claude-sonnet-5-6');
+    });
+
+    it("Codex: its families and models, each model with the efforts it has, a new one in Codex's word for it", () => {
+      const latest = open({ agent: 'codex' });
+      expect(values(field('model-family'))).toEqual([
+        ['', "Codex's default"],
+        ['gpt-6.4-nova', 'Nova'],
+        ['gpt-6.3-astra', 'Astra'],
+      ]);
+      fireEvent.change(field('model-family'), {
+        target: { value: 'gpt-6.4-nova' },
+      });
+      expect(values(field('model-suffix'))).toEqual([
+        ['', "Codex's default"],
+        ['low', 'Low'],
+        ['medium', 'Medium'],
+        ['minimal', 'Minimal'],
+      ]);
+      fireEvent.change(field('model-suffix'), { target: { value: 'minimal' } });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.4-nova minimal');
+      fireEvent.change(field('model-family'), {
+        target: { value: 'gpt-6.3-astra' },
+      });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.3-astra');
+      expect(values(field('model-suffix')).map(([value]) => value)).toEqual([
+        '',
+        'low',
+        'high',
+      ]);
+    });
+
+    it('OpenCode: one list, the free models it knows in their own words, a new one in its CLI name', () => {
+      open({ agent: 'opencode' });
+      expect(
+        screen.queryByTestId('agent-steps-settings-field-model-family')
+      ).not.toBeInTheDocument();
+      expect(values(field('model'))).toEqual([
+        ['', "OpenCode's free default"],
+        ['opencode/big-pickle', 'Big Pickle'],
+        ['opencode/new-one-free', 'New One'],
+      ]);
+    });
+
+    it('an agent the Mac has no list for keeps the built-in one', () => {
+      expect(codingAgentNodeTypes({})).toEqual([]);
+      expect(codingAgentNodeTypes(null)).toEqual([]);
+      const latest: { graph?: AgentGraph } = {};
+      render(
+        <Harness
+          initial={withCoding({ agent: 'codex' })}
+          latest={latest}
+          models={{ opencode: MODELS.opencode }}
+        />
+      );
+      fireEvent.click(screen.getByTestId('agent-steps-toggle-code'));
+      expect(values(field('model-family')).map(([, label]) => label)).toEqual([
+        "Codex's default",
+        'Astra',
+        'Sol',
+        'Terra',
+        'Luna',
+      ]);
     });
   });
 
@@ -698,9 +925,9 @@ describe('the Coding agent step', () => {
       expect(screen.getByTestId('graph-editor-config-field-agent')).toHaveValue(
         'codex'
       );
-      expect(screen.getByTestId('graph-editor-config-field-model')).toHaveValue(
-        'm'
-      );
+      expect(
+        screen.getByTestId('graph-editor-config-field-model-family')
+      ).toHaveValue('m');
       expect(
         screen.getByTestId('graph-editor-config-field-workspace')
       ).toHaveValue('site');

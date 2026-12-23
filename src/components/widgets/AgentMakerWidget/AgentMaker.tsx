@@ -17,6 +17,7 @@ import TextEditor from '../TextEditorWidget/TextEditor';
 import { parseNodeConfig } from '../GraphEditorWidget/serialization';
 import {
   configFieldFor,
+  fieldFamilies,
   splitFieldSuffix,
 } from '../GraphEditorWidget/nodeSettings';
 import NumberInput from '../AgentStepsWidget/NumberInput';
@@ -1106,9 +1107,24 @@ function NodeFlavor({
           const chosen = field.options?.find(option => option.value === shown);
           const unlisted = !cap && shown && !chosen ? shown : undefined;
           const explained = cap?.hint ?? chosen?.hint;
+          const suffixOptions = field.suffix?.options.filter(
+            option =>
+              !chosen?.suffixes ||
+              chosen.suffixes.includes(option.value) ||
+              option.value === saved.suffix
+          );
           const suffixChosen = field.suffix?.options.find(
             option => option.value === saved.suffix
           );
+          const families = field.family ? fieldFamilies(field.options) : [];
+          const grouped = families.some(entry => 'family' in entry);
+          const family = chosen?.family
+            ? families.find(
+                entry => 'family' in entry && entry.family === chosen.family
+              )
+            : undefined;
+          const familyChoices =
+            family && 'family' in family ? family.options : undefined;
           const write = (value: string, suffix: string) =>
             updateConfig({
               [field.key]: value
@@ -1117,45 +1133,116 @@ function NodeFlavor({
                   : value
                 : undefined,
             });
+          // Another choice keeps the suffix when it takes it too.
+          const pick = (value: string) => {
+            const next = field.options?.find(option => option.value === value);
+            write(
+              value,
+              !next?.suffixes || next.suffixes.includes(saved.suffix)
+                ? saved.suffix
+                : ''
+            );
+          };
+          const info = field.hint && (
+            <InfoTip
+              text={field.hint}
+              data-testid={`${testId}-field-${field.key}-info`}
+            />
+          );
+          const explanation = explained && (
+            <span
+              className={styles.fieldHint}
+              data-testid={`${testId}-field-${field.key}-explained`}
+            >
+              {explained}
+            </span>
+          );
+          const empty = (field.placeholder || !field.options?.length) && (
+            <option value="">{field.placeholder ?? ''}</option>
+          );
           return (
             <React.Fragment key={field.key}>
-              <label className={styles.fieldLabel}>
-                <span>
-                  {field.label}
-                  {field.hint && (
-                    <InfoTip
-                      text={field.hint}
-                      data-testid={`${testId}-field-${field.key}-info`}
-                    />
+              {grouped && field.family ? (
+                <>
+                  <label className={styles.fieldLabel}>
+                    <span>
+                      {field.family.label}
+                      {info}
+                    </span>
+                    <select
+                      className={styles.plainInput}
+                      value={familyChoices ? familyChoices[0].value : shown}
+                      onChange={e => pick(e.target.value)}
+                      data-testid={`${testId}-field-${field.key}-family`}
+                    >
+                      {empty}
+                      {unlisted && <option value={unlisted}>{unlisted}</option>}
+                      {families.map(entry =>
+                        'family' in entry ? (
+                          <option
+                            key={`family:${entry.family}`}
+                            value={entry.options[0].value}
+                          >
+                            {entry.family}
+                          </option>
+                        ) : (
+                          <option
+                            key={entry.option.value}
+                            value={entry.option.value}
+                          >
+                            {entry.option.label}
+                          </option>
+                        )
+                      )}
+                    </select>
+                    {!familyChoices && explanation}
+                    {!familyChoices && note}
+                  </label>
+                  {familyChoices && (
+                    <label className={styles.fieldLabel}>
+                      <span>{field.label}</span>
+                      <select
+                        className={styles.plainInput}
+                        value={shown}
+                        onChange={e => pick(e.target.value)}
+                        data-testid={`${testId}-field-${field.key}`}
+                      >
+                        {familyChoices.map(option => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                      {explanation}
+                      {note}
+                    </label>
                   )}
-                </span>
-                <select
-                  className={styles.plainInput}
-                  value={shown}
-                  onChange={e => write(e.target.value, saved.suffix)}
-                  data-testid={`${testId}-field-${field.key}`}
-                >
-                  {(field.placeholder || !field.options?.length) && (
-                    <option value="">{field.placeholder ?? ''}</option>
-                  )}
-                  {unlisted && <option value={unlisted}>{unlisted}</option>}
-                  {field.options?.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                {explained && (
-                  <span
-                    className={styles.fieldHint}
-                    data-testid={`${testId}-field-${field.key}-explained`}
-                  >
-                    {explained}
+                </>
+              ) : (
+                <label className={styles.fieldLabel}>
+                  <span>
+                    {field.label}
+                    {info}
                   </span>
-                )}
-                {note}
-              </label>
-              {field.suffix && shown && !cap && (
+                  <select
+                    className={styles.plainInput}
+                    value={shown}
+                    onChange={e => pick(e.target.value)}
+                    data-testid={`${testId}-field-${field.key}`}
+                  >
+                    {empty}
+                    {unlisted && <option value={unlisted}>{unlisted}</option>}
+                    {field.options?.map(option => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {explanation}
+                  {note}
+                </label>
+              )}
+              {field.suffix && suffixOptions && shown && !cap && (
                 <label className={styles.fieldLabel}>
                   <span>
                     {field.suffix.label}
@@ -1173,7 +1260,7 @@ function NodeFlavor({
                     data-testid={`${testId}-field-${field.key}-suffix`}
                   >
                     <option value="">{field.suffix.placeholder}</option>
-                    {field.suffix.options.map(option => (
+                    {suffixOptions.map(option => (
                       <option key={option.value} value={option.value}>
                         {option.label}
                       </option>

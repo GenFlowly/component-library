@@ -1,4 +1,9 @@
-import { NodeCatalogEntry, NodeConfigField, NodeTypeInfo } from './types';
+import {
+  NodeCatalogEntry,
+  NodeConfigField,
+  NodeConfigFieldOption,
+  NodeTypeInfo,
+} from './types';
 
 /**
  * The step settings' catalog entry: the step's preset (with its type's kind
@@ -75,4 +80,36 @@ export function splitFieldSuffix(
     return { value: words.slice(0, -1).join(' '), suffix: last };
   }
   return { value: words.join(' '), suffix: '' };
+}
+
+/** A line of a family picker: a family with its choices, or a choice that has none. */
+export type FieldFamilyEntry =
+  | { family: string; options: NodeConfigFieldOption[] }
+  | { option: NodeConfigFieldOption };
+
+/**
+ * A select's options as its family picker lists them: each family once, where
+ * its first choice is, holding its choices in their order; a choice without a
+ * family where it is.
+ */
+export function fieldFamilies(
+  options: NodeConfigFieldOption[] = []
+): FieldFamilyEntry[] {
+  const entries: FieldFamilyEntry[] = [];
+  const families = new Map<string, NodeConfigFieldOption[]>();
+  options.forEach(option => {
+    if (!option.family) {
+      entries.push({ option });
+      return;
+    }
+    const members = families.get(option.family);
+    if (members) {
+      members.push(option);
+      return;
+    }
+    const created = [option];
+    families.set(option.family, created);
+    entries.push({ family: option.family, options: created });
+  });
+  return entries;
 }

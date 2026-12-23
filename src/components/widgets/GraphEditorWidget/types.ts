@@ -98,13 +98,29 @@ export interface LayoutJson {
  * A config key a node type (or preset) exposes as a dedicated input in the
  * config panel — instead of burying it in the raw-JSON editor.
  */
+/** One choice of a select field. */
+export interface NodeConfigFieldOption {
+  value: string;
+  label: string;
+  /** A line saying what it means, shown under the select once it is chosen. */
+  hint?: string;
+  /**
+   * The family it belongs to, such as "Fable" for Fable 5.1: a field with a
+   * `family` picker lists the families first, then the choices in the one
+   * picked. A choice without one is listed among the families.
+   */
+  family?: string;
+  /** The `suffix` options it takes, such as the efforts a Codex model has; absent, all of them. */
+  suffixes?: string[];
+}
+
 export interface NodeConfigField {
   /** Config JSON key, e.g. "max_memories". */
   key: string;
   label: string;
   type: 'text' | 'number' | 'boolean' | 'select';
   /** A select's choices, each with a line saying what it means. */
-  options?: { value: string; label: string; hint?: string }[];
+  options?: NodeConfigFieldOption[];
   placeholder?: string;
   /** A number field's range: a typed number outside it is brought into it. */
   min?: number;
@@ -131,8 +147,14 @@ export interface NodeConfigField {
     /** The empty choice, such as "Codex's default". */
     placeholder: string;
     hint?: string;
-    options: { value: string; label: string; hint?: string }[];
+    options: NodeConfigFieldOption[];
   };
+  /**
+   * A select whose options carry a `family` reads as two: this picker of the
+   * families (with the field's placeholder and hint), then the field's own
+   * label over the choices in the family picked.
+   */
+  family?: { label: string };
   /**
    * How the field reads while another config key (`key`) has a given value,
    * such as the Coding agent step's levels for each agent. A value with no
@@ -148,7 +170,7 @@ export interface NodeConfigField {
 export type NodeConfigFieldVariant = Partial<
   Pick<
     NodeConfigField,
-    'options' | 'placeholder' | 'hint' | 'note' | 'capped' | 'suffix'
+    'options' | 'placeholder' | 'hint' | 'note' | 'capped' | 'suffix' | 'family'
   >
 >;
 

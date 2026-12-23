@@ -198,6 +198,13 @@ export {
   mergeNodeTypeInfos,
   colorForNodeType,
 } from './components/widgets/GraphEditorWidget/nodeTypeInfo';
+export { codingAgentNodeTypes } from './components/widgets/GraphEditorWidget/codingModels';
+export type {
+  CodingAgentModel,
+  CodingAgentLatest,
+  CodingAgentModelList,
+  CodingAgentModels,
+} from './components/widgets/GraphEditorWidget/codingModels';
 export type {
   AgentGraph,
   AgentGraphNode,
