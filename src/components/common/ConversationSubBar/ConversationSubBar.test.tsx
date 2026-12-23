@@ -36,6 +36,31 @@ describe('ConversationSubBar', () => {
     expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument();
   });
 
+  test('with no turns the bar lets the title take the room the actions leave', () => {
+    render(
+      <ConversationSubBar
+        title="New Chat"
+        items={[]}
+        onSelectItem={jest.fn()}
+        data-testid="bar"
+      />
+    );
+    expect(screen.getByTestId('bar')).toHaveClass('bar', 'noTurns');
+  });
+
+  test('with turns the bar keeps the title capped for the crumb and stepper', () => {
+    render(
+      <ConversationSubBar
+        title="Water heater"
+        items={items}
+        onSelectItem={jest.fn()}
+        data-testid="bar"
+      />
+    );
+    expect(screen.getByTestId('bar')).toHaveClass('bar');
+    expect(screen.getByTestId('bar')).not.toHaveClass('noTurns');
+  });
+
   test('shows the turn in view with its number and the counter', () => {
     render(
       <ConversationSubBar

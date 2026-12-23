@@ -43,7 +43,10 @@ export default function ConversationSubBar({
   const current = index >= 0 ? items[index] : undefined;
 
   return (
-    <div className={styles.bar} data-testid={testId}>
+    <div
+      className={current ? styles.bar : `${styles.bar} ${styles.noTurns}`}
+      data-testid={testId}
+    >
       <span className={styles.title} title={title} data-testid="sub-bar-title">
         {title}
       </span>

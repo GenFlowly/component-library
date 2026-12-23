@@ -25,6 +25,14 @@
   color: $color-text-muted;
 }
 
+// With no turns there is no crumb or stepper to keep room for: the title
+// takes what the actions leave and is cut only when that runs out.
+.noTurns .title {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
 .separator {
   color: $color-text-muted;
 }

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react';
 import ConversationSubBar from './ConversationSubBar';
 import IconButton from '../IconButton/IconButton';
+import ActionMenu from '../ActionMenu/ActionMenu';
 import { ICONS } from '../../../constants/icons';
 import { OutlineItem } from '../Outline/outline.models';
 
@@ -56,6 +57,54 @@ export const NewChat: StoryObj<typeof ConversationSubBar> = {
   render: () => (
     <div style={{ width: 1100 }}>
       <ConversationSubBar title="New Chat" items={[]} onSelectItem={() => {}} />
+    </div>
+  ),
+};
+
+/** A phone's bar with no turns, such as a page that uses it for its title. */
+function PhoneNoTurns() {
+  return (
+    <div style={{ width: 390 }}>
+      <ConversationSubBar
+        title="Early-Stage AI/Tech VC instruction for seed pitch decks"
+        items={[]}
+        onSelectItem={() => {}}
+        actions={
+          <>
+            <IconButton icon={ICONS.COPY} label="Share" />
+            <ActionMenu
+              label="More actions"
+              items={[{ label: 'Delete', onClick: () => {} }]}
+            />
+          </>
+        }
+      />
+    </div>
+  );
+}
+
+export const PhoneNoTurns390: StoryObj<typeof ConversationSubBar> = {
+  name: 'Phone, no turns (390 px)',
+  render: () => <PhoneNoTurns />,
+};
+
+export const PhoneNoTurns390Dark: StoryObj<typeof ConversationSubBar> = {
+  name: 'Phone, no turns (390 px), dark',
+  globals: { theme: 'dark' },
+  render: () => <PhoneNoTurns />,
+};
+
+export const PhoneWithTurns390: StoryObj<typeof ConversationSubBar> = {
+  name: 'Phone, with turns (390 px)',
+  render: () => (
+    <div style={{ width: 390, height: 420 }}>
+      <ConversationSubBar
+        title="Water Heater Sediment Buildup Diagnosis"
+        items={items}
+        currentId="b2"
+        onSelectItem={() => {}}
+        actions={<IconButton icon={ICONS.COPY} label="Share" />}
+      />
     </div>
   ),
 };
