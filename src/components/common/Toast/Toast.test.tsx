@@ -215,6 +215,60 @@ describe('Toast Component', () => {
     });
   });
 
+  describe('with progress', () => {
+    test('shows a bar at the fraction, as a percentage for assistive tech', () => {
+      render(
+        <Toast
+          toast={{
+            id: 'p',
+            message: 'Downloading… 43%',
+            sticky: true,
+            progress: 0.43,
+          }}
+          onRemove={mockOnRemove}
+        />
+      );
+
+      const bar = screen.getByRole('progressbar');
+      expect(bar).toHaveAttribute('aria-valuenow', '43');
+      expect(bar.firstChild).toHaveStyle({ width: '43%' });
+      expect(screen.getByRole('status')).toHaveTextContent('Downloading… 43%');
+    });
+
+    test('clamps a fraction outside 0 to 1', () => {
+      render(
+        <Toast
+          toast={{ id: 'p', message: 'Done', progress: 1.5 }}
+          onRemove={mockOnRemove}
+        />
+      );
+
+      expect(screen.getByRole('progressbar')).toHaveAttribute(
+        'aria-valuenow',
+        '100'
+      );
+    });
+
+    test('null is a bar with no value: the whole is not known yet', () => {
+      render(
+        <Toast
+          toast={{ id: 'p', message: 'Downloading…', progress: null }}
+          onRemove={mockOnRemove}
+        />
+      );
+
+      const bar = screen.getByRole('progressbar');
+      expect(bar).not.toHaveAttribute('aria-valuenow');
+      expect(bar.firstChild).not.toHaveAttribute('style');
+    });
+
+    test('no progress means no bar', () => {
+      render(<Toast toast={defaultToast} onRemove={mockOnRemove} />);
+
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    });
+  });
+
   test('cleans up timers on unmount', () => {
     const { unmount } = render(
       <Toast

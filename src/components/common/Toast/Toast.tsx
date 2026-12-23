@@ -20,6 +20,11 @@ export interface ToastMessage {
   actions?: ToastAction[];
   /** No timer: the toast stays, with a close button, until it's acted on. */
   sticky?: boolean;
+  /**
+   * A bar under the message: how far something is, from 0 to 1, or null for
+   * a bar that moves on its own while the whole isn't known.
+   */
+  progress?: number | null;
 }
 
 /**
@@ -44,7 +49,14 @@ export const Toast: React.FC<ToastProps> = ({
   const { t } = useTranslation();
   const [isExiting, setIsExiting] = useState(false);
   const actions = toast.actions ?? [];
-  const actionable = toast.sticky || actions.length > 0;
+  const actionable =
+    toast.sticky || actions.length > 0 || toast.progress !== undefined;
+  const progress =
+    toast.progress === undefined
+      ? undefined
+      : toast.progress === null
+        ? null
+        : Math.min(1, Math.max(0, toast.progress));
 
   useEffect(() => {
     if (toast.sticky) return undefined;
@@ -90,6 +102,24 @@ export const Toast: React.FC<ToastProps> = ({
           onClick={() => onRemove(toast.id)}
           data-testid={testId ? `${testId}-close` : undefined}
         />
+      )}
+      {progress !== undefined && (
+        <div
+          className={`${styles.progress} ${progress === null ? styles.indeterminate : ''}`}
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={
+            progress === null ? undefined : Math.round(progress * 100)
+          }
+        >
+          <div
+            className={styles.progressBar}
+            style={
+              progress === null ? undefined : { width: `${progress * 100}%` }
+            }
+          />
+        </div>
       )}
       {actions.length > 0 && (
         <div className={styles.actions}>

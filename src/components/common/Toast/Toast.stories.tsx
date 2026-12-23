@@ -120,6 +120,34 @@ export const WithActions: Story = {
   ),
 };
 
+export const WithProgress: Story = {
+  render: () => (
+    <ToastDemo
+      buttonLabel="Show download toast"
+      makeToast={n => ({
+        id: `progress-${n}`,
+        message: 'Downloading Unbiase Code 0.2.0… 43%',
+        sticky: true,
+        progress: 0.43,
+      })}
+    />
+  ),
+};
+
+export const WithUnknownProgress: Story = {
+  render: () => (
+    <ToastDemo
+      buttonLabel="Show download toast"
+      makeToast={n => ({
+        id: `indeterminate-${n}`,
+        message: 'Downloading Unbiase Code 0.2.0…',
+        sticky: true,
+        progress: null,
+      })}
+    />
+  ),
+};
+
 export const StickyWithClose: Story = {
   render: () => (
     <ToastDemo
