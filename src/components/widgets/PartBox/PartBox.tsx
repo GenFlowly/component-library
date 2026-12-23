@@ -15,10 +15,11 @@ import styles from './PartBox.module.scss';
 
 export interface PartBoxPart extends PartSummary {
   /**
-   * The reader can no longer see the part (its creator stopped sharing it):
-   * the box keeps the text it was last rendered with.
+   * The reader can't read the part, and the box keeps the text it was last
+   * rendered with: `true` when its creator stopped sharing it ("not shared
+   * with you"), `'deleted'` when it no longer exists ("no longer available").
    */
-  unavailable?: boolean;
+  unavailable?: boolean | 'deleted';
 }
 
 /** The version a part box renders: a number pins it, null follows the latest. */
@@ -50,6 +51,7 @@ export interface PartBoxLabels extends PartOwnerLabels {
   pinToVersion: string;
   versionField: string;
   notShared: string;
+  noLongerAvailable: string;
   actions: string;
   updateToLatest: string;
   openPart: string;
@@ -68,6 +70,7 @@ export const DEFAULT_PART_BOX_LABELS: PartBoxLabels = {
   pinToVersion: DEFAULT_VERSION_MODE_LABELS.pinToVersion,
   versionField: 'Pinned version',
   notShared: 'not shared with you',
+  noLongerAvailable: 'no longer available',
   actions: 'Part actions',
   updateToLatest: 'Update to latest',
   openPart: 'Open the part',
@@ -150,7 +153,8 @@ export default function PartBox({
   const radiosName = useRef(`part-box-${++nextBoxId}-version`).current;
   const draft = readOnly ? undefined : newPart;
   const renaming = readOnly || draft ? undefined : naming;
-  const unavailable = !draft && part?.unavailable === true;
+  const unavailable = !draft && !!part?.unavailable;
+  const deleted = unavailable && part?.unavailable === 'deleted';
   const canEdit = editable && !readOnly;
   const pinned = mode.version;
 
@@ -158,9 +162,11 @@ export default function PartBox({
     ? strings.yours
     : !part
       ? ''
-      : unavailable
-        ? `${strings.byCreator(part.creatorName)} · ${strings.notShared}`
-        : partOwnerText(part, strings);
+      : deleted
+        ? strings.noLongerAvailable
+        : unavailable
+          ? `${strings.byCreator(part.creatorName)} · ${strings.notShared}`
+          : partOwnerText(part, strings);
 
   const nameRef = useRef<HTMLInputElement>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);

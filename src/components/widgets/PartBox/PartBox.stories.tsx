@@ -174,7 +174,7 @@ const meta: Meta<typeof PartBox> = {
 - \`naming\`: a part just made from a selection; its name is a focused field.
 - \`newPart\`: a part not created yet; name and text are fields, and leaving the box with both creates it (\`onCreate\`).
 - \`pinnedNote\`: "Pinned to v4 · Update to latest", for a Library part placed pinned; the only note a box carries.
-- \`unavailable\`: the part is no longer shared with the reader; the frozen text stays, the radios are off.
+- \`unavailable\`: \`true\` when the part is no longer shared with the reader ("by maria · not shared with you"), \`'deleted'\` when it no longer exists ("no longer available"); either way the frozen text stays, the radios are off and ⋯ offers only Remove the part.
 - \`highlight\`: the brief ring after insertion.
 
 Use the toolbar's Theme switch, or the Dark stories, for the dark theme.`,
@@ -252,6 +252,23 @@ export const NotSharedWithYou: Story = {
   ),
 };
 
+export const Deleted: Story = {
+  render: () => (
+    <Sheet>
+      <Hosted
+        part={{ ...CONCISE, unavailable: 'deleted', latestVersion: null }}
+        text={CONCISE_TEXT}
+        initial={{ version: 4 }}
+      />
+    </Sheet>
+  ),
+};
+
+export const DeletedDark: Story = {
+  ...Deleted,
+  globals: { theme: 'dark' },
+};
+
 export const ReadOnly: Story = {
   render: () => (
     <Sheet>
@@ -311,6 +328,11 @@ const Gallery = () => (
       part={{ ...RISK, unavailable: true, latestVersion: null }}
       text={RISK_TEXT}
       initial={{ version: 2 }}
+    />
+    <Hosted
+      part={{ ...CONCISE, unavailable: 'deleted', latestVersion: null }}
+      text={CONCISE_TEXT}
+      initial={{ version: 4 }}
     />
   </Sheet>
 );

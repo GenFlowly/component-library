@@ -271,6 +271,68 @@ describe('PartBox', () => {
     ).toEqual(['Remove the part']);
   });
 
+  test('a deleted part keeps its frozen text, says it is no longer available and offers only Remove', () => {
+    const onRemove = jest.fn();
+    render(
+      <PartBox
+        part={{ ...libraryPart, unavailable: 'deleted', latestVersion: null }}
+        mode={{ version: 3 }}
+        savedText="Frozen text."
+        onModeChange={() => {}}
+        onOpenPart={() => {}}
+        onUpdateToLatest={() => {}}
+        onRemove={onRemove}
+        pinnedNote
+      />
+    );
+    const owner = screen.getByTestId('part-box-owner');
+    expect(owner).toHaveTextContent('no longer available');
+    expect(owner).not.toHaveTextContent('maria');
+    expect(screen.getByTestId('part-box-text')).toHaveTextContent(
+      'Frozen text.'
+    );
+    expect(screen.getByTestId('part-box-follow-latest')).toBeDisabled();
+    expect(screen.getByTestId('part-box-pin-version')).toBeDisabled();
+    expect(screen.getByTestId('part-box-version-input')).toBeDisabled();
+    expect(screen.getByTestId('part-box-name').tagName).toBe('SPAN');
+    expect(
+      screen.queryByTestId('part-box-pinned-note-update')
+    ).not.toBeInTheDocument();
+    openMenu();
+    expect(
+      screen.getAllByRole('menuitem').map(item => item.textContent)
+    ).toEqual(['Remove the part']);
+    fireEvent.click(screen.getByTestId('part-box-remove'));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+  });
+
+  test('a deleted part’s wording comes from the host', () => {
+    render(
+      <PartBox
+        part={{ ...libraryPart, unavailable: 'deleted' }}
+        labels={{ noLongerAvailable: 'nicht mehr verfügbar' }}
+      />
+    );
+    expect(screen.getByTestId('part-box-owner')).toHaveTextContent(
+      'nicht mehr verfügbar'
+    );
+  });
+
+  test('unavailable: false is an ordinary part', () => {
+    render(
+      <PartBox
+        part={{ ...libraryPart, unavailable: false }}
+        onModeChange={() => {}}
+        onOpenPart={() => {}}
+      />
+    );
+    expect(screen.getByTestId('part-box-owner')).toHaveTextContent(
+      'by maria · public'
+    );
+    expect(screen.getByTestId('part-box-follow-latest')).toBeEnabled();
+    expect(screen.getByTestId('part-box-name').tagName).toBe('BUTTON');
+  });
+
   test('read-only: no ⋯, radios off, the name still opens the part', () => {
     const onOpenPart = jest.fn();
     render(
