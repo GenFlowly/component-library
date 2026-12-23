@@ -31,6 +31,7 @@ export const Default: StoryObj<typeof ActionMenu> = {
             icon: <Icon src={ICONS.CLOSE} size={14} />,
             label: 'Delete',
             onClick: () => {},
+            danger: true,
           },
         ]}
       />

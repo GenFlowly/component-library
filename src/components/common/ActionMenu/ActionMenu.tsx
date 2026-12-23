@@ -19,6 +19,8 @@ export interface ActionMenuItem {
   icon?: ReactNode;
   label: string;
   onClick: (e: React.MouseEvent) => void;
+  /** A destructive action, such as Delete: shown in the danger colour. */
+  danger?: boolean;
   testId?: string;
 }
 
@@ -188,7 +190,11 @@ export default function ActionMenu({
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
-                className={styles.item}
+                className={
+                  item.danger
+                    ? `${styles.item} ${styles.itemDanger}`
+                    : styles.item
+                }
                 onClick={event => {
                   event.stopPropagation();
                   close(true);

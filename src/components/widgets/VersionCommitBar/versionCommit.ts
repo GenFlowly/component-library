@@ -46,6 +46,8 @@ export interface VersionCommitAction {
   onClick: () => void;
   /** Shown greyed out in the bar, and left out of the menu. */
   disabled?: boolean;
+  /** A destructive action, such as Delete: the danger colour in the menu, PillButton's danger variant as a button. */
+  danger?: boolean;
   testId?: string;
   /** The test id of its item in the menu; a menu action falls back to `testId`. */
   menuTestId?: string;

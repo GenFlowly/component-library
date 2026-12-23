@@ -66,6 +66,14 @@
   color: $color-text-muted;
 }
 
+// As MemoryCard's menu shows a destructive item: red, and still red on hover.
+.itemDanger,
+.itemDanger:hover,
+.itemDanger:focus-visible,
+.itemDanger .itemIcon {
+  color: $color-danger;
+}
+
 .itemLabel {
   min-width: 0;
   overflow: hidden;

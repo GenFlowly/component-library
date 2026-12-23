@@ -495,6 +495,60 @@ describe('VersionCommitBar', () => {
       expect(shown()).toEqual(['Discard draft', 'Delete']);
     });
 
+    test('a danger action is red in the menu, and a danger button as a button', () => {
+      const restore = narrowBar();
+      try {
+        renderBar({
+          secondaryActions: [
+            {
+              label: 'Discard draft',
+              onClick: jest.fn(),
+              danger: true,
+              testId: 'item-discard-button',
+              menuTestId: 'item-more-discard',
+            },
+          ],
+          menuActions: [
+            { label: 'Report', onClick: jest.fn(), testId: 'item-report' },
+            {
+              label: 'Delete',
+              onClick: jest.fn(),
+              danger: true,
+              testId: 'item-delete',
+            },
+          ],
+        });
+        expect(screen.getByTestId('item-discard-button')).toHaveClass('danger');
+        expect(screen.getByTestId('item-discard-button')).not.toHaveClass(
+          'secondary'
+        );
+        openMenu();
+        expect(screen.getByTestId('item-delete')).toHaveClass('itemDanger');
+        expect(screen.getByTestId('item-more-discard')).toHaveClass(
+          'itemDanger'
+        );
+        expect(screen.getByTestId('item-report')).not.toHaveClass('itemDanger');
+        expect(screen.getByTestId('item-more-history')).not.toHaveClass(
+          'itemDanger'
+        );
+      } finally {
+        restore();
+      }
+    });
+
+    test('a danger primary action is PillButton’s danger variant', () => {
+      renderBar({
+        onCommit: undefined,
+        primaryAction: {
+          label: 'Delete',
+          onClick: jest.fn(),
+          danger: true,
+          testId: 'item-primary',
+        },
+      });
+      expect(screen.getByTestId('item-primary')).toHaveClass('danger');
+    });
+
     test('the stylesheet shows a menu with menu actions at every width', () => {
       const scss = fs.readFileSync(
         path.join(__dirname, 'VersionCommitBar.module.scss'),

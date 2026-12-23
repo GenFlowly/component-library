@@ -1,6 +1,8 @@
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import fs from 'fs';
+import path from 'path';
 import ActionMenu from './ActionMenu';
 
 const rect = (r: Partial<DOMRect>) =>
@@ -221,6 +223,48 @@ describe('ActionMenu', () => {
       fireEvent(window, new Event('resize'));
     });
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  test('a destructive item reads in the danger colour, and the others don’t', () => {
+    render(
+      <ActionMenu
+        label="More actions"
+        items={[
+          { label: 'Pin', onClick: pin, testId: 'pin' },
+          { label: 'Delete', onClick: remove, testId: 'delete', danger: true },
+        ]}
+        data-testid="kebab"
+      />
+    );
+    fireEvent.click(screen.getByTestId('kebab'));
+    expect(screen.getByTestId('delete')).toHaveClass('item', 'itemDanger');
+    expect(screen.getByTestId('pin')).toHaveClass('item');
+    expect(screen.getByTestId('pin')).not.toHaveClass('itemDanger');
+    fireEvent.click(screen.getByTestId('delete'));
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
+  test('items without the flag keep their plain class', () => {
+    renderMenu();
+    fireEvent.click(screen.getByTestId('kebab'));
+    for (const id of ['move', 'pin', 'delete']) {
+      expect(screen.getByTestId(id)).toHaveAttribute('class', 'item');
+    }
+  });
+
+  test('the danger colour stays on hover and focus, its icon too', () => {
+    const scss = fs.readFileSync(
+      path.join(__dirname, 'ActionMenu.module.scss'),
+      'utf8'
+    );
+    const rule = scss.slice(scss.indexOf('.itemDanger,'));
+    expect(rule.slice(0, rule.indexOf('}'))).toBe(
+      '.itemDanger,\n.itemDanger:hover,\n.itemDanger:focus-visible,\n.itemDanger .itemIcon {\n  color: $color-danger;\n'
+    );
+    // After .item and .itemIcon, so it wins at their specificity.
+    expect(scss.indexOf('.itemDanger,')).toBeGreaterThan(
+      scss.indexOf('.itemIcon {')
+    );
   });
 
   test('the button toggles it closed again', () => {

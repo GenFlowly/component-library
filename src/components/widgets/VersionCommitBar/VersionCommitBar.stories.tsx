@@ -149,7 +149,7 @@ export const Narrowest: Story = {
 
 const menuActions = [
   { label: 'Discard draft', onClick: () => {} },
-  { label: 'Delete', onClick: () => {} },
+  { label: 'Delete', onClick: () => {}, danger: true },
   { label: 'Report', onClick: () => {} },
   { label: 'Block', onClick: () => {} },
 ];

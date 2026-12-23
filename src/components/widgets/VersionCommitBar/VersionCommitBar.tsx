@@ -116,6 +116,7 @@ export default function VersionCommitBar({
               key: `secondary-${index}`,
               label: action.label,
               onClick: () => action.onClick(),
+              danger: action.danger,
               testId: action.menuTestId,
             },
           ]
@@ -128,6 +129,7 @@ export default function VersionCommitBar({
     ...menuOnly.map(action => ({
       label: action.label,
       onClick: () => action.onClick(),
+      danger: action.danger,
       testId: action.menuTestId ?? action.testId,
     })),
   ];
@@ -146,6 +148,7 @@ export default function VersionCommitBar({
     <PillButton
       label={primaryAction.label}
       className={styles.barButton}
+      variant={primaryAction.danger ? 'danger' : 'primary'}
       size={size}
       disabled={primaryAction.disabled}
       onClick={() => primaryAction.onClick()}
@@ -202,7 +205,7 @@ export default function VersionCommitBar({
             key={action.testId ?? index}
             label={action.label}
             className={`${styles.barButton} ${styles.wideOnly}`}
-            variant="secondary"
+            variant={action.danger ? 'danger' : 'secondary'}
             size={size}
             disabled={action.disabled}
             onClick={() => action.onClick()}
