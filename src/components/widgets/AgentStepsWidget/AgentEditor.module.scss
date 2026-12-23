@@ -144,8 +144,9 @@ select.fieldInput {
 
 // The same bar as the conversation's sub bar. Where you are and the actions
 // share one row while they fit; then the actions take a row of their own,
-// and each half wraps what still doesn't fit. The queries below follow the
-// bar's own width, which the rail and the right panel take from.
+// and each half wraps what still doesn't fit. The queries below, and the
+// commit bar's, follow the bar's own width, which the rail and the right
+// panel take from.
 .bar {
   container-type: inline-size;
   position: relative;
@@ -171,17 +172,6 @@ select.fieldInput {
   min-width: 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-}
-
-.barEnd {
-  flex: 0 1 auto;
-  min-width: 0;
-  margin-left: auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
   align-items: center;
   gap: 4px 12px;
 }
@@ -252,16 +242,6 @@ select.fieldInput {
   gap: 6px;
 }
 
-.actions {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 4px 8px;
-}
-
 .validity {
   display: inline-flex;
   padding: 0;
@@ -274,50 +254,10 @@ select.fieldInput {
   }
 }
 
-// Header buttons hug their text, as in the sub bar
-.actions .barButton {
-  min-width: 0;
-}
-
-.divider {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background-color: $color-border;
-}
-
-// History, Import and Export sit in a menu below the 12-column grid's md width.
-.more {
-  display: none;
-}
-
 @container (max-width: 639.98px) {
   // Squeezed, the crumbs give way too, and some of the name stays.
   .where .agentName {
     min-width: 4em;
-  }
-
-  .actions .wideOnly {
-    display: none;
-  }
-
-  .actions .more {
-    display: flex;
-  }
-}
-
-@container (max-width: 399.98px) {
-  .actions {
-    column-gap: 6px;
-  }
-
-  .actions .divider {
-    display: none;
-  }
-
-  // "Draft saved" is the quiet state: saving and failing still show.
-  .versionStatus .draftSaved {
-    display: none;
   }
 }
 
@@ -461,97 +401,5 @@ select.fieldInput {
   &:hover,
   &:focus-visible {
     background-color: $color-surface;
-  }
-}
-
-// "v12", or "Draft · changes since v12" and how its autosave is going.
-.versionStatus {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.75rem;
-  color: $color-text-muted;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.versionText {
-  @include ellipsis;
-  min-width: 0;
-}
-
-.versionDraft {
-  font-weight: 500;
-  color: $color-text-primary;
-}
-
-.draftStatus {
-  flex: none;
-  font-weight: 400;
-  color: $color-text-muted;
-}
-
-.draftFailed {
-  color: $color-danger;
-}
-
-// Commit's optional message, under the bar. Narrow, its parts wrap.
-.commitPanel {
-  container-type: inline-size;
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 14px;
-  border-bottom: 1px solid $color-border;
-  background-color: $color-surface;
-}
-
-.commitInput {
-  flex: 1 1 12rem;
-  min-width: 0;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid $color-border;
-  border-radius: $radius-sm;
-  background-color: $color-background;
-  color: $color-text-primary;
-  font: inherit;
-  font-size: 0.8125rem;
-
-  &:focus {
-    outline: none;
-    border-color: $color-primary;
-  }
-}
-
-.commitHint {
-  @include ellipsis;
-  flex: 1 1 8rem;
-  max-width: max-content;
-  min-width: 0;
-  font-size: 0.72rem;
-  color: $color-text-muted;
-}
-
-.commitButtons {
-  flex: none;
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
-
-// PillButton's own floor, min(120px, 100%), can't resolve in this
-// shrink-wrapped group.
-.commitButtons .barButton {
-  min-width: 120px;
-}
-
-@container (max-width: 479.98px) {
-  .commitButtons .barButton {
-    min-width: 0;
   }
 }

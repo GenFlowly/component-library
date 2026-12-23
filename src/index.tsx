@@ -189,6 +189,21 @@ export type {
 } from './components/widgets/GraphEditorWidget/types';
 export { validateAgentGraph } from './components/widgets/GraphEditorWidget/validation';
 export {
+  VersionCommitBar,
+  VersionCommitPanel,
+  DEFAULT_VERSION_COMMIT_LABELS,
+  useVersionCommit,
+} from './components/widgets/VersionCommitBar';
+export type {
+  VersionCommitBarProps,
+  VersionCommitPanelProps,
+  UseVersionCommitOptions,
+  VersionCommitAction,
+  VersionCommitLabels,
+  VersionCommitState,
+  VersionDraftStatus,
+} from './components/widgets/VersionCommitBar';
+export {
   default as AgentEditor,
   DEFAULT_AGENT_EDITOR_LABELS,
 } from './components/widgets/AgentStepsWidget/AgentEditor';

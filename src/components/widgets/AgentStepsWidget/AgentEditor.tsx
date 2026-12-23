@@ -20,12 +20,10 @@ import type {
   NodeCatalogEntry,
   NodeTypeInfo,
 } from '../GraphEditorWidget/types';
-import ActionMenu, { ActionMenuItem } from '../../common/ActionMenu/ActionMenu';
 import Chip from '../../common/Chip/Chip';
 import { Icon } from '../../common/Icon/Icon';
 import InfoTip from '../../common/InfoTip/InfoTip';
 import MenuSearchField from '../../common/MenuSearchField/MenuSearchField';
-import PillButton from '../../common/PillButton/PillButton';
 import ResizableSidebar from '../../common/ResizableSidebar/ResizableSidebar';
 import SidebarWidget from '../../common/SidebarWidget/SidebarWidget';
 import StatusPill from '../../common/StatusPill/StatusPill';
@@ -60,10 +58,19 @@ import type { HelperLibrary } from './helperLibrary';
 import type { OwnToolOption } from './stepTools';
 import AgentCodeView, { AgentCodeLabels } from './AgentCodeView';
 import type { AgentSpecApi, SpecIssue } from './agentSpec';
+import VersionCommitBar from '../VersionCommitBar/VersionCommitBar';
+import VersionCommitPanel from '../VersionCommitBar/VersionCommitPanel';
+import {
+  DEFAULT_VERSION_COMMIT_LABELS,
+  useVersionCommit,
+  VersionCommitAction,
+  VersionCommitLabels,
+} from '../VersionCommitBar/versionCommit';
 
 export type AgentEditorView = 'steps' | 'graph' | 'code';
 
-export interface AgentEditorLabels {
+/** The commit bar's labels (Commit, the version, History…) are VersionCommitBar's. */
+export interface AgentEditorLabels extends VersionCommitLabels {
   newAgentName: string;
   steps: string;
   graph: string;
@@ -100,24 +107,10 @@ export interface AgentEditorLabels {
   hideRun: string;
   comparing: string;
   closeCompare: string;
-  /** The versioned editor's button, in place of Save. */
-  commit: string;
-  committing: string;
-  commitMessage: string;
-  commitHint: string;
-  cancel: string;
-  /** No changes since the committed version. */
-  versionCurrent: string;
-  draftChanges: string;
-  draftSaving: string;
-  draftSaved: string;
-  draftFailed: string;
-  history: string;
-  /** The menu that holds History, Import and Export when the bar is narrow. */
-  moreActions: string;
 }
 
 export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
+  ...DEFAULT_VERSION_COMMIT_LABELS,
   newAgentName: 'New agent',
   steps: 'Steps',
   graph: 'Graph',
@@ -155,18 +148,6 @@ export const DEFAULT_AGENT_EDITOR_LABELS: AgentEditorLabels = {
   hideRun: 'Hide {run}',
   comparing: 'Comparing {a} and {b}',
   closeCompare: 'Close the comparison',
-  commit: 'Commit',
-  committing: 'Committing…',
-  commitMessage: 'What changed? (optional)',
-  commitHint: 'Commit makes your draft v{version}, the version chats run.',
-  cancel: 'Cancel',
-  versionCurrent: 'v{version}',
-  draftChanges: 'Draft · changes since v{version}',
-  draftSaving: 'Saving draft…',
-  draftSaved: 'Draft saved',
-  draftFailed: 'Couldn’t save the draft',
-  history: 'History',
-  moreActions: 'More actions',
 };
 
 export interface AgentEditorProps {
@@ -379,8 +360,7 @@ export default function AgentEditor({
     () => (draftProp ? canonicalGraph(withRouteSteps(draftProp)) : baseline),
     [draftProp, baseline]
   );
-  const [commitOpen, setCommitOpen] = useState(false);
-  const [commitMessage, setCommitMessage] = useState('');
+  const commit = useVersionCommit({ resetKey: graph, committing });
   const [draft, setDraft] = useState(initial);
   const [canvasGraph, setCanvasGraph] = useState(initial);
   const [view, setView] = useState<AgentEditorView>(defaultView);
@@ -440,11 +420,6 @@ export default function AgentEditor({
     [draft, baseline]
   );
   const changed = dirty || otherChanges;
-  useEffect(() => {
-    if (committing) return;
-    setCommitOpen(false);
-    setCommitMessage('');
-  }, [graph, committing]);
   const onDirtyChangeRef = useRef(onDirtyChange);
   onDirtyChangeRef.current = onDirtyChange;
   useEffect(() => {
@@ -647,35 +622,39 @@ export default function AgentEditor({
   const runImport = () => (specApi ? fileInput.current?.click() : onImport?.());
   const runExport = () =>
     specApi?.exportFile ? specApi.exportFile('yaml') : onExport?.(draft);
-  const moreItems: ActionMenuItem[] = [
-    ...(onShowHistory
-      ? [
-          {
-            label: labels.history,
-            onClick: () => onShowHistory(),
-            testId: `${testId}-more-history`,
-          },
-        ]
-      : []),
-    ...(canImport
-      ? [
+  const secondaryActions: VersionCommitAction[] = [
+    ...(readOnly
+      ? []
+      : [
           {
             label: labels.import,
             onClick: runImport,
-            testId: `${testId}-more-import`,
+            disabled: !canImport,
+            testId: `${testId}-import`,
+            menuTestId: `${testId}-more-import`,
           },
-        ]
-      : []),
-    ...(canExport
-      ? [
-          {
-            label: labels.export,
-            onClick: runExport,
-            testId: `${testId}-more-export`,
-          },
-        ]
-      : []),
+        ]),
+    {
+      label: labels.export,
+      onClick: runExport,
+      disabled: !canExport,
+      testId: `${testId}-export`,
+      menuTestId: `${testId}-more-export`,
+    },
   ];
+  const commitProps = {
+    commit,
+    version: onCommit ? version : undefined,
+    changed,
+    valid,
+    committing,
+    onCommit:
+      onCommit && !readOnly
+        ? (message: string) => onCommit(draft, message)
+        : undefined,
+    labels,
+    'data-testid': testId,
+  };
 
   const maxRoundsInput = (
     <input
@@ -878,95 +857,29 @@ export default function AgentEditor({
               </span>
             )}
           </div>
-          <div className={styles.barEnd}>
-            {onCommit && version !== undefined && (
-              <span
-                className={`${styles.versionStatus} ${changed ? styles.versionDraft : ''}`}
-                data-testid={`${testId}-version`}
-              >
-                <span className={styles.versionText}>
-                  {changed
-                    ? labels.draftChanges.replace(
-                        '{version}',
-                        String(draftFrom ?? version)
-                      )
-                    : labels.versionCurrent.replace(
-                        '{version}',
-                        String(version)
-                      )}
-                </span>
-                {draftStatus && (
-                  <span
-                    className={`${styles.draftStatus} ${draftStatus === 'saved' ? styles.draftSaved : ''} ${draftStatus === 'failed' ? styles.draftFailed : ''}`}
-                    role={draftStatus === 'failed' ? 'alert' : undefined}
-                    data-testid={`${testId}-draft-status`}
-                  >
-                    {draftStatus === 'saving'
-                      ? labels.draftSaving
-                      : draftStatus === 'saved'
-                        ? labels.draftSaved
-                        : labels.draftFailed}
-                  </span>
-                )}
-              </span>
-            )}
-            <div className={styles.actions}>
-              {onShowHistory && (
-                <PillButton
-                  label={labels.history}
-                  className={`${styles.barButton} ${styles.wideOnly}`}
-                  variant="secondary"
-                  size="sm"
-                  onClick={onShowHistory}
-                  data-testid={`${testId}-history`}
-                />
-              )}
-              {!readOnly && (
-                <PillButton
-                  label={labels.import}
-                  className={`${styles.barButton} ${styles.wideOnly}`}
-                  variant="secondary"
-                  size="sm"
-                  disabled={!canImport}
-                  onClick={runImport}
-                  data-testid={`${testId}-import`}
-                />
-              )}
-              <PillButton
-                label={labels.export}
-                className={`${styles.barButton} ${styles.wideOnly}`}
-                variant="secondary"
-                size="sm"
-                disabled={!canExport}
-                onClick={runExport}
-                data-testid={`${testId}-export`}
-              />
-              {moreItems.length > 0 && (
-                <div className={styles.more}>
-                  <ActionMenu
-                    label={labels.moreActions}
-                    items={moreItems}
-                    data-testid={`${testId}-more`}
-                    menuTestId={`${testId}-more-menu`}
+          <VersionCommitBar
+            {...commitProps}
+            draftFrom={draftFrom}
+            draftStatus={draftStatus}
+            onShowHistory={onShowHistory}
+            secondaryActions={secondaryActions}
+            extraActions={
+              <>
+                {specApi && (
+                  <input
+                    ref={fileInput}
+                    type="file"
+                    accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml"
+                    hidden
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (file) importFile(file);
+                    }}
+                    data-testid={`${testId}-import-file`}
                   />
-                </div>
-              )}
-              {specApi && (
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept=".yaml,.yml,.json,application/json,application/yaml,text/yaml"
-                  hidden
-                  onChange={e => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (file) importFile(file);
-                  }}
-                  data-testid={`${testId}-import-file`}
-                />
-              )}
-              {!readOnly && (
-                <>
+                )}
+                {!readOnly && (
                   <button
                     type="button"
                     className={styles.validity}
@@ -986,84 +899,23 @@ export default function AgentEditor({
                             )}
                     </StatusPill>
                   </button>
-                  <span className={styles.divider} aria-hidden="true" />
-                  {onCommit ? (
-                    <PillButton
-                      label={committing ? labels.committing : labels.commit}
-                      className={styles.barButton}
-                      size="sm"
-                      disabled={!changed || !valid || committing}
-                      onClick={() => setCommitOpen(open => !open)}
-                      aria-expanded={commitOpen}
-                      data-testid={`${testId}-commit`}
-                    />
-                  ) : (
-                    <PillButton
-                      label={saving ? labels.saving : labels.save}
-                      className={styles.barButton}
-                      size="sm"
-                      disabled={!dirty || !valid || saving}
-                      onClick={() => onSave(draft)}
-                      data-testid={`${testId}-save`}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-          </div>
+                )}
+              </>
+            }
+            primaryAction={
+              readOnly || onCommit
+                ? undefined
+                : {
+                    label: saving ? labels.saving : labels.save,
+                    onClick: () => onSave(draft),
+                    disabled: !dirty || !valid || saving,
+                    testId: `${testId}-save`,
+                  }
+            }
+          />
         </div>
 
-        {onCommit && commitOpen && changed && (
-          <form
-            className={styles.commitPanel}
-            onSubmit={e => {
-              e.preventDefault();
-              onCommit(draft, commitMessage.trim());
-            }}
-            data-testid={`${testId}-commit-panel`}
-          >
-            <input
-              className={styles.commitInput}
-              value={commitMessage}
-              placeholder={labels.commitMessage}
-              aria-label={labels.commitMessage}
-              maxLength={500}
-              autoFocus
-              disabled={committing}
-              onChange={e => setCommitMessage(e.target.value)}
-              onKeyDown={e => {
-                if (e.key === 'Escape') setCommitOpen(false);
-              }}
-              data-testid={`${testId}-commit-message`}
-            />
-            <span className={styles.commitHint}>
-              {labels.commitHint.replace(
-                '{version}',
-                String((version ?? 0) + 1)
-              )}
-            </span>
-            <span className={styles.commitButtons}>
-              <PillButton
-                label={labels.cancel}
-                className={styles.barButton}
-                variant="secondary"
-                size="sm"
-                type="button"
-                disabled={committing}
-                onClick={() => setCommitOpen(false)}
-                data-testid={`${testId}-commit-cancel`}
-              />
-              <PillButton
-                label={committing ? labels.committing : labels.commit}
-                className={styles.barButton}
-                size="sm"
-                type="submit"
-                disabled={committing || !valid}
-                data-testid={`${testId}-commit-confirm`}
-              />
-            </span>
-          </form>
-        )}
+        <VersionCommitPanel {...commitProps} />
         {banner}
         {errorMessage && (
           <div
