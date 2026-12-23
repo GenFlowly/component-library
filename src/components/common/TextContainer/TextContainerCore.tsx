@@ -8,7 +8,7 @@ import rehypeKatex from 'rehype-katex';
 import 'highlight.js/styles/github.css';
 import 'katex/dist/katex.min.css';
 import CopyToClipboard from '../../common/CopyToClipboard/CopyToClipboard';
-import SelectionAskButton from './SelectionAskButton';
+import SelectionPill from '../SelectionPill/SelectionPill';
 import styles from './TextContainer.module.scss';
 import { ICONS } from '../../../constants/icons';
 
@@ -552,9 +552,12 @@ export default function TextContainerCore({
             rehypePlugins={rehypePlugins}
           />
           {onAskSelection && (
-            <SelectionAskButton
+            <SelectionPill
               scopeRef={selectionScopeRef}
-              onAsk={onAskSelection}
+              label={t('common.textContainer.askSelection')}
+              icon={ICONS.SEND}
+              onPick={onAskSelection}
+              data-testid="selection-ask-button"
             />
           )}
         </div>

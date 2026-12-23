@@ -436,50 +436,6 @@
   max-width: 100%;
 }
 
-.selectionAskButton {
-  position: absolute;
-  transform: translate(-50%, -100%);
-  display: inline-flex;
-  align-items: center;
-  gap: $spacing-sm;
-  padding: 0.6rem 1.2rem;
-  // Matches PillButton's primary treatment: on dark, $color-background sits
-  // almost on top of the card's own background, so the pill needs a branded
-  // fill (not the card surface) to read as a button rather than a smudge.
-  background: $color-primary-fill;
-  color: $color-text-on-primary;
-  border: none;
-  border-radius: 999px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-  font-size: 1.05rem;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  z-index: 30;
-  @include interactive-base;
-  @include interactive-primary-states;
-}
-
-// Selection too close to the card's top edge: pill sits below it instead
-.selectionAskBelow {
-  transform: translate(-50%, 0);
-}
-
-// Touch devices: the OS selection callout (Copy/Look Up…) draws over the page
-// wherever the selection sits, so the pill docks at the viewport bottom
-// instead of anchoring to the selection (rendered via portal to <body>). The
-// offset clears the idle follow-up editor stuck to the bottom of the view
-// (~7.75rem on phones, ~8.25rem on desktop — see Request.module.scss) plus a
-// visible gap, so the two never overlap.
-.selectionAskDocked {
-  position: fixed;
-  top: auto;
-  left: 50%;
-  bottom: calc(9.25rem + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 9999;
-}
-
 // A conversation turn as the V3 boards draw it: one header row with the
 // identity on the left and a plain copy icon on the right, and the
 // conversation's type sizes. The prompt and the response each set the gap
