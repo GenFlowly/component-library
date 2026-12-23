@@ -4,6 +4,7 @@ import '@testing-library/jest-dom';
 import { EditorSelection } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { redo, undo } from '@codemirror/commands';
+import { UNSELECTED_ATTR } from './boxExtensions';
 import BlockEditor, {
   HEADING_CLASS,
   isHeadingLine,
@@ -308,6 +309,60 @@ describe('BlockEditor', () => {
     select(2);
     expect(handle.current!.replaceSelectionWithPart(P2)).toBeNull();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe('the browser selection highlight on a box', () => {
+    // Microtask: the marks follow CodeMirror's DOM and selection writes
+    const settle = () => act(async () => {});
+    // FIXTURE's boxes are its blocks 1 and 3
+    const boxElement = (index: 1 | 3) =>
+      screen.getByTestId(`box-${index}`).closest('[data-block-box]')!;
+
+    test('off a box the selection stops in front of, as a triple-click of the line above does', async () => {
+      const { boxes, select } = setup({ initial: FIXTURE });
+      const [box] = boxes();
+      select(0, box.from);
+      await settle();
+      expect(boxElement(1)).toHaveAttribute(UNSELECTED_ATTR);
+      expect(boxElement(3)).toHaveAttribute(UNSELECTED_ATTR);
+    });
+
+    test('on a box the selection holds', async () => {
+      const { boxes, select } = setup({ initial: FIXTURE });
+      const [first, second] = boxes();
+      select(0, first.to);
+      await settle();
+      expect(boxElement(1)).not.toHaveAttribute(UNSELECTED_ATTR);
+      expect(boxElement(3)).toHaveAttribute(UNSELECTED_ATTR);
+      select(second.to, first.from);
+      await settle();
+      expect(boxElement(1)).not.toHaveAttribute(UNSELECTED_ATTR);
+      expect(boxElement(3)).not.toHaveAttribute(UNSELECTED_ATTR);
+    });
+
+    test('on a selection begun inside the box, so its text can be copied', async () => {
+      const { boxes, select } = setup({ initial: FIXTURE });
+      select(0, boxes()[0].from);
+      await settle();
+      act(() => {
+        document.getSelection()!.selectAllChildren(screen.getByTestId('box-1'));
+        fireEvent(document, new Event('selectionchange'));
+      });
+      expect(boxElement(1)).not.toHaveAttribute(UNSELECTED_ATTR);
+      expect(boxElement(3)).toHaveAttribute(UNSELECTED_ATTR);
+    });
+
+    test('the theme turns the highlight off only under the mark', () => {
+      setup({ initial: FIXTURE });
+      const css = Array.from(document.querySelectorAll('style'))
+        .map(style => style.textContent ?? '')
+        .join('\n');
+      expect(css).toMatch(
+        new RegExp(
+          `\\[${UNSELECTED_ATTR}\\] ::selection[^{]*\\{background-color: transparent`
+        )
+      );
+    });
   });
 
   test('the cursor skips over a box', () => {

@@ -12,6 +12,7 @@ import {
 import {
   Decoration,
   EditorView,
+  ViewPlugin,
   WidgetType,
   keymap,
   type DecorationSet,
@@ -39,6 +40,11 @@ export interface BoxHost {
   removeRequested: (key: string) => void;
 }
 
+/** On a box's element: its key, so the selection marks can find its range. */
+const BOX_KEY_ATTR = 'data-box-key';
+/** On a box's element while the editor's selection doesn't hold the box. */
+export const UNSELECTED_ATTR = 'data-unselected';
+
 interface BoxWidget extends WidgetType {
   readonly key: string;
   readonly host: BoxHost;
@@ -59,7 +65,9 @@ const boxWidgetPrototype: BoxWidget = Object.create(WidgetType.prototype, {
   },
   toDOM: {
     value(this: BoxWidget) {
-      return this.host.mount(this.key);
+      const dom = this.host.mount(this.key);
+      dom.setAttribute(BOX_KEY_ATTR, this.key);
+      return dom;
     },
   },
   destroy: {
@@ -346,6 +354,71 @@ function clipboard(host: BoxHost): Extension {
   ];
 }
 
+/**
+ * The browser's selection highlight stays off a box the editor's selection
+ * doesn't hold. A selection that ends where a box's line starts sits, in the
+ * DOM, on the line after the box (CodeMirror keeps the DOM selection in
+ * lines), so the browser would paint the box as selected though it isn't. A
+ * selection begun inside the box, to copy its text, keeps its highlight.
+ */
+function selectionHighlight(field: StateField<DecorationSet>): Extension {
+  const mark = (view: EditorView) => {
+    const spans = new Map(
+      boxSpans(view.state, field).map(span => [span.key, span])
+    );
+    const { ranges } = view.state.selection;
+    const anchor =
+      view.contentDOM.ownerDocument.getSelection()?.anchorNode ?? null;
+    view.contentDOM
+      .querySelectorAll<HTMLElement>(`[${BOX_KEY_ATTR}]`)
+      .forEach(dom => {
+        const span = spans.get(dom.getAttribute(BOX_KEY_ATTR) ?? '');
+        const held =
+          !!span &&
+          ranges.some(
+            range =>
+              !range.empty && range.from <= span.from && range.to >= span.to
+          );
+        const inside = !!anchor && dom.contains(anchor);
+        dom.toggleAttribute(UNSELECTED_ATTR, !held && !inside);
+      });
+  };
+
+  return [
+    ViewPlugin.define(view => {
+      const doc = view.contentDOM.ownerDocument;
+      let live = true;
+      // After the update: CodeMirror writes the DOM and its selection first
+      const later = () =>
+        queueMicrotask(() => {
+          if (live) mark(view);
+        });
+      const onSelectionChange = () => mark(view);
+      doc.addEventListener('selectionchange', onSelectionChange);
+      later();
+      return {
+        update(update) {
+          if (
+            update.selectionSet ||
+            update.docChanged ||
+            update.viewportChanged
+          )
+            later();
+        },
+        destroy() {
+          live = false;
+          doc.removeEventListener('selectionchange', onSelectionChange);
+        },
+      };
+    }),
+    EditorView.baseTheme({
+      [`[${UNSELECTED_ATTR}] ::selection, [${UNSELECTED_ATTR}]::selection`]: {
+        backgroundColor: 'transparent',
+      },
+    }),
+  ];
+}
+
 /** Everything that makes box lines behave as boxes, plus the field holding them. */
 export function boxExtensions(host: BoxHost): {
   extension: Extension;
@@ -359,6 +432,7 @@ export function boxExtensions(host: BoxHost): {
       boxLinesStayWhole(),
       edgeKeys(host, field),
       clipboard(host),
+      selectionHighlight(field),
     ],
   };
 }
