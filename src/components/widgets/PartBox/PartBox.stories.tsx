@@ -273,6 +273,29 @@ export const Narrow: Story = {
   ),
 };
 
+/** A box as wide as it is on the sheet: 820px less the sheet's padding. */
+const SheetWidth = () => (
+  <div
+    style={{ width: 750, display: 'flex', flexDirection: 'column', gap: 16 }}
+  >
+    <Hosted
+      part={CONCISE}
+      text={CONCISE_TEXT}
+      initial={{ version: 6 }}
+      pinnedNote
+    />
+    <Hosted part={CITATIONS} text={CITATIONS_TEXT} />
+    <Hosted part={RISK} text={RISK_TEXT} initial={{ version: 2 }} />
+  </div>
+);
+
+export const AtSheetWidth: Story = { render: () => <SheetWidth /> };
+
+export const AtSheetWidthDark: Story = {
+  globals: { theme: 'dark' },
+  render: () => <SheetWidth />,
+};
+
 const Gallery = () => (
   <Sheet>
     <Hosted part={CITATIONS} text={CITATIONS_TEXT} />

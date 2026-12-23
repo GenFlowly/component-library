@@ -20,7 +20,10 @@
   font-display: swap;
 }
 
-$narrow: 44rem;
+// Below this the radios take their own line, so the picker row keeps room
+// for a whole name and owner; the sheet's boxes (~750px) are under it.
+$one-line: 58rem;
+$picker-min: 22rem;
 
 .box {
   container: part-box / inline-size;
@@ -57,9 +60,9 @@ $narrow: 44rem;
 // The agent editor's instruction select: a labelled prefix, then the value
 .picker {
   @include input-with-hint-container;
-  flex: 1 1 14rem;
-  min-width: 0;
-  max-width: 26rem;
+  flex: 1 1 $picker-min;
+  min-width: $picker-min;
+  max-width: 32rem;
 }
 
 .prefix {
@@ -144,9 +147,10 @@ $narrow: 44rem;
 }
 
 // Picker and ⋯ on the first line, the radios under them
-@container part-box (max-width: #{$narrow}) {
+@container part-box (max-width: #{$one-line}) {
   .picker {
     flex: 1 1 0;
+    min-width: 0;
     max-width: none;
   }
 
