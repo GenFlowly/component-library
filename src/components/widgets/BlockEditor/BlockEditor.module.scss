@@ -1,0 +1,15 @@
+.blockEditor {
+  position: relative;
+  min-width: 0;
+
+  :global(.cm-blockHeading) {
+    font-weight: 600;
+  }
+}
+
+// A box's line: CodeMirror measures this element, so the space around the
+// host's box is padding (a margin would be outside the measured height)
+.box {
+  padding: var(--spacing-sm) 0;
+  cursor: default;
+}

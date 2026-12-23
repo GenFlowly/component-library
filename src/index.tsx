@@ -155,6 +155,29 @@ export {
   rehypeCitationRuns,
 } from './components/common/ReaderFriendlyTextContainer/citations';
 export { default as TextEditor } from './components/widgets/TextEditorWidget/TextEditor';
+export type {
+  TextEditorHandle,
+  TextEditorSelectionChange,
+  TextEditorSelectionRange,
+} from './components/widgets/TextEditorWidget/TextEditor';
+export { default as BlockEditor } from './components/widgets/BlockEditor/BlockEditor';
+export type {
+  BlockEditorProps,
+  BlockEditorHandle,
+  BlockEditorLabels,
+  BlockEditorPartApi,
+  Block,
+  BoxBlock,
+  TextBlock,
+  PartBlock,
+  NewPartBlock,
+  SlashKey,
+} from './components/widgets/BlockEditor/BlockEditor';
+export { default as SelectionPill } from './components/common/SelectionPill/SelectionPill';
+export type {
+  SelectionPillProps,
+  SelectionPillSelection,
+} from './components/common/SelectionPill/SelectionPill';
 
 // Pages
 export { default as InstructionEditor } from './components/widgets/InstructionEditorWidget/InstructionEditor';
