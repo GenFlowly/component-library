@@ -54,3 +54,25 @@ export function configFieldFor(
       : undefined;
   return variant ? { ...field, ...variant } : field;
 }
+
+/**
+ * A saved select value split into the value and its suffix: the last word
+ * when it is one of the field's suffix options and something comes before it
+ * (the way the Mac app's Codex adapter reads "gpt-6.2-sol low"). A field
+ * without a suffix, or a value without one, reads whole.
+ */
+export function splitFieldSuffix(
+  saved: string,
+  suffix: NodeConfigField['suffix']
+): { value: string; suffix: string } {
+  const words = saved.trim().split(/\s+/).filter(Boolean);
+  const last = words[words.length - 1];
+  if (
+    suffix &&
+    words.length > 1 &&
+    suffix.options.some(option => option.value === last)
+  ) {
+    return { value: words.slice(0, -1).join(' '), suffix: last };
+  }
+  return { value: words.join(' '), suffix: '' };
+}

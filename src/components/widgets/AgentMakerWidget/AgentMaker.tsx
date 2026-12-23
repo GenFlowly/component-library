@@ -15,7 +15,10 @@ import { ICONS } from '../../../constants/icons';
 import { InputSelectWithHint } from '../../common/InputSelectWithHint/InputSelectWithHint';
 import TextEditor from '../TextEditorWidget/TextEditor';
 import { parseNodeConfig } from '../GraphEditorWidget/serialization';
-import { configFieldFor } from '../GraphEditorWidget/nodeSettings';
+import {
+  configFieldFor,
+  splitFieldSuffix,
+} from '../GraphEditorWidget/nodeSettings';
 import NumberInput from '../AgentStepsWidget/NumberInput';
 import {
   savedInstructionText,
@@ -1124,47 +1127,98 @@ function NodeFlavor({
         );
         if (field.type === 'select') {
           const cap = typeof raw === 'string' ? field.capped?.[raw] : undefined;
-          const shown = cap?.value ?? (typeof raw === 'string' ? raw : '');
+          const saved = splitFieldSuffix(
+            typeof raw === 'string' ? raw : '',
+            field.suffix
+          );
+          const shown = cap?.value ?? saved.value;
           const chosen = field.options?.find(option => option.value === shown);
+          const unlisted = !cap && shown && !chosen ? shown : undefined;
           const explained = cap?.hint ?? chosen?.hint;
+          const suffixChosen = field.suffix?.options.find(
+            option => option.value === saved.suffix
+          );
+          const write = (value: string, suffix: string) =>
+            updateConfig({
+              [field.key]: value
+                ? suffix
+                  ? `${value} ${suffix}`
+                  : value
+                : undefined,
+            });
           return (
-            <label key={field.key} className={styles.fieldLabel}>
-              <span>
-                {field.label}
-                {field.hint && (
-                  <InfoTip
-                    text={field.hint}
-                    data-testid={`${testId}-field-${field.key}-info`}
-                  />
-                )}
-              </span>
-              <select
-                className={styles.plainInput}
-                value={shown}
-                onChange={e =>
-                  updateConfig({ [field.key]: e.target.value || undefined })
-                }
-                data-testid={`${testId}-field-${field.key}`}
-              >
-                {(field.placeholder || !field.options?.length) && (
-                  <option value="">{field.placeholder ?? ''}</option>
-                )}
-                {field.options?.map(option => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-              {explained && (
-                <span
-                  className={styles.fieldHint}
-                  data-testid={`${testId}-field-${field.key}-explained`}
-                >
-                  {explained}
+            <React.Fragment key={field.key}>
+              <label className={styles.fieldLabel}>
+                <span>
+                  {field.label}
+                  {field.hint && (
+                    <InfoTip
+                      text={field.hint}
+                      data-testid={`${testId}-field-${field.key}-info`}
+                    />
+                  )}
                 </span>
+                <select
+                  className={styles.plainInput}
+                  value={shown}
+                  onChange={e => write(e.target.value, saved.suffix)}
+                  data-testid={`${testId}-field-${field.key}`}
+                >
+                  {(field.placeholder || !field.options?.length) && (
+                    <option value="">{field.placeholder ?? ''}</option>
+                  )}
+                  {unlisted && <option value={unlisted}>{unlisted}</option>}
+                  {field.options?.map(option => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {explained && (
+                  <span
+                    className={styles.fieldHint}
+                    data-testid={`${testId}-field-${field.key}-explained`}
+                  >
+                    {explained}
+                  </span>
+                )}
+                {note}
+              </label>
+              {field.suffix && shown && !cap && (
+                <label className={styles.fieldLabel}>
+                  <span>
+                    {field.suffix.label}
+                    {field.suffix.hint && (
+                      <InfoTip
+                        text={field.suffix.hint}
+                        data-testid={`${testId}-field-${field.key}-suffix-info`}
+                      />
+                    )}
+                  </span>
+                  <select
+                    className={styles.plainInput}
+                    value={saved.suffix}
+                    onChange={e => write(shown, e.target.value)}
+                    data-testid={`${testId}-field-${field.key}-suffix`}
+                  >
+                    <option value="">{field.suffix.placeholder}</option>
+                    {field.suffix.options.map(option => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                  {suffixChosen?.hint && (
+                    <span
+                      className={styles.fieldHint}
+                      data-testid={`${testId}-field-${field.key}-suffix-explained`}
+                    >
+                      {suffixChosen.hint}
+                    </span>
+                  )}
+                </label>
               )}
-              {note}
-            </label>
+            </React.Fragment>
           );
         }
         if (field.type === 'boolean') {

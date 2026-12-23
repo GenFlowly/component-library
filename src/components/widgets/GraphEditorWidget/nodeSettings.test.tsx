@@ -1,4 +1,4 @@
-import { configFieldFor } from './nodeSettings';
+import { configFieldFor, splitFieldSuffix } from './nodeSettings';
 import { NodeConfigField } from './types';
 
 const level: NodeConfigField = {
@@ -48,5 +48,50 @@ describe('configFieldFor', () => {
       type: 'text',
     };
     expect(configFieldFor(plain, { agent: 'opencode' })).toBe(plain);
+  });
+});
+
+describe('splitFieldSuffix', () => {
+  const effort: NodeConfigField['suffix'] = {
+    label: 'Effort',
+    placeholder: "Codex's default",
+    options: [
+      { value: 'low', label: 'Low' },
+      { value: 'high', label: 'High' },
+    ],
+  };
+
+  it('reads the last word as the suffix when it is one of the options and a value comes before it', () => {
+    expect(splitFieldSuffix('gpt-6.2-sol low', effort)).toEqual({
+      value: 'gpt-6.2-sol',
+      suffix: 'low',
+    });
+    expect(splitFieldSuffix('  gpt-6.2-sol   high ', effort)).toEqual({
+      value: 'gpt-6.2-sol',
+      suffix: 'high',
+    });
+  });
+
+  it('reads a value alone, an unknown last word, or a lone option as the value, like the Mac app does', () => {
+    expect(splitFieldSuffix('gpt-6.2-sol', effort)).toEqual({
+      value: 'gpt-6.2-sol',
+      suffix: '',
+    });
+    expect(splitFieldSuffix('gpt-6.2-sol ultra', effort)).toEqual({
+      value: 'gpt-6.2-sol ultra',
+      suffix: '',
+    });
+    expect(splitFieldSuffix('low', effort)).toEqual({
+      value: 'low',
+      suffix: '',
+    });
+    expect(splitFieldSuffix('', effort)).toEqual({ value: '', suffix: '' });
+  });
+
+  it('reads a field without a suffix whole', () => {
+    expect(splitFieldSuffix('gpt-6.2-sol low', undefined)).toEqual({
+      value: 'gpt-6.2-sol low',
+      suffix: '',
+    });
   });
 });

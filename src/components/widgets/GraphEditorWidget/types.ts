@@ -121,6 +121,19 @@ export interface NodeConfigField {
    */
   capped?: Record<string, { value: string; hint: string }>;
   /**
+   * A select's second choice, saved after the value with a space between,
+   * such as Codex's effort after its model ("gpt-6.2-sol low"). Offered once
+   * a value is chosen; a saved value whose last word is one of its options
+   * reads as value + suffix.
+   */
+  suffix?: {
+    label: string;
+    /** The empty choice, such as "Codex's default". */
+    placeholder: string;
+    hint?: string;
+    options: { value: string; label: string; hint?: string }[];
+  };
+  /**
    * How the field reads while another config key (`key`) has a given value,
    * such as the Coding agent step's levels for each agent. A value with no
    * entry in `byValue` reads as the field itself.
@@ -133,7 +146,10 @@ export interface NodeConfigField {
 
 /** What a field's variant changes; the rest is the field's own. */
 export type NodeConfigFieldVariant = Partial<
-  Pick<NodeConfigField, 'options' | 'placeholder' | 'hint' | 'note' | 'capped'>
+  Pick<
+    NodeConfigField,
+    'options' | 'placeholder' | 'hint' | 'note' | 'capped' | 'suffix'
+  >
 >;
 
 export interface NodeCatalogEntry {

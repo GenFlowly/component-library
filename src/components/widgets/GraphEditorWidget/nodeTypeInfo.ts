@@ -19,6 +19,102 @@ export const CODING_AGENTS = [
 ];
 
 /**
+ * The models each coding CLI takes, as the Mac app passes them on its command
+ * line. Checked 2026-12-22: Claude Code's aliases from
+ * code.claude.com/docs/en/model-config (they follow its latest models), the
+ * GPT-6 family from Codex's own models_cache.json and
+ * learn.chatgpt.com/docs/models (the GPT-5.6 models left its picker on
+ * 2026-12-02), and OpenCode's free models from opencode.ai/docs/zen. A saved
+ * model outside these lists still shows, and runs, as it is.
+ */
+export const CLAUDE_CODE_MODELS = [
+  { value: 'opus', label: 'Opus' },
+  { value: 'sonnet', label: 'Sonnet' },
+  { value: 'haiku', label: 'Haiku' },
+  { value: 'fable', label: 'Fable' },
+  {
+    value: 'opusplan',
+    label: 'Opus to plan, Sonnet to do',
+    hint: 'Opus while it plans, then Sonnet for the work.',
+  },
+  { value: 'opus[1m]', label: 'Opus, 1M context' },
+  { value: 'sonnet[1m]', label: 'Sonnet, 1M context' },
+];
+
+export const CODEX_MODELS = [
+  { value: 'gpt-6.3-astra', label: 'GPT-6.3 Astra' },
+  { value: 'gpt-6.2-sol', label: 'GPT-6.2 Sol' },
+  { value: 'gpt-6.2-astra', label: 'GPT-6.2 Astra' },
+  { value: 'gpt-6.1-sol', label: 'GPT-6.1 Sol' },
+  { value: 'gpt-6.1-terra', label: 'GPT-6.1 Terra' },
+  { value: 'gpt-6-sol', label: 'GPT-6 Sol' },
+  { value: 'gpt-6-astra', label: 'GPT-6 Astra' },
+  {
+    value: 'gpt-6-luna',
+    label: 'GPT-6 Luna',
+    hint: 'Its efforts go up to Max, not Ultra.',
+  },
+];
+
+/**
+ * Codex's reasoning efforts, saved after the model ("gpt-6.2-sol low") the way
+ * the Mac app's Codex adapter reads them. Worded as Codex's own picker words
+ * them.
+ */
+export const CODEX_EFFORTS = [
+  {
+    value: 'low',
+    label: 'Low',
+    hint: 'Fast responses with lighter reasoning.',
+  },
+  {
+    value: 'medium',
+    label: 'Medium',
+    hint: 'Balances speed and reasoning depth for everyday tasks.',
+  },
+  {
+    value: 'high',
+    label: 'High',
+    hint: 'Greater reasoning depth for complex problems.',
+  },
+  {
+    value: 'xhigh',
+    label: 'Extra high',
+    hint: 'Extra high reasoning depth for complex problems.',
+  },
+  {
+    value: 'max',
+    label: 'Max',
+    hint: 'Maximum reasoning depth for the hardest problems.',
+  },
+  {
+    value: 'ultra',
+    label: 'Ultra',
+    hint: 'Maximum reasoning with automatic task delegation.',
+  },
+];
+
+export const OPENCODE_MODELS = [
+  { value: 'opencode/big-pickle', label: 'Big Pickle' },
+  { value: 'opencode/deepseek-v4.1-flash-free', label: 'DeepSeek V4.1 Flash' },
+  { value: 'opencode/flint-v1.1-free', label: 'Flint 1.1' },
+  { value: 'opencode/hy4-flash-free', label: 'Hy4 Flash' },
+  { value: 'opencode/iceman-free', label: 'Iceman' },
+  { value: 'opencode/mimo-v2.6-flash-free', label: 'MiMo V2.6 Flash' },
+  { value: 'opencode/muse-ember-1.1-free', label: 'Muse Ember 1.1' },
+  {
+    value: 'opencode/nemotron-3.5-lightning-free',
+    label: 'Nemotron 3.5 Lightning',
+  },
+  {
+    value: 'opencode/nemotron-3.5-super-vl-free',
+    label: 'Nemotron 3.5 Super VL',
+  },
+  { value: 'opencode/subq-savant-1.4-free', label: 'SubQ Savant 1.4' },
+  { value: 'opencode/tidepool-alpha-free', label: 'Tidepool Alpha' },
+];
+
+/**
  * What a coding agent may do, lowest first: the same levels the Mac app's run
  * dialog offers, worded for Claude Code.
  */
@@ -289,19 +385,32 @@ export const DEFAULT_NODE_TYPE_INFOS: NodeTypeInfo[] = [
       {
         key: 'model',
         label: 'Model',
-        type: 'text',
+        type: 'select',
         placeholder: "The coding agent's default",
-        hint: 'A model name the coding agent knows, such as haiku. Leave it empty to use its default.',
+        options: CLAUDE_CODE_MODELS,
+        hint: 'The models the coding agent offers. Leave it on the default to run on what the coding agent is set to.',
         variants: {
           key: 'agent',
           byValue: {
+            'claude-code': {
+              placeholder: "Claude Code's default",
+              hint: "Claude Code's own names, which follow its latest models. Leave it on the default to run on what Claude Code is set to.",
+            },
             codex: {
               placeholder: "Codex's default",
-              hint: "A model name Codex knows, such as gpt-5.6-sol. An effort may follow it, such as gpt-5.6-sol low. Leave it empty to use Codex's default.",
+              options: CODEX_MODELS,
+              hint: 'The models Codex offers. Pick one to choose its effort too. Leave it on the default to run on what Codex is set to.',
+              suffix: {
+                label: 'Effort',
+                placeholder: "Codex's default",
+                options: CODEX_EFFORTS,
+                hint: 'How hard Codex thinks on each turn. Not every model goes up to Ultra.',
+              },
             },
             opencode: {
               placeholder: "OpenCode's free default",
-              hint: "Leave it empty to use OpenCode's free default. For another of its free models, write opencode/<name>. Providers you connected in OpenCode aren't used.",
+              options: OPENCODE_MODELS,
+              hint: "OpenCode's own free models, which need no sign-in. Providers you connected in OpenCode aren't used.",
             },
           },
         },

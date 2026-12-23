@@ -5,6 +5,7 @@ import AgentSteps from './AgentSteps';
 import AgentEditor from './AgentEditor';
 import GraphEditor from '../GraphEditorWidget/GraphEditor';
 import { AgentGraph, END_NODE_ID } from '../GraphEditorWidget/types';
+import { OPENCODE_MODELS } from '../GraphEditorWidget/nodeTypeInfo';
 import { ReadableKeys } from './variables';
 
 jest.mock('../TextEditorWidget/TextEditor', () => ({
@@ -203,9 +204,14 @@ describe('the Coding agent step', () => {
       expect(configOf(latest.graph, 'code').agent).toBe('codex');
 
       fireEvent.change(screen.getByTestId('agent-steps-settings-field-model'), {
-        target: { value: 'gpt-5.4-codex' },
+        target: { value: 'gpt-6.2-sol' },
       });
-      expect(configOf(latest.graph, 'code').model).toBe('gpt-5.4-codex');
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol');
+      fireEvent.change(
+        screen.getByTestId('agent-steps-settings-field-model-suffix'),
+        { target: { value: 'low' } }
+      );
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol low');
 
       fireEvent.change(
         screen.getByTestId('agent-steps-settings-field-workspace'),
@@ -389,43 +395,163 @@ describe('the Coding agent step', () => {
       screen
         .getByTestId('agent-steps-settings-field-model-info-icon')
         .getAttribute('aria-label');
+    /** The Model picker's choices, the default first, as value and wording. */
+    const modelChoices = () =>
+      Array.from(field('model').querySelectorAll('option')).map(option => [
+        option.value,
+        option.textContent,
+      ]);
 
     it('Claude Code: its three levels, worded as before, and its model hint', () => {
       open({ agent: 'claude-code' });
       expect(levelsWithHints()).toEqual(CLAUDE_HINTS);
       expect(note()).not.toBeInTheDocument();
-      expect(field('model')).toHaveAttribute(
-        'placeholder',
-        "The coding agent's default"
-      );
+      expect(modelChoices()).toEqual([
+        ['', "Claude Code's default"],
+        ['opus', 'Opus'],
+        ['sonnet', 'Sonnet'],
+        ['haiku', 'Haiku'],
+        ['fable', 'Fable'],
+        ['opusplan', 'Opus to plan, Sonnet to do'],
+        ['opus[1m]', 'Opus, 1M context'],
+        ['sonnet[1m]', 'Sonnet, 1M context'],
+      ]);
       expect(modelHint()).toBe(
-        'A model name the coding agent knows, such as haiku. Leave it empty to use its default.'
+        "Claude Code's own names, which follow its latest models. Leave it on the default to run on what Claude Code is set to."
       );
+      expect(
+        screen.queryByTestId('agent-steps-settings-field-model-suffix')
+      ).not.toBeInTheDocument();
     });
 
     it("Codex: its three levels in Codex's own words, and a model with an effort", () => {
       open({ agent: 'codex' });
       expect(levelsWithHints()).toEqual(CODEX_HINTS);
       expect(note()).not.toBeInTheDocument();
-      expect(field('model')).toHaveAttribute('placeholder', "Codex's default");
+      expect(modelChoices()).toEqual([
+        ['', "Codex's default"],
+        ['gpt-6.3-astra', 'GPT-6.3 Astra'],
+        ['gpt-6.2-sol', 'GPT-6.2 Sol'],
+        ['gpt-6.2-astra', 'GPT-6.2 Astra'],
+        ['gpt-6.1-sol', 'GPT-6.1 Sol'],
+        ['gpt-6.1-terra', 'GPT-6.1 Terra'],
+        ['gpt-6-sol', 'GPT-6 Sol'],
+        ['gpt-6-astra', 'GPT-6 Astra'],
+        ['gpt-6-luna', 'GPT-6 Luna'],
+      ]);
       expect(modelHint()).toBe(
-        "A model name Codex knows, such as gpt-5.6-sol. An effort may follow it, such as gpt-5.6-sol low. Leave it empty to use Codex's default."
+        'The models Codex offers. Pick one to choose its effort too. Leave it on the default to run on what Codex is set to.'
       );
       expect(modelHint()).not.toContain('haiku');
+    });
+
+    it('Codex: the effort is offered once a model is chosen, saved after it the way Codex reads it, and dropped with the model', () => {
+      const latest = open({ agent: 'codex' });
+      const effort = () =>
+        screen.queryByTestId('agent-steps-settings-field-model-suffix');
+      expect(effort()).not.toBeInTheDocument();
+
+      fireEvent.change(field('model'), { target: { value: 'gpt-6-luna' } });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6-luna');
+      expect(
+        screen.getByTestId('agent-steps-settings-field-model-explained')
+      ).toHaveTextContent('Its efforts go up to Max, not Ultra.');
+      expect(effort()).toHaveValue('');
+      expect(
+        Array.from(effort()!.querySelectorAll('option')).map(option => [
+          option.value,
+          option.textContent,
+        ])
+      ).toEqual([
+        ['', "Codex's default"],
+        ['low', 'Low'],
+        ['medium', 'Medium'],
+        ['high', 'High'],
+        ['xhigh', 'Extra high'],
+        ['max', 'Max'],
+        ['ultra', 'Ultra'],
+      ]);
+      expect(
+        screen
+          .getByTestId('agent-steps-settings-field-model-suffix-info-icon')
+          .getAttribute('aria-label')
+      ).toBe(
+        'How hard Codex thinks on each turn. Not every model goes up to Ultra.'
+      );
+
+      fireEvent.change(effort()!, { target: { value: 'high' } });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6-luna high');
+      expect(
+        screen.getByTestId('agent-steps-settings-field-model-suffix-explained')
+      ).toHaveTextContent('Greater reasoning depth for complex problems.');
+
+      fireEvent.change(field('model'), { target: { value: 'gpt-6.2-sol' } });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol high');
+
+      fireEvent.change(effort()!, { target: { value: '' } });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-6.2-sol');
+
+      fireEvent.change(field('model'), { target: { value: '' } });
+      expect(configOf(latest.graph, 'code').model).toBeUndefined();
+      expect(effort()).not.toBeInTheDocument();
+    });
+
+    it('a saved model the list no longer offers shows as itself, its effort read off the end, and stays until changed', () => {
+      const latest = open({ agent: 'codex', model: 'gpt-5.6-sol low' });
+      expect(field('model')).toHaveValue('gpt-5.6-sol');
+      expect(modelChoices()[1]).toEqual(['gpt-5.6-sol', 'gpt-5.6-sol']);
+      expect(
+        screen.getByTestId('agent-steps-settings-field-model-suffix')
+      ).toHaveValue('low');
+      expect(
+        screen.queryByTestId('agent-steps-settings-field-model-explained')
+      ).not.toBeInTheDocument();
+
+      fireEvent.change(
+        screen.getByTestId('agent-steps-settings-field-model-suffix'),
+        { target: { value: 'medium' } }
+      );
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-5.6-sol medium');
+
+      fireEvent.change(field('agent'), { target: { value: 'claude-code' } });
+      expect(configOf(latest.graph, 'code').model).toBe('gpt-5.6-sol medium');
+      expect(field('model')).toHaveValue('gpt-5.6-sol medium');
+      expect(
+        screen.queryByTestId('agent-steps-settings-field-model-suffix')
+      ).not.toBeInTheDocument();
+
+      fireEvent.change(field('model'), { target: { value: 'haiku' } });
+      expect(configOf(latest.graph, 'code').model).toBe('haiku');
+      expect(modelChoices().map(([value]) => value)).not.toContain(
+        'gpt-5.6-sol medium'
+      );
     });
 
     it("OpenCode: its three levels in OpenCode's own words, and its free default model", () => {
       open({ agent: 'opencode' });
       expect(levelsWithHints()).toEqual(OPENCODE_HINTS);
       expect(note()).not.toBeInTheDocument();
-      expect(field('model')).toHaveAttribute(
-        'placeholder',
-        "OpenCode's free default"
-      );
+      expect(modelChoices()).toEqual([
+        ['', "OpenCode's free default"],
+        ['opencode/big-pickle', 'Big Pickle'],
+        ['opencode/deepseek-v4.1-flash-free', 'DeepSeek V4.1 Flash'],
+        ['opencode/flint-v1.1-free', 'Flint 1.1'],
+        ['opencode/hy4-flash-free', 'Hy4 Flash'],
+        ['opencode/iceman-free', 'Iceman'],
+        ['opencode/mimo-v2.6-flash-free', 'MiMo V2.6 Flash'],
+        ['opencode/muse-ember-1.1-free', 'Muse Ember 1.1'],
+        ['opencode/nemotron-3.5-lightning-free', 'Nemotron 3.5 Lightning'],
+        ['opencode/nemotron-3.5-super-vl-free', 'Nemotron 3.5 Super VL'],
+        ['opencode/subq-savant-1.4-free', 'SubQ Savant 1.4'],
+        ['opencode/tidepool-alpha-free', 'Tidepool Alpha'],
+      ]);
       expect(modelHint()).toBe(
-        "Leave it empty to use OpenCode's free default. For another of its free models, write opencode/<name>. Providers you connected in OpenCode aren't used."
+        "OpenCode's own free models, which need no sign-in. Providers you connected in OpenCode aren't used."
       );
       expect(modelHint()).not.toContain('haiku');
+      expect(
+        screen.queryByTestId('agent-steps-settings-field-model-suffix')
+      ).not.toBeInTheDocument();
     });
 
     it('every agent shows a saved "Edit files and run commands" as it is, in its own words, and switching agents keeps it', () => {
@@ -624,9 +750,14 @@ describe('the Coding agent step', () => {
       expect(
         screen.queryByTestId('graph-editor-config-field-max_level-note')
       ).not.toBeInTheDocument();
+      const model = screen.getByTestId('graph-editor-config-field-model');
+      expect(model).toHaveValue('');
       expect(
-        screen.getByTestId('graph-editor-config-field-model')
-      ).toHaveAttribute('placeholder', "OpenCode's free default");
+        Array.from(model.querySelectorAll('option')).map(o => o.value)
+      ).toEqual(['', ...OPENCODE_MODELS.map(option => option.value)]);
+      expect(model.querySelector('option[value=""]')).toHaveTextContent(
+        "OpenCode's free default"
+      );
     });
 
     it('shows the note in a browser, and the palette does not offer the step', () => {
