@@ -67,6 +67,34 @@ describe('PartBox header layout', () => {
     expect(picker).toContain('max-width: none;');
   });
 
+  test('narrow, the owner wraps under the name instead of both being cut', () => {
+    const body = query![2];
+    const value = block(body, '.value');
+    expect(value).toContain('flex-wrap: wrap;');
+    expect(value).toContain('overflow: hidden;');
+    const picker = block(body, '.picker');
+    expect(picker).toContain('height: auto;');
+    expect(picker).toContain('min-height: 42px;');
+  });
+
+  test('narrow, the "·" fills the gap before the owner and is clipped at a line start', () => {
+    const body = query![2];
+    const gap = block(body, '.value').match(/column-gap: (\d+px);/)?.[1];
+    expect(gap).toBeDefined();
+    expect(block(body, '.name + .owner')).toContain(`margin-left: -${gap};`);
+    const dot = block(body, '.name + .owner::before');
+    expect(dot).toContain(`width: ${gap};`);
+    expect(dot).toContain('content: "·";');
+  });
+
+  test('wide, name and owner keep one line', () => {
+    const wide = css.slice(0, css.indexOf('@container'));
+    const value = block(wide, '.value');
+    expect(value).not.toContain('flex-wrap');
+    expect(block(wide, '.owner')).toContain('white-space: nowrap;');
+    expect(block(wide, '.name + .owner::before')).toContain('content: "· ";');
+  });
+
   test('the header wraps', () => {
     expect(block(css, '.header')).toContain('flex-wrap: wrap;');
   });

@@ -313,6 +313,38 @@ export const AtSheetWidthDark: Story = {
   render: () => <SheetWidth />,
 };
 
+/** A phone's sheet (390 px): a name and owner too long for one line wrap. */
+const PhoneWidth = () => (
+  <div
+    style={{ width: 390, display: 'flex', flexDirection: 'column', gap: 16 }}
+  >
+    <Hosted
+      part={{
+        ...RISK,
+        name: 'Old rules for sizing options positions',
+        unavailable: 'deleted',
+        latestVersion: null,
+      }}
+      text={RISK_TEXT}
+      initial={{ version: 2 }}
+    />
+    <Hosted
+      part={CONCISE}
+      text={CONCISE_TEXT}
+      initial={{ version: 6 }}
+      pinnedNote
+    />
+    <Hosted part={CITATIONS} text={CITATIONS_TEXT} />
+  </div>
+);
+
+export const AtPhoneWidth: Story = { render: () => <PhoneWidth /> };
+
+export const AtPhoneWidthDark: Story = {
+  globals: { theme: 'dark' },
+  render: () => <PhoneWidth />,
+};
+
 const Gallery = () => (
   <Sheet>
     <Hosted part={CITATIONS} text={CITATIONS_TEXT} />

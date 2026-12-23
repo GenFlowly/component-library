@@ -24,6 +24,8 @@
 // for a whole name and owner; the sheet's boxes (~750px) are under it.
 $one-line: 58rem;
 $picker-min: 22rem;
+// The room the "·" between name and owner takes.
+$owner-dot: 14px;
 
 .box {
   container: part-box / inline-size;
@@ -152,6 +154,13 @@ $picker-min: 22rem;
     flex: 1 1 0;
     min-width: 0;
     max-width: none;
+    height: auto;
+    min-height: 42px;
+    align-items: stretch;
+  }
+
+  .prefix {
+    height: auto;
   }
 
   .menu {
@@ -161,6 +170,45 @@ $picker-min: 22rem;
   .radios {
     order: 2;
     flex-basis: 100%;
+  }
+
+  // The owner goes under the name when the two don't fit on one line. Its
+  // "· " sits in the gap before it, and at the start of a line it falls
+  // outside the clipped edge, so a wrapped owner has none.
+  .value {
+    height: auto;
+    flex-wrap: wrap;
+    align-content: center;
+    column-gap: $owner-dot;
+    row-gap: 0;
+    margin: 0.3125rem 0.75rem;
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .name {
+    max-width: 100%;
+  }
+
+  .name + .owner {
+    flex: 0 1 auto;
+    max-width: calc(100% + #{$owner-dot});
+    margin-left: -$owner-dot;
+  }
+
+  .name + .owner::before {
+    content: '·';
+    display: inline-block;
+    width: $owner-dot;
+    text-align: center;
+  }
+
+  .nameLink:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .nameInput {
+    min-height: 30px;
   }
 }
 
