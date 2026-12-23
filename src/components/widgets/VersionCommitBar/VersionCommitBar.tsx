@@ -46,8 +46,9 @@ export interface VersionCommitBarProps extends VersionCommitPanelProps {
  * Commit, which opens the commit strip (`VersionCommitPanel`) the host puts
  * under its bar. Both take the same `useVersionCommit` state.
  *
- * It sits in the host's flex row and wraps what doesn't fit. Its narrow forms
- * follow the nearest size container, which should be the host's bar
+ * It sits in the host's flex row on one line and doesn't shrink, so the
+ * host's own items (a title) give way first. Its narrow forms follow the
+ * nearest size container, which should be the host's bar
  * (`container-type: inline-size`): under 640 px History and the secondary
  * actions move into the menu, under 400 px "Draft saved" and the divider hide.
  */

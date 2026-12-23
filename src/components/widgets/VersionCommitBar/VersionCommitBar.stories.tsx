@@ -212,3 +212,48 @@ export const InSubBar: Story = {
     return <SubBarDemo />;
   },
 };
+
+/**
+ * A phone's sub bar (390 px) with a long title: the commit bar keeps its one
+ * line, History in the menu, and the title gives way.
+ */
+function PhoneSubBar() {
+  const commit = useVersionCommit();
+  const shared = {
+    commit,
+    version: 4,
+    changed: true,
+    onCommit: () => commit.setOpen(false),
+    'data-testid': 'phone-sub-bar-story',
+  };
+  return (
+    <div style={{ width: 390, containerType: 'inline-size' }}>
+      <ConversationSubBar
+        title="Early-Stage AI/Tech VC instruction for seed pitch decks"
+        items={[]}
+        onSelectItem={() => {}}
+        actions={
+          <VersionCommitBar
+            {...shared}
+            draftStatus="saving"
+            onShowHistory={() => {}}
+            menuActions={menuActions}
+          />
+        }
+        data-testid="phone-sub-bar"
+      />
+      <VersionCommitPanel {...shared} />
+    </div>
+  );
+}
+
+export const InSubBarPhone: Story = {
+  name: 'In the sub bar, phone (390 px)',
+  render: () => <PhoneSubBar />,
+};
+
+export const InSubBarPhoneDark: Story = {
+  name: 'In the sub bar, phone (390 px), dark',
+  globals: { theme: 'dark' },
+  render: () => <PhoneSubBar />,
+};

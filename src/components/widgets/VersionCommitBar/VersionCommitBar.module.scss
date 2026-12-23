@@ -1,11 +1,13 @@
 @import '../../../styles/themes.scss';
 @import '../../../styles/mixins.scss';
 
-// The end of the host's bar. The queries below follow the nearest size
+// The end of the host's bar. It keeps its one line and leaves the host's
+// title to give way; only alone on a line too narrow for it does the version
+// status go above the actions. The queries below follow the nearest size
 // container, the host's bar.
 .bar {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
+  max-width: 100%;
   margin-left: auto;
   display: flex;
   flex-wrap: wrap;
@@ -14,11 +16,10 @@
   gap: 4px 12px;
 }
 
+// History, the menu and Commit stay on one line.
 .actions {
-  flex: 0 1 auto;
-  min-width: 0;
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
   gap: 4px 8px;
