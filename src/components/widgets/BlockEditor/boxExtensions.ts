@@ -39,34 +39,52 @@ export interface BoxHost {
   removeRequested: (key: string) => void;
 }
 
-class BoxWidget extends WidgetType {
-  constructor(
-    readonly key: string,
-    readonly host: BoxHost
-  ) {
-    super();
-  }
-
-  eq(other: BoxWidget) {
-    return other.key === this.key && other.host === this.host;
-  }
-
-  toDOM() {
-    return this.host.mount(this.key);
-  }
-
-  destroy(dom: HTMLElement) {
-    this.host.unmount(this.key, dom);
-  }
-
-  get estimatedHeight() {
-    return this.host.heightOf(this.key);
-  }
-
-  ignoreEvent() {
-    return true;
-  }
+interface BoxWidget extends WidgetType {
+  readonly key: string;
+  readonly host: BoxHost;
 }
+
+// Not a `class ... extends WidgetType`: the library compiles to ES5, where a
+// subclass constructor calls its parent as a function, and WidgetType is a
+// native class that refuses that. WidgetType has no constructor state, so the
+// widget is its prototype plus a key and host. One shared prototype keeps
+// CodeMirror's `constructor` comparison true between boxes, false otherwise.
+function BoxWidgetType() {}
+const boxWidgetPrototype: BoxWidget = Object.create(WidgetType.prototype, {
+  constructor: { value: BoxWidgetType },
+  eq: {
+    value(this: BoxWidget, other: BoxWidget) {
+      return other.key === this.key && other.host === this.host;
+    },
+  },
+  toDOM: {
+    value(this: BoxWidget) {
+      return this.host.mount(this.key);
+    },
+  },
+  destroy: {
+    value(this: BoxWidget, dom: HTMLElement) {
+      this.host.unmount(this.key, dom);
+    },
+  },
+  estimatedHeight: {
+    get(this: BoxWidget) {
+      return this.host.heightOf(this.key);
+    },
+  },
+  ignoreEvent: {
+    value() {
+      return true;
+    },
+  },
+});
+BoxWidgetType.prototype = boxWidgetPrototype;
+
+const boxWidget = (key: string, host: BoxHost): BoxWidget =>
+  Object.create(boxWidgetPrototype, {
+    key: { value: key, enumerable: true },
+    host: { value: host, enumerable: true },
+  });
 
 /** The key of a line that is exactly one box token, else null. */
 function boxKeyOfLine(text: string, host: BoxHost): string | null {
@@ -91,7 +109,7 @@ function decorateLines(
     if (key) {
       ranges.push(
         Decoration.replace({
-          widget: new BoxWidget(key, host),
+          widget: boxWidget(key, host),
           block: true,
         }).range(line.from, line.to)
       );
@@ -111,7 +129,7 @@ function decorateAll(doc: Text, host: BoxHost): DecorationSet {
       builder.add(
         line.from,
         line.to,
-        Decoration.replace({ widget: new BoxWidget(key, host), block: true })
+        Decoration.replace({ widget: boxWidget(key, host), block: true })
       );
     }
     pos = text.indexOf(SENTINEL, line.to);

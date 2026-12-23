@@ -4,6 +4,8 @@ module.exports = {
   transform: {
     '^.+\\.(js|jsx|ts|tsx)$': 'babel-jest',
   },
+  // The built bundle is tested as published, untransformed
+  transformIgnorePatterns: ['/node_modules/', '<rootDir>/dist/'],
   testEnvironment: 'jsdom',
   // CRA sets this by default; migrated app tests rely on mocks resetting between tests.
   resetMocks: true,
