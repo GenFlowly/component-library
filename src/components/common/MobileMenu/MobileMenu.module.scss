@@ -1,6 +1,6 @@
 @import '../../../styles/themes.scss';
 
-// Full-screen mobile menu overlay
+// Full-width mobile menu overlay
 .mobileMenu {
   position: fixed;
   left: 0;
@@ -16,7 +16,7 @@
   color: $color-text-primary;
 }
 
-// Cards float on the page surface below a borderless bar
+// Cards float on the page surface below a borderless bar holding the hamburger
 .header {
   display: flex;
   align-items: center;
@@ -66,18 +66,35 @@
     max(0.75rem, env(safe-area-inset-left, 0px));
 }
 
-.actionSlot {
-  flex: 1 1 auto;
-  min-width: 0;
+// The page's create action: a round + floating over the content at the bottom
+// right, clear of the search pill (44px) and the content's bottom padding
+.fab {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right, 0px));
+  bottom: calc(max(0.75rem, env(safe-area-inset-bottom, 0px)) + 44px + 1rem);
+  width: 56px;
+  height: 56px;
   display: flex;
+  align-items: center;
   justify-content: center;
-}
+  border: none;
+  border-radius: 50%;
+  background-color: $color-primary-fill;
+  color: $color-text-on-primary;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
 
-.actionPill {
-  min-width: 0;
-  max-width: 100%;
-  height: 44px;
-  padding: 0 1.375rem 0 1.125rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  &:hover {
+    background-color: $color-primary-hover;
+  }
+
+  &:active {
+    background-color: $color-primary-pressed;
+    transform: scale(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-primary;
+    outline-offset: 2px;
+  }
 }

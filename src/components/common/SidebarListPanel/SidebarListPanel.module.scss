@@ -885,9 +885,9 @@
   }
 }
 
-// 📱 The same lists in the mobile menu: lower density, a hairline between
-// rows, uppercase section labels at every level, and flat rows (the hairlines
-// separate them, so a rounded fill would float between two lines)
+// 📱 The same lists in the mobile menu: lower density, uppercase section
+// labels at every level, and flat rows edge to edge with nothing drawn
+// between them
 .touch.history {
   .list {
     padding: 0 6px 8px;
@@ -909,28 +909,13 @@
     text-transform: uppercase;
   }
 
-  // Nothing sits above a stuck heading here (no list padding, no heading
-  // margin), and the cover would hide the hairline under the row before it
+  // Nothing sits above a stuck heading here (no list padding, no heading margin)
   .stickyHeader,
   .collapsibleHeaderRow.stickyHeader {
     box-shadow: none;
   }
 
-  // The hairline under a row is drawn over its bottom edge, so the row is
-  // exactly its minimum height whether or not a swipe tray is open
-  .itemRow::after,
-  .collapsibleHeaderRow::after {
-    content: '';
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 1px;
-    background-color: $color-border-subtle;
-    pointer-events: none;
-  }
-
-  // Projects stack edge to edge, their hairlines between them
+  // Projects stack edge to edge
   .group .group {
     margin-bottom: 0;
   }
@@ -969,12 +954,6 @@
 
   .swipeRow {
     border-radius: 0;
-  }
-
-  // An open project hands its line over to the tree under it
-  .collapsibleHeaderRow:has(+ .groupChildren)::after,
-  .groupChildren .groupList > .itemLi:last-child > .itemRow::after {
-    content: none;
   }
 
   .collapsibleHeader {
