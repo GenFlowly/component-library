@@ -45,12 +45,13 @@ async function decodeNatively(file: File): Promise<Decoded | null> {
 
 /**
  * HEIC/HEIF (iPhone photos) in browsers without a native decoder (Chrome, Firefox, Edge).
- * heic-to (libheif in WebAssembly, ~3 MB) is loaded only when such a file is attached, and
- * applies the HEIF rotation the way libheif does.
+ * heic-to (libheif, ~3 MB) is loaded only when such a file is attached, and applies the HEIF
+ * rotation the way libheif does. Its CSP build: the default one compiles code from strings, which
+ * the apps' Content-Security-Policy refuses.
  */
 async function decodeHeic(file: File): Promise<Decoded | null> {
   try {
-    const { isHeic, heicTo } = await import('heic-to');
+    const { isHeic, heicTo } = await import('heic-to/csp');
     if (!(await isHeic(file))) return null;
     const bitmap = await heicTo({ blob: file, type: 'bitmap' });
     return { source: bitmap, width: bitmap.width, height: bitmap.height };

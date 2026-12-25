@@ -12,7 +12,7 @@ jest.mock('pica', () => {
 });
 
 const mockHeic = { isHeic: jest.fn(), heicTo: jest.fn() };
-jest.mock('heic-to', () => ({
+jest.mock('heic-to/csp', () => ({
   isHeic: (...args: unknown[]) => mockHeic.isHeic(...args),
   heicTo: (...args: unknown[]) => mockHeic.heicTo(...args),
 }));
