@@ -114,6 +114,27 @@ describe('OutlineSheet', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  test('opens at the current turn, then leaves the list where it is', () => {
+    const scrolled: { id: string | null; options: unknown }[] = [];
+    window.HTMLElement.prototype.scrollIntoView = function (options) {
+      scrolled.push({ id: this.getAttribute('data-outline-id'), options });
+    };
+    const sheet = (isOpen: boolean, currentId = 'b2') => (
+      <OutlineSheet
+        isOpen={isOpen}
+        items={items}
+        currentId={currentId}
+        onSelect={jest.fn()}
+        onClose={jest.fn()}
+      />
+    );
+    const { rerender } = render(sheet(false));
+    expect(scrolled).toEqual([]);
+    rerender(sheet(true));
+    rerender(sheet(true, 'b3'));
+    expect(scrolled).toEqual([{ id: 'b2', options: { block: 'nearest' } }]);
+  });
+
   test('shows the turns in a dialog and jumps on a tap', () => {
     const onSelect = jest.fn();
     const onClose = jest.fn();

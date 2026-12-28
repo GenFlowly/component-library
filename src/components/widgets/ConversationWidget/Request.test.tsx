@@ -1708,9 +1708,36 @@ describe('Request Widget Component', () => {
         expect(composer).toHaveAttribute('data-composer-sticky', 'false');
         expect(composer).toHaveAttribute('data-composer-state', 'grown');
         expect(scrollIntoView).toHaveBeenCalledWith({
-          behavior: 'smooth',
+          behavior: 'instant',
           block: 'start',
         });
+        scroller.remove();
+      });
+
+      // UA-828: on a smooth way there, each key starts the scroll anew, and a
+      // step back in it closed the box with the message half typed
+      test('from below the view the box is at the top at once, so typing right away stays in it', () => {
+        useBlocks(followUpBlocks());
+        const { scroller, composer, scrollTo } = setUp();
+        let top = 300;
+        let boxTop = 32000;
+        const moveBy = (step: number) => {
+          top += step;
+          boxTop -= step;
+          scrollTo(top, boxTop);
+        };
+        moveBy(0);
+        const editor = screen.getByTestId('text-editor');
+        // A smooth scroll has only just set off when the first key is pressed
+        scrollIntoView.mockImplementation(({ behavior }) =>
+          moveBy(behavior === 'instant' ? boxTop - 16 : 700)
+        );
+        act(() => editor.focus());
+
+        moveBy(-4);
+        expect(composer).toHaveAttribute('data-composer-state', 'grown');
+        expect(editor).toHaveFocus();
+        scrollIntoView.mockReset();
         scroller.remove();
       });
 

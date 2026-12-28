@@ -134,6 +134,12 @@
   display: block;
 }
 
+// Two classes, or the prompt's `.article img { height: auto }` wins, and the
+// thumbnail pushes the text under it down once its picture is there
+.resolvedStrip .resolvedThumb {
+  height: 64px;
+}
+
 // Generic tile for formats the browser can't preview (e.g. HEIC outside
 // Safari). Last in the file so its display wins over .thumb/.resolvedThumb.
 .thumbPlaceholder {

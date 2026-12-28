@@ -63,6 +63,13 @@ function findScrollParent(el: HTMLElement): HTMLElement | null {
   return null;
 }
 
+/** Whether an element's top edge lies below what a scroller shows. */
+function isBelowView(el: HTMLElement, scroller: HTMLElement): boolean {
+  return (
+    el.getBoundingClientRect().top >= scroller.getBoundingClientRect().bottom
+  );
+}
+
 // Memoized (see export): props are stable, so re-renders come only from its
 // own editing state and the contexts it subscribes to
 function Request({
@@ -587,11 +594,18 @@ function Request({
     const arrived = isAtTop && !wasAtTopRef.current;
     const refocused = isAtTop && isFocused && !wasFocusedRef.current;
     if (arrived || refocused) {
-      const toTop = () =>
-        composerRef.current?.scrollIntoView({
-          behavior: 'smooth',
+      const toTop = () => {
+        const el = composerRef.current;
+        const scroller = el && findScrollParent(el);
+        // From below the view it goes there at once. Each key pressed on a
+        // smooth way has CodeMirror start that scroll anew, and a step back
+        // in it reads as scrolling up: the box would close mid-word.
+        const isFar = !!scroller && isBelowView(el, scroller);
+        el?.scrollIntoView({
+          behavior: (isFar ? 'instant' : 'smooth') as ScrollBehavior,
           block: 'start',
         });
+      };
       toTop();
       // Putting the caret in the text can have CodeMirror scroll it into
       // view a frame later, which stops a smooth scroll short of the top
@@ -602,8 +616,8 @@ function Request({
   }, [isAtTop, isFocused]);
 
   // Scrolling back up until the editor at the top has left the view returns
-  // it to the bottom. Only an upward scroll counts: the smooth scroll that
-  // brings the editor to the top runs downward from below the view.
+  // it to the bottom. Only an upward scroll counts: the scroll that brings
+  // the editor to the top runs downward.
   useEffect(() => {
     const el = composerRef.current;
     if (!el || !isAtTop) return;
@@ -614,10 +628,7 @@ function Request({
       const scrolledUp = scroller.scrollTop < lastTop;
       lastTop = scroller.scrollTop;
       if (!scrolledUp) return;
-      const outOfView =
-        el.getBoundingClientRect().top >=
-        scroller.getBoundingClientRect().bottom;
-      if (!outOfView) return;
+      if (!isBelowView(el, scroller)) return;
       setLeftBehind(true);
       if (el.contains(document.activeElement)) {
         (document.activeElement as HTMLElement).blur();

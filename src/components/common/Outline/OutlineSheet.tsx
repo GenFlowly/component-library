@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import IconButton from '../IconButton/IconButton';
@@ -27,6 +27,15 @@ export default function OutlineSheet({
   'data-testid': testId,
 }: OutlineSheetProps): React.ReactElement | null {
   const { t } = useTranslation();
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Only on opening: later it would move the list under a searching finger
+  useEffect(() => {
+    if (!isOpen) return;
+    bodyRef.current
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView?.({ block: 'nearest' });
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -70,7 +79,7 @@ export default function OutlineSheet({
             data-testid={testId ? `${testId}-close` : undefined}
           />
         </div>
-        <div className={styles.sheetBody}>
+        <div ref={bodyRef} className={styles.sheetBody}>
           <OutlineList
             items={items}
             currentId={currentId}
